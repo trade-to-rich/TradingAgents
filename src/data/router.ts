@@ -47,7 +47,8 @@ export const CAPABILITY_LABELS: { readonly [Name in Capability]: string } = {
   corporateActions: "Corporate actions",
   syntheses: "Tauric AI's research",
   crossSections: "Sector screens",
-  technicals: "Technical indicators",
+  // 名字要和 indicators 工具区分开：那个从 K 线自算，始终可用；这个是从数据源直接取现成指标。
+  technicals: "Pre-computed technical indicator feeds",
   macroSeries: "Macro series",
   instruments: "Instrument search",
   markets: "Market overviews",

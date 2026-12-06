@@ -19,10 +19,9 @@
  * 不该让模型决定发不发。理由见 docs/feishu-notify.md。
  */
 import { spawn } from "node:child_process";
-import { appendFile, mkdir, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { buildTrace, fileName, render } from "./trace-log.js";
+import { writeTraceLog } from "./trace-log.js";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(HERE, "..");
@@ -113,7 +112,8 @@ function analyze(question: string, limit?: string, logDir?: string): Promise<Rep
     });
 
     const startedAt = Date.now();
-    const envelopes: string[] = [];
+    // 这次运行新建的会话 id：答案与日志都从会话文件读，比事件流完整
+    let sessionId = "";
     // 最后一条 agent.completed 的报告就是答案；没有就用拼起来的正文
     let finalReport = "";
     // 模型写在答案前的说明性文字，兜底用
@@ -129,13 +129,14 @@ function analyze(question: string, limit?: string, logDir?: string): Promise<Rep
       for (const line of parts) {
         const text = line.trim();
         if (!text.startsWith("{")) continue;
-        envelopes.push(text);
-        let event: { type: string } & Record<string, unknown>;
+        let parsed: { session?: string; event: { type: string } & Record<string, unknown> };
         try {
-          event = (JSON.parse(text) as { event: { type: string } & Record<string, unknown> }).event;
+          parsed = JSON.parse(text) as typeof parsed;
         } catch {
           continue;
         }
+        if (!sessionId && parsed.session) sessionId = parsed.session;
+        const event = parsed.event;
         if (event.type === "model.text.delta" && typeof event.text === "string") {
           current += event.text;
         } else if (event.type === "agent.completed") {
@@ -152,7 +153,6 @@ function analyze(question: string, limit?: string, logDir?: string): Promise<Rep
     });
 
     child.on("close", (code) => {
-      if (buffer.trim().startsWith("{")) envelopes.push(buffer.trim());
       if (code !== 0) {
         reject(new Error(`agent 退出码 ${code}${err ? `：${err.trim().slice(0, 400)}` : ""}`));
         return;
@@ -161,25 +161,14 @@ function analyze(question: string, limit?: string, logDir?: string): Promise<Rep
       const seconds = Math.round((Date.now() - startedAt) / 1000);
       const answer = finalReport.trim() || narrations.at(-1) || current.trim();
 
-      // 轨迹是副产物：解析或落盘失败都不该让推送失败
+      // 轨迹是副产物：写失败不该让推送失败
       void (async () => {
-        if (!logDir) return;
+        if (!logDir || !sessionId) return;
         try {
-          const trace = buildTrace(envelopes);
-          if (!trace) return;
-          await mkdir(logDir, { recursive: true });
-          const name = fileName(trace);
-          await writeFile(join(logDir, name), render(trace), "utf8");
-          const calls = trace.runs.reduce((sum, run) => sum + run.calls.length, 0) + trace.mainCalls.length;
-          await appendFile(
-            join(logDir, "index.md"),
-            `- ${new Date(trace.startedAt).toLocaleString("zh-CN")} · [${trace.question}](${encodeURI(name)})` +
-              ` · ${trace.runs.length} agent / ${calls} 工具\n`,
-            "utf8",
-          );
-          console.log(`轨迹已写入：logs/${name}`);
+          const written = await writeTraceLog(sessionId, logDir);
+          if (written) console.log(`执行日志：${written}`);
         } catch (problem) {
-          console.error(`轨迹写入失败（不影响推送）：${(problem as Error).message}`);
+          console.error(`日志写入失败（不影响推送）：${(problem as Error).message}`);
         }
       })();
 

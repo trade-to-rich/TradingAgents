@@ -2,329 +2,291 @@
 // Copyright 2026 Tauric Research
 // SPDX-License-Identifier: Apache-2.0
 /**
- * 把一次 agent 运行的事件流，写成一份人类可读的执行轨迹日志。
+ * 把一次 agent 运行的全过程写成一份详细调用日志。
  *
- * 输入是 CLI 的 `--json` 输出（每行一个事件），输出是一份 Markdown 轨迹，记录：
- *   · 主 agent 和每个子 agent 何时启动、用什么模型、何时结束
- *   · 每一步调用了哪个工具、参数是什么、花了多久、成功还是失败
- *   · 每轮的 token 用量
+ * 数据来源是会话文件（`~/.tauric/tradingagents/sessions/<id>.jsonl`），不是 CLI 的 `--json`
+ * 事件流 —— 事件流只给摘要（`summary` + `chars`），而会话文件里存着：
  *
- * token 级的流式增量（model.text.delta / model.reasoning.delta）会被丢弃 —— 它们有几百上千条，
- * 写进日志只会把有用的结构淹掉。需要完整原文时看 `--json` 的原始输出。
+ *   · 每一轮完整的对话：模型说了什么、调了哪个工具、参数是什么、工具返回的原文
+ *   · 模型的推理过程（reasoning）
+ *   · 每次工具调用的完整结果（evidence 记录，含 preview 与 provenance）
  *
- * 用法：
- *   ./logs.sh "分析 QQQ"          # 跑一次，同时写日志和打印答案
- *   ./logs.sh --dir logs "..."    # 指定日志目录
+ * 日志按「轮次 → 步骤」展开，每一步列出：推理、工具调用（完整参数）、工具返回（完整内容）、
+ * 模型正文。这是排查"它为什么这么做"的依据。
+ *
+ * 用法（平时由 start.sh 自动调用，不用单独跑）：
+ *   ./logs.sh "分析 QQQ"            # 跑一次并写日志
+ *   ./logs.sh --dir /tmp/x "..."    # 换目录
  */
 import { spawn } from "node:child_process";
-import { appendFile, mkdir, writeFile } from "node:fs/promises";
+import { appendFile, mkdir, readdir, readFile, stat, writeFile } from "node:fs/promises";
+import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(HERE, "..");
 const DEFAULT_DIR = join(ROOT, "logs");
+/** 会话存在这里：`<home>/.tauric/tradingagents/sessions`。 */
+const SESSIONS = join(homedir(), ".tauric", "tradingagents", "sessions");
 
-/** 一个事件信封，形状同 CLI 的 --json 输出。 */
-type Envelope = {
-  v: number;
-  seq: number;
-  ts: string;
-  session: string;
-  turn: string;
+type Record_ = { kind: string; [key: string]: unknown };
+
+type Evidence = {
+  id: string;
+  turn?: string;
   run?: string;
-  event: { type: string } & Record<string, unknown>;
-};
-
-/** 一个工具调用：开始时记一条，结束时补齐结果。 */
-type Call = {
-  name: string;
-  label: string;
-  kind?: string;
-  args: unknown;
-  startedAt: number;
-  endedAt?: number;
-  failed?: string;
-};
-
-/** 一个 agent 运行（主 agent 或子 agent）。 */
-type Run = {
-  agent: string;
+  tool?: string;
+  args?: unknown;
   label?: string;
-  tier: string;
-  model: string;
-  startedAt: number;
-  endedAt?: number;
-  outcome?: "completed" | "capped" | "failed";
-  report?: string;
-  calls: Call[];
+  preview?: string;
+  provenance?: { source?: string; subject?: string; as_of?: string };
+  bytes?: number;
 };
 
-/** 整轮对话的轨迹。 */
+/** 一轮对话里的一条消息，形状同引擎的 turn 记录。 */
+type Message =
+  | { role: "user"; text: string }
+  | { role: "assistant"; parts: Part[] }
+  | { role: "tool"; results: ToolResult[] };
+
+type Part =
+  | { type: "reasoning"; text: string }
+  | { type: "text"; text: string }
+  | { type: "tool-call"; callId: string; name: string; args: unknown };
+
+type ToolResult = { callId: string; name: string; output: string; evidence?: string };
+
+type Turn = {
+  turn: string;
+  model?: string;
+  status?: string;
+  tokens?: number;
+  added: Message[];
+};
+
+/** 日志里的一步：模型的推理 → 工具调用 → 工具返回。 */
+type Step = {
+  reasoning?: string;
+  calls: { callId: string; name: string; args: unknown }[];
+  results: ToolResult[];
+  text?: string;
+};
+
 type Trace = {
   session: string;
-  turn: string;
-  question: string;
   startedAt: number;
-  endedAt?: number;
-  runs: Run[];
-  /** 不属于任何子 run 的工具调用（主 agent 自己的）。 */
-  mainCalls: Call[];
-  usage: { input?: number; output?: number; reasoning?: number; cacheRead?: number };
-  plan?: unknown;
-  errors: string[];
+  model: string;
+  question: string;
+  turns: { turn: string; tokens?: number; steps: Step[]; answer?: string }[];
+  evidence: Map<string, Evidence>;
 };
 
-/** 时间戳的短形式，日志里读起来不费劲。 */
-function clock(ms: number): string {
-  return new Date(ms).toISOString().slice(11, 23);
+/** 缩进多行文本：日志里的长内容要能一眼看出层级。 */
+function block(text: string): string[] {
+  return text.trim().split("\n");
 }
 
-/** 毫秒数写成 "1.2s" 或 "340ms"。 */
-function duration(ms: number): string {
-  return ms >= 1000 ? `${(ms / 1000).toFixed(1)}s` : `${Math.round(ms)}ms`;
-}
-
-/** 参数压成一行：太长就截断，只留能认出这是什么调用的部分。 */
-function shortArgs(args: unknown, width = 160): string {
+/** JSON 展开成多行，读参数用；单行能放下就不展开。 */
+function pretty(value: unknown): string[] {
   let text: string;
   try {
-    text = JSON.stringify(args) ?? "";
+    text = JSON.stringify(value, null, 2) ?? "null";
   } catch {
-    text = String(args);
+    text = String(value);
   }
-  return text.length > width ? `${text.slice(0, width)}…` : text;
+  if (!text.includes("\n") && text.length <= 120) return [text];
+  return text.split("\n");
 }
 
-/** 工具结果压成一行摘要：优先用结果里的 summary 或第一行文字。 */
-function _shortResult(event: Record<string, unknown>): string {
-  for (const key of ["summary", "label", "text", "message"]) {
-    const value = event[key];
-    if (typeof value === "string" && value.trim()) {
-      const one = value.replace(/\s+/g, " ").trim();
-      return one.length > 200 ? `${one.slice(0, 200)}…` : one;
-    }
+/** 读出所有会话文件，最新的在前。 */
+async function sessionFiles(): Promise<{ id: string; mtime: number }[]> {
+  let names: string[];
+  try {
+    names = await readdir(SESSIONS);
+  } catch {
+    return [];
   }
-  return "";
+  const files = names.filter((name) => name.endsWith(".jsonl"));
+  const answered = await Promise.all(
+    files.map(async (name) => {
+      const info = await stat(join(SESSIONS, name));
+      return { id: name.slice(0, -6), mtime: info.mtimeMs };
+    }),
+  );
+  return answered.sort((a, b) => b.mtime - a.mtime);
 }
 
-/** 从事件流里拼出一份轨迹。 */
-export function buildTrace(lines: string[]): Trace | undefined {
-  let trace: Trace | undefined;
-  const runOf = new Map<string, Run>();
-  const callOf = new Map<string, Call>();
-
-  for (const raw of lines) {
-    const text = raw.trim();
-    if (!text.startsWith("{")) continue;
-    let envelope: Envelope;
+/** 把一个会话文件读成记录。 */
+async function readSession(sessionId: string): Promise<Record_[]> {
+  const text = await readFile(join(SESSIONS, `${sessionId}.jsonl`), "utf8");
+  const out: Record_[] = [];
+  for (const line of text.split("\n")) {
+    const trimmed = line.trim();
+    if (!trimmed.startsWith("{")) continue;
     try {
-      envelope = JSON.parse(text) as Envelope;
+      out.push(JSON.parse(trimmed) as Record_);
     } catch {
-      continue;
+      // 半行（正在写入）就跳过
     }
-    const { event } = envelope;
-    const at = Date.parse(envelope.ts);
+  }
+  return out;
+}
 
-    switch (event.type) {
-      case "turn.started": {
-        trace = {
-          session: envelope.session,
-          turn: envelope.turn,
-          question: String(event.question ?? ""),
-          startedAt: at,
-          runs: [],
-          mainCalls: [],
-          usage: {},
-          errors: [],
-        };
-        break;
+/** 从记录里拼出一次运行的轨迹。 */
+function buildTrace(sessionId: string, records: Record_[]): Trace | undefined {
+  const head = records.find((record) => record.kind === "session");
+  const evidence = new Map<string, Evidence>();
+  for (const record of records) {
+    if (record.kind === "evidence") {
+      const entry = record as unknown as Evidence;
+      if (entry.id) evidence.set(entry.id, entry);
+    }
+  }
+
+  const turns: Trace["turns"] = [];
+  let model = "";
+  let question = "";
+  for (const record of records) {
+    if (record.kind !== "turn") continue;
+    const turn = record as unknown as Turn;
+    if (turn.model) model = turn.model;
+
+    const steps: Step[] = [];
+    let answer: string | undefined;
+    for (const message of turn.added ?? []) {
+      if (message.role === "user") {
+        if (!question) question = message.text;
+        continue;
       }
-      case "agent.started": {
-        if (!trace) break;
-        const run: Run = {
-          agent: String(event.agent ?? "agent"),
-          tier: String(event.tier ?? ""),
-          model: String(event.model ?? ""),
-          startedAt: at,
-          calls: [],
-        };
-        if (typeof event.label === "string") run.label = event.label;
-        trace.runs.push(run);
-        if (envelope.run) runOf.set(envelope.run, run);
-        break;
-      }
-      case "agent.completed":
-      case "agent.capped":
-      case "agent.failed": {
-        const run = envelope.run ? runOf.get(envelope.run) : undefined;
-        if (!run) break;
-        run.endedAt = at;
-        run.outcome =
-          event.type === "agent.completed"
-            ? "completed"
-            : event.type === "agent.capped"
-              ? "capped"
-              : "failed";
-        if (typeof event.report === "string") run.report = event.report;
-        if (run.outcome === "failed" && trace) {
-          const error = event.error as { message?: string } | undefined;
-          trace.errors.push(`${run.agent}: ${error?.message ?? "失败"}`);
-        }
-        break;
-      }
-      case "tool.called": {
-        if (!trace) break;
-        const call: Call = {
-          name: String(event.name ?? ""),
-          label: String(event.label ?? ""),
-          args: event.args,
-          startedAt: at,
-        };
-        if (typeof event.kind === "string") call.kind = event.kind;
-        const owner = envelope.run ? runOf.get(envelope.run) : undefined;
-        // 主 agent 的调用单列：子 agent 的调用归它自己，读的时候才分得清是谁在干活
-        if (owner && !isMain(owner, trace)) owner.calls.push(call);
-        else trace.mainCalls.push(call);
-        if (event.call) callOf.set(String(event.call), call);
-        break;
-      }
-      case "tool.completed":
-      case "tool.failed": {
-        const call = event.call ? callOf.get(String(event.call)) : undefined;
-        if (!call) break;
-        call.endedAt = at;
-        if (event.type === "tool.failed") {
-          const error = event.error as { message?: string } | undefined;
-          call.failed = error?.message ?? "失败";
-        }
-        break;
-      }
-      case "usage.updated": {
-        if (!trace) break;
-        const usage = event.usage as Record<string, number | undefined> | undefined;
-        if (usage) {
-          // 只在事件带来新值时才覆盖：usage.updated 是累计值，省略的字段表示没变
-          for (const [key, field] of [
-            ["inputTokens", "input"],
-            ["outputTokens", "output"],
-            ["reasoningTokens", "reasoning"],
-            ["cacheReadTokens", "cacheRead"],
-          ] as const) {
-            const value = usage[key];
-            if (typeof value === "number") trace.usage[field] = value;
+      if (message.role === "assistant") {
+        const parts = message.parts ?? [];
+        const step: Step = { calls: [], results: [] };
+        for (const part of parts) {
+          if (part.type === "reasoning") step.reasoning = part.text;
+          else if (part.type === "text") step.text = part.text;
+          else if (part.type === "tool-call") {
+            step.calls.push({ callId: part.callId, name: part.name, args: part.args });
           }
         }
-        break;
+        if (step.calls.length === 0 && step.text) answer = step.text;
+        if (step.reasoning || step.text || step.calls.length > 0) steps.push(step);
+      } else if (message.role === "tool") {
+        const results = message.results ?? [];
+        // 结果挂到发起它的那一步上
+        const target =
+          [...steps]
+            .reverse()
+            .find((step) => step.calls.some((call) => call.callId === results[0]?.callId)) ?? steps.at(-1);
+        if (target) target.results.push(...results);
       }
-      case "plan.updated": {
-        if (trace) trace.plan = event.plan ?? event.steps;
-        break;
-      }
-      case "turn.completed":
-      case "turn.failed":
-      case "turn.cancelled": {
-        if (!trace) break;
-        trace.endedAt = at;
-        if (event.type === "turn.failed") {
-          const error = event.error as { message?: string } | undefined;
-          trace.errors.push(error?.message ?? "本轮失败");
-        }
-        break;
-      }
-      default:
-        // model.*.delta 等流式事件：有意忽略，见文件头的说明
-        break;
     }
+    turns.push({
+      turn: turn.turn,
+      ...(turn.tokens === undefined ? {} : { tokens: turn.tokens }),
+      steps,
+      ...(answer ? { answer } : {}),
+    });
   }
-  return trace;
+
+  if (turns.length === 0) return undefined;
+  const created = typeof head?.created === "string" ? head.created : undefined;
+  return {
+    session: sessionId,
+    startedAt: created ? Date.parse(created) : Date.now(),
+    model,
+    question,
+    turns,
+    evidence,
+  };
 }
 
-/** 第一个 run 是主 agent，其余是它委派出去的。 */
-function isMain(run: Run, trace: Trace): boolean {
-  return trace.runs[0] === run;
-}
-
-/** 工具调用写成一行。 */
-function callLine(call: Call, indent: string): string {
-  const took = call.endedAt ? ` · ${duration(call.endedAt - call.startedAt)}` : "";
-  const status = call.failed ? ` · ❌ ${call.failed}` : call.endedAt ? " · ✓" : " · 未完成";
-  return `${indent}- \`${call.name}\` ${call.label || shortArgs(call.args)}${took}${status}`;
-}
-
-/** 把轨迹渲染成 Markdown。 */
-export function render(trace: Trace): string {
+/** 渲染成 Markdown。 */
+function render(trace: Trace): string {
   const out: string[] = [];
-  const started = trace.startedAt;
-  const elapsed = trace.endedAt ? duration(trace.endedAt - started) : "未结束";
 
-  out.push(`# ${trace.question}`);
+  out.push(`# 执行日志 · ${trace.question || trace.session.slice(-8)}`);
   out.push("");
-  out.push(`- 会话：\`${trace.session}\` · 轮次：\`${trace.turn}\``);
-  out.push(`- 开始：${new Date(started).toLocaleString("zh-CN")} · 总耗时：${elapsed}`);
-  out.push(
-    `- 用量：输入 ${trace.usage.input ?? "?"} · 输出 ${trace.usage.output ?? "?"}` +
-      `${trace.usage.reasoning ? ` · 推理 ${trace.usage.reasoning}` : ""}` +
-      `${trace.usage.cacheRead ? ` · 缓存读 ${trace.usage.cacheRead}` : ""}`,
-  );
+  out.push(`- 会话：\`${trace.session}\``);
+  out.push(`- 开始：${new Date(trace.startedAt).toLocaleString("zh-CN")}`);
+  out.push(`- 模型：\`${trace.model || "?"}\``);
   out.push("");
 
-  for (const [at, run] of trace.runs.entries()) {
-    const isMainRun = at === 0;
-    const took = run.endedAt ? duration(run.endedAt - run.startedAt) : "未结束";
-    const mark =
-      run.outcome === "completed"
-        ? "✓"
-        : run.outcome === "capped"
-          ? "⚠ 触顶"
-          : run.outcome === "failed"
-            ? "❌"
-            : "…";
-    out.push(
-      `## ${isMainRun ? "主 agent" : "子 agent"}：${run.label ?? run.agent}` +
-        `（${run.tier}，${run.model}） ${mark}`,
-    );
-    out.push("");
-    out.push(`${clock(run.startedAt)} 启动 · 耗时 ${took} · ${run.calls.length} 次工具调用`);
+  for (const turn of trace.turns) {
+    out.push(`## 轮次 ${turn.turn}${turn.tokens ? `（${turn.tokens} tokens）` : ""}`);
     out.push("");
 
-    if (run.calls.length > 0) {
-      for (const call of run.calls) out.push(callLine(call, ""));
+    for (const [at, step] of turn.steps.entries()) {
+      // 模型正文（不是最终答案时，是过渡说明）
+      if (step.text && step.calls.length > 0) {
+        out.push(`### 步骤 ${at + 1} · 模型说明`);
+        out.push("");
+        out.push(`> ${block(step.text).join("\n> ")}`);
+        out.push("");
+      }
+
+      if (step.reasoning) {
+        out.push(`### 步骤 ${at + 1} · 推理`);
+        out.push("");
+        out.push("```");
+        out.push(...block(step.reasoning));
+        out.push("```");
+        out.push("");
+      }
+
+      for (const call of step.calls) {
+        out.push(`### 步骤 ${at + 1} · 调用工具 \`${call.name}\``);
+        out.push("");
+        out.push("**参数**");
+        out.push("```json");
+        out.push(...pretty(call.args));
+        out.push("```");
+        out.push("");
+
+        const result = step.results.find((item) => item.callId === call.callId);
+        if (result) {
+          const record = result.evidence ? trace.evidence.get(result.evidence) : undefined;
+          const source = record?.provenance?.source;
+          const asOf = record?.provenance?.as_of;
+          out.push(
+            `**返回**${result.evidence ? ` · \`${result.evidence}\`` : ""}` +
+              `${source ? ` · 来源 ${source}` : ""}${asOf ? ` · 截至 ${asOf}` : ""}`,
+          );
+          out.push("```");
+          out.push(...block(result.output));
+          out.push("```");
+          out.push("");
+        }
+      }
+    }
+
+    if (turn.answer) {
+      out.push("### 最终答案");
       out.push("");
-    } else if (!isMainRun) {
-      out.push("（这个子 agent 没有调用工具）");
+      out.push(...block(turn.answer));
       out.push("");
     }
   }
 
-  if (trace.mainCalls.length > 0) {
-    out.push("## 主 agent 自己调用的工具");
-    out.push("");
-    for (const call of trace.mainCalls) out.push(callLine(call, ""));
-    out.push("");
-  }
-
-  const total = trace.runs.reduce((sum, run) => sum + run.calls.length, 0) + trace.mainCalls.length;
+  const calls = trace.turns.flatMap((turn) => turn.steps.flatMap((step) => step.calls));
+  const steps = trace.turns.flatMap((turn) => turn.steps);
   out.push("## 汇总");
   out.push("");
-  out.push(
-    `- agent 运行次数：${trace.runs.length}（主 ${Math.min(1, trace.runs.length)} + 子 ${Math.max(0, trace.runs.length - 1)}）`,
-  );
-  out.push(`- 工具调用总数：${total}`);
-  const failed = [...trace.mainCalls, ...trace.runs.flatMap((run) => run.calls)].filter((c) => c.failed);
-  if (failed.length > 0) {
-    out.push(`- 失败调用：${failed.length} 次（${failed.map((c) => c.name).join(", ")}）`);
+  out.push(`- 轮次：${trace.turns.length} · 步骤：${steps.length} · 工具调用：${calls.length}`);
+  const names = new Map<string, number>();
+  for (const call of calls) names.set(call.name, (names.get(call.name) ?? 0) + 1);
+  if (names.size > 0) {
+    out.push(`- 工具分布：${[...names.entries()].map(([name, count]) => `${name}×${count}`).join("、")}`);
   }
-  if (trace.errors.length > 0) {
-    out.push(`- 错误：${trace.errors.join("；")}`);
-  }
+  const failed = steps.filter((step) => step.calls.length > 0 && step.results.length === 0).length;
+  if (failed > 0) out.push(`- 无返回的调用：${failed} 次`);
   out.push("");
 
   return out.join("\n");
 }
 
-/** 文件名：时间 + 问题摘要，方便之后翻找。 */
-export function fileName(trace: Trace): string {
+/** 文件名：时间 + 会话 id 后 8 位。 */
+function fileName(trace: Trace): string {
   const stamp = new Date(trace.startedAt)
     .toISOString()
     .replace(/[-:]/g, "")
@@ -334,80 +296,70 @@ export function fileName(trace: Trace): string {
     .replace(/[\\/:*?"<>|\s]+/g, "-")
     .replace(/^-+|-+$/g, "")
     .slice(0, 40);
-  return `${stamp}-${slug || "run"}.md`;
+  return `${stamp}-${slug || trace.session.slice(-8)}.md`;
+}
+
+/** 写一份日志，返回路径。 */
+export async function writeTraceLog(sessionId: string, dir: string): Promise<string | undefined> {
+  const records = await readSession(sessionId);
+  const trace = buildTrace(sessionId, records);
+  if (!trace) return undefined;
+
+  await mkdir(dir, { recursive: true });
+  const name = fileName(trace);
+  await writeFile(join(dir, name), render(trace), "utf8");
+
+  const calls = trace.turns.flatMap((turn) => turn.steps.flatMap((step) => step.calls));
+  await appendFile(
+    join(dir, "index.md"),
+    `- ${new Date(trace.startedAt).toLocaleString("zh-CN")} · [${trace.question || sessionId.slice(-8)}](${encodeURI(name)})` +
+      ` · ${trace.turns.length} 轮 / ${calls.length} 工具\n`,
+    "utf8",
+  );
+  return join(dir, name);
 }
 
 async function main(): Promise<void> {
   const argv = process.argv.slice(2);
   let dir = DEFAULT_DIR;
-  const questionParts: string[] = [];
+  const parts: string[] = [];
   for (let at = 0; at < argv.length; at += 1) {
     const arg = argv[at] as string;
     if (arg === "--dir") {
       dir = resolve(argv[at + 1] as string);
       at += 1;
     } else {
-      questionParts.push(arg);
+      parts.push(arg);
     }
   }
-  const question = questionParts.join(" ").trim();
+  const question = parts.join(" ").trim();
   if (!question) {
     console.error('用法：logs.sh "你的问题"');
     process.exit(2);
   }
 
-  // 跑一次 agent，读它的事件流
-  const lines: string[] = [];
-  const child = spawn(
-    resolve(ROOT, "node_modules/.bin/bun"),
-    ["src/cli/main.tsx", "-p", question, "--json"],
-    { cwd: ROOT, env: { ...process.env }, stdio: ["ignore", "pipe", "pipe"] },
-  );
+  const known = new Set((await sessionFiles()).map((file) => file.id));
 
-  let buffer = "";
-  child.stdout.on("data", (data: Buffer) => {
-    buffer += data.toString();
-    const parts = buffer.split("\n");
-    buffer = parts.pop() ?? "";
-    lines.push(...parts);
+  const child = spawn(resolve(ROOT, "node_modules/.bin/bun"), ["src/cli/main.tsx", "-p", question], {
+    cwd: ROOT,
+    env: { ...process.env },
+    stdio: ["ignore", "inherit", "inherit"],
   });
-
-  let stderrText = "";
-  child.stderr.on("data", (data: Buffer) => {
-    stderrText += data.toString();
-  });
-
   const code = await new Promise<number>((resolvePromise) => {
     child.on("close", (exitCode) => resolvePromise(exitCode ?? 1));
   });
-  if (buffer) lines.push(buffer);
 
-  const trace = buildTrace(lines);
-  if (!trace) {
-    console.error("没有抓到事件流，agent 可能没启动。stderr 摘录：");
-    console.error(stderrText.trim().slice(0, 800));
+  // 这次新建的会话文件：之前没有的，按修改时间最新的那个
+  const after = await sessionFiles();
+  const fresh = after.find((file) => !known.has(file.id)) ?? after[0];
+  if (!fresh) {
+    console.error("没有找到会话文件，日志未生成");
     process.exit(1);
   }
-
-  await mkdir(dir, { recursive: true });
-  const path = join(dir, fileName(trace));
-  await writeFile(path, render(trace), "utf8");
-
-  // 同时往一份总的索引里追加一行，翻历史时不用一个个打开
-  const index = join(dir, "index.md");
-  const relative = fileName(trace);
-  await appendFile(
-    index,
-    `- ${new Date(trace.startedAt).toLocaleString("zh-CN")} · [${trace.question}](${encodeURI(relative)})` +
-      ` · ${trace.runs.length} agent / ${trace.runs.reduce((s, r) => s + r.calls.length, 0) + trace.mainCalls.length} 工具\n`,
-    "utf8",
-  );
-
-  console.log(`日志已写入：${path}`);
-  if (code !== 0) {
-    console.error(`agent 退出码 ${code}`);
-  }
+  const written = await writeTraceLog(fresh.id, dir);
+  if (written) console.log(`\n日志已写入：${written}`);
+  if (code !== 0) process.exit(code);
 }
 
-// 被 to-feishu.ts 当模块导入时不执行 main：只有直接 `bun scripts/trace-log.ts` 才跑
+// 被 to-feishu.ts 当模块导入时不执行 main
 if (process.argv[1]?.includes("trace-log")) await main();
