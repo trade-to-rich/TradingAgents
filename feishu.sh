@@ -24,9 +24,11 @@ while IFS= read -r line || [ -n "$line" ]; do
   fi
 done < .env
 
-if [ -z "${FEISHU_WEBHOOK:-}" ]; then
-  echo "未设置 FEISHU_WEBHOOK：请在 .env 里填入飞书群机器人的 Webhook 地址" >&2
-  exit 1
-fi
+for name in FEISHU_APP_ID FEISHU_APP_SECRET FEISHU_CHAT_ID; do
+  if [ -z "${!name:-}" ]; then
+    echo "未设置 $name：请在 .env 里填入飞书应用的凭证" >&2
+    exit 1
+  fi
+done
 
 exec ./node_modules/.bin/bun scripts/to-feishu.ts "$@"

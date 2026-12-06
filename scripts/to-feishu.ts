@@ -2,42 +2,88 @@
 // Copyright 2026 Tauric Research
 // SPDX-License-Identifier: Apache-2.0
 /**
- * 把一次 agent 的分析结果推送到飞书群机器人。
+ * 把一次 agent 的分析结果推送到飞书。
+ *
+ * 走企业自建应用（不是群机器人 Webhook）：应用凭证换 tenant_access_token，再往群里发消息。
+ * 差别在于应用能做的事更多（私聊、@人、读文档），代价是多一步换 token。
  *
  * 用法：
- *   ./scripts/to-feishu.ts "分析一下 QQQ 最近走势"
- *   ./scripts/to-feishu.ts --tickers QQQ,SPY "各自最近走势如何"
+ *   ./feishu.sh "分析一下 QQQ 最近走势"
  *
- * 需要的环境变量（写进 .env 即可，start.sh 会读）：
- *   FEISHU_WEBHOOK       群机器人 Webhook 地址
- *   FEISHU_SECRET        可选。机器人开了"签名校验"时填，没开就不填
+ * 需要的环境变量（写在 .env 里）：
+ *   FEISHU_APP_ID       应用凭证的 App ID（cli_ 开头）
+ *   FEISHU_APP_SECRET   应用凭证的 App Secret
+ *   FEISHU_CHAT_ID      目标群的 chat_id（oc_ 开头）
  *
- * 设计取舍：不在 agent 里做成工具，而是外部脚本跑完再发。
- * 理由见 docs/longbridge-setup.md —— 定时报告就该是定时任务，不该让模型决定发不发。
+ * 设计取舍：不在 agent 里做成工具，而是外部脚本跑完再发。定时报告就该是定时任务，
+ * 不该让模型决定发不发。理由见 docs/feishu-notify.md。
  */
 import { spawn } from "node:child_process";
-import { createHmac } from "node:crypto";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(HERE, "..");
+const BASE = "https://open.feishu.cn/open-apis";
 
 /** 一条要发出去的分析。 */
-type Report = { title: string; question: string; answer: string; seconds: number };
+type Report = { question: string; answer: string; seconds: number };
 
-/** 飞书的签名：以 `timestamp\nsecret` 为密钥做 HMAC-SHA256，再 base64。 */
-function sign(timestamp: number, secret: string): string {
-  return createHmac("sha256", `${timestamp}\n${secret}`).update("").digest("base64");
+/** 飞书机器人能发的一条纯文本消息的上限（字符）。超过就切。 */
+const CHUNK = 30000;
+
+/** 应用凭证换来的访问令牌，两小时有效；一次进程内复用。 */
+let cached: { token: string; until: number } | undefined;
+
+async function tenantToken(appId: string, appSecret: string): Promise<string> {
+  if (cached && cached.until > Date.now()) return cached.token;
+  const response = await fetch(`${BASE}/auth/v3/tenant_access_token/internal`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ app_id: appId, app_secret: appSecret }),
+  });
+  const answer = (await response.json()) as {
+    code?: number;
+    msg?: string;
+    tenant_access_token?: string;
+    expire?: number;
+  };
+  if (!response.ok || answer.code !== 0 || !answer.tenant_access_token) {
+    throw new Error(
+      `换 tenant_access_token 失败：HTTP ${response.status} code=${answer.code} ${answer.msg ?? ""}`,
+    );
+  }
+  // 提前一分钟过期，避免边界上刚好失效
+  cached = {
+    token: answer.tenant_access_token,
+    until: Date.now() + (answer.expire ?? 7200) * 1000 - 60_000,
+  };
+  return cached.token;
 }
 
-/** 把长文本切成飞书能接受的多条消息（单条上限约 20KB，这里按 30000 字符切）。 */
-function chunks(text: string, size = 30000): string[] {
+/** 往群里发一条纯文本。 */
+async function sendText(token: string, chatId: string, text: string): Promise<void> {
+  const response = await fetch(`${BASE}/im/v1/messages?receive_id_type=chat_id`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+    body: JSON.stringify({
+      receive_id: chatId,
+      msg_type: "text",
+      content: JSON.stringify({ text }),
+    }),
+  });
+  const answer = (await response.json()) as { code?: number; msg?: string };
+  if (!response.ok || answer.code !== 0) {
+    throw new Error(`发消息失败：HTTP ${response.status} code=${answer.code} ${answer.msg ?? ""}`);
+  }
+}
+
+/** 按字符数切分，尽量在换行处断开。 */
+function chunks(text: string, size = CHUNK): string[] {
   if (text.length <= size) return [text];
   const out: string[] = [];
   let rest = text;
   while (rest.length > size) {
-    // 尽量在换行处切，别把一句话劈开
     const cut = rest.lastIndexOf("\n", size);
     const at = cut > size * 0.6 ? cut : size;
     out.push(rest.slice(0, at));
@@ -47,30 +93,7 @@ function chunks(text: string, size = 30000): string[] {
   return out;
 }
 
-/** 发一条消息，失败时抛出带飞书错误码的异常。 */
-async function send(webhook: string, secret: string | undefined, text: string): Promise<void> {
-  const body: Record<string, unknown> = {
-    msg_type: "text",
-    content: { text },
-  };
-  if (secret) {
-    const timestamp = Math.floor(Date.now() / 1000);
-    body.timestamp = String(timestamp);
-    body.sign = sign(timestamp, secret);
-  }
-  const response = await fetch(webhook, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body),
-  });
-  const answer = (await response.json()) as { code?: number; msg?: string; StatusCode?: number };
-  const code = answer.code ?? answer.StatusCode ?? -1;
-  if (!response.ok || code !== 0) {
-    throw new Error(`飞书返回失败：HTTP ${response.status} code=${code} ${answer.msg ?? ""}`);
-  }
-}
-
-/** 跑一次 agent，返回它的完整回答和用量。 */
+/** 跑一次 agent，返回它的回答和耗时。 */
 function analyze(question: string, limit?: string): Promise<Report> {
   return new Promise((resolvePromise, reject) => {
     const args = ["src/cli/main.tsx", "-p", question];
@@ -93,22 +116,19 @@ function analyze(question: string, limit?: string): Promise<Report> {
         reject(new Error(`agent 退出码 ${code}${err ? `：${err.trim().slice(0, 400)}` : ""}`));
         return;
       }
-      const lines = out.trimEnd().split("\n");
       // 用量行（"3s, 27.4k tokens in, 248 out"）走的是 stderr，不在 stdout 里
-      const match = /^(\d+(?:\.\d+)?)s,.*tokens in/.exec(err.trim().split("\n").at(-1)?.trim() ?? "");
-      const body = lines;
-      // 长桥的 SDK 会把自己的行情权限表打印到 stdout，是开头一段连续的表格；从第一行
-      // 非表格内容开始，才是真正的回答。
+      const usage = err.trim().split("\n").at(-1)?.trim() ?? "";
+      const match = /^(\d+(?:\.\d+)?)s,.*tokens in/.exec(usage);
+      // 长桥 SDK 把行情权限表打印到 stdout，是开头一段连续的表格；从第一行非表格内容开始才是回答
+      const lines = out.trimEnd().split("\n");
       const isTable = (line: string) => /^\s*[+|]/.test(line);
       let start = 0;
-      while (start < body.length && (isTable(body[start] as string) || body[start]?.trim() === "")) {
+      while (start < lines.length && (isTable(lines[start] as string) || lines[start]?.trim() === "")) {
         start += 1;
       }
-      const answer = body.slice(start).join("\n").trim();
       resolvePromise({
-        title: "TradingAgents 分析",
         question,
-        answer,
+        answer: lines.slice(start).join("\n").trim(),
         seconds: match ? Number(match[1]) : 0,
       });
     });
@@ -116,15 +136,21 @@ function analyze(question: string, limit?: string): Promise<Report> {
 }
 
 async function main(): Promise<void> {
-  const argv = process.argv.slice(2);
-  const webhook = process.env.FEISHU_WEBHOOK?.trim();
-  const secret = process.env.FEISHU_SECRET?.trim();
+  const appId = process.env.FEISHU_APP_ID?.trim();
+  const appSecret = process.env.FEISHU_APP_SECRET?.trim();
+  const chatId = process.env.FEISHU_CHAT_ID?.trim();
 
-  if (!webhook) {
-    console.error("未设置 FEISHU_WEBHOOK：请在 .env 里填入飞书群机器人的 Webhook 地址");
+  const missing = [
+    ["FEISHU_APP_ID", appId],
+    ["FEISHU_APP_SECRET", appSecret],
+    ["FEISHU_CHAT_ID", chatId],
+  ].filter(([, value]) => !value);
+  if (missing.length > 0) {
+    console.error(`未设置：${missing.map(([name]) => name).join(", ")}（请在 .env 里填入）`);
     process.exit(2);
   }
 
+  const argv = process.argv.slice(2);
   let limit: string | undefined;
   const questionParts: string[] = [];
   for (let at = 0; at < argv.length; at += 1) {
@@ -147,14 +173,15 @@ async function main(): Promise<void> {
     process.exit(1);
   }
 
-  const header = `【${report.title}】\n${report.question}\n\n`;
+  const header = `【QQQ 日报】\n${report.question}\n\n`;
   const footer = `\n\n—— 耗时 ${report.seconds}s`;
   const whole = `${header}${report.answer}${footer}`;
-
   const parts = chunks(whole);
+
+  const token = await tenantToken(appId as string, appSecret as string);
   for (const [at, part] of parts.entries()) {
     const text = parts.length > 1 ? `(${at + 1}/${parts.length})\n${part}` : part;
-    await send(webhook, secret, text);
+    await sendText(token, chatId as string, text);
   }
   console.log(`已发送到飞书（${parts.length} 条）`);
 }
