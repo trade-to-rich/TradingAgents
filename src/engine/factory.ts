@@ -169,6 +169,12 @@ export function createEngine(settings: EngineSettings): Engine {
   const registry = new ToolRegistry(tools);
 
   // The main agent thinks: it gets that mode's sampling, and the server is told to think when it can be.
+  // A tool whose capability no source here serves is left out of the offer rather than listed and
+  // refused: the model still tries one it can see, and each attempt is a wasted step.
+  const usable = tools.filter((tool) => {
+    const capability = capabilityOf.get(tool.name);
+    return capability === undefined || served.has(capability);
+  });
   const main: AgentSpec = {
     name: "main",
     system: mainPrompt({
@@ -176,7 +182,7 @@ export function createEngine(settings: EngineSettings): Engine {
       missing: missing.map((capability) => CAPABILITY_LABELS[capability]),
       keyAdds: false,
     }),
-    tools: tools.map((tool) => tool.name),
+    tools: usable.map((tool) => tool.name),
     // The question's limits are applied by the engine for each question.
     caps: { steps: limits.question.steps },
     sampling: { ...sampling.thinking, thinking: true },

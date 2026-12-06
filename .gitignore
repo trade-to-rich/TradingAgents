@@ -9,3 +9,6 @@ dist-bin/
 .idea/
 .vscode/
 *.iml
+
+# 运行日志
+logs/

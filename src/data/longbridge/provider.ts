@@ -89,7 +89,7 @@ export type LongbridgeContexts = {
   content: () => Promise<LongbridgeContentContext>;
   /** The SDK's `Period` and `AdjustType` enums, and its date type. */
   enums: () => Promise<{
-    Period: { Day: unknown };
+    Period: { Day: unknown; Min_60: unknown; Min_15: unknown };
     AdjustType: { NoAdjust: unknown };
     NaiveDate: new (year: number, month: number, day: number) => unknown;
     TradeSessions: { All: number };
@@ -165,15 +165,38 @@ function toQuote(answer: LongbridgeQuote): Quote {
 
 export function longbridgeProvider(contexts: LongbridgeContexts): DataProvider {
   /** Run one call, turning failures into the error kinds the rest of the app reasons about. */
+  // 长桥对行情接口限频：两次调用间隔至少 20ms（code=429003），每秒不超过 10 次。
+  // 模型会并行发起多个工具调用，不加约束必然撞上，所以所有请求排成一队、间隔 30ms。
+  const GAP_MS = 30;
+  let tail: Promise<unknown> = Promise.resolve();
+  const paced = <T>(work: () => Promise<T>): Promise<T> => {
+    const next = tail.then(async () => {
+      await new Promise((resolve) => setTimeout(resolve, GAP_MS));
+      return work();
+    });
+    // 一队排下去，前一个失败也不能卡住后面
+    tail = next.catch(() => undefined);
+    return next;
+  };
+
   const guarded = async <T>(work: () => Promise<T>): Promise<T> => {
     try {
-      return await work();
+      return await paced(work);
     } catch (error) {
       const text = errorText(error);
       if (/token invalid|401004|\b401\b/i.test(text)) {
         throw new DataError("invalid", `${NAME} 的 access token 无效或已过期（请在长桥开发者后台重新获取）`, {
           source: NAME,
         });
+      }
+      if (/429003|429/.test(text)) {
+        throw new DataError(
+          "rate_limited",
+          `${NAME} 限频：${text}（已排队，间隔 30ms；持续出现说明并发更高）`,
+          {
+            source: NAME,
+          },
+        );
       }
       throw new DataError("unavailable", `${NAME} 请求失败：${text}`, { source: NAME });
     }
@@ -254,21 +277,81 @@ export function longbridgeProvider(contexts: LongbridgeContexts): DataProvider {
             };
             return answer;
           }),
+
+        intraday: (
+          symbol: string,
+          query: { interval: "15m" | "1h"; start: string; limit: number },
+          _call?: Call,
+        ) =>
+          guarded(async () => {
+            const wanted = longbridgeSymbol(symbol);
+            const ctx = await contexts.quote();
+            const { Period, AdjustType, NaiveDate, TradeSessions } = await contexts.enums();
+            const period = query.interval === "1h" ? Period.Min_60 : Period.Min_15;
+            const day = (iso: string) => {
+              const [year, month, date] = iso.split("-").map(Number);
+              return new NaiveDate(year as number, month as number, date as number);
+            };
+            const today = new Date();
+            const candles = await ctx.historyCandlesticksByDate(
+              wanted,
+              period,
+              AdjustType.NoAdjust,
+              day(query.start.slice(0, 10)),
+              day(today.toISOString().slice(0, 10)),
+              TradeSessions.All,
+            );
+            // 取最新的 limit 根，按时间升序返回
+            const bars = candles
+              .filter((candle) => candle.timestamp instanceof Date)
+              .slice(-query.limit)
+              .map((candle) => ({
+                start: (candle.timestamp as Date).toISOString(),
+                date: isoDate(candle.timestamp as Date),
+                open: num(candle.open),
+                high: num(candle.high),
+                low: num(candle.low),
+                close: num(candle.close),
+                volume: candle.volume ?? null,
+                revision: "final" as const,
+              }));
+            return {
+              instrument: null,
+              price_basis: "unadjusted（未复权）",
+              bars,
+              missing_sessions: 0,
+              incomplete_because: null,
+              history_from: bars.at(0)?.date ?? null,
+              earlier_end: null,
+            };
+          }),
       },
 
       news: {
-        articles: (query: { symbol?: string; limit: number }, _call?: Call) =>
+        articles: (query: { symbol?: string; query?: string; limit: number }, _call?: Call) =>
           guarded(async () => {
             // Longbridge's news endpoint is per-symbol, so a market-wide query has no answer here.
-            if (!query.symbol) {
-              throw new DataError("invalid", `${NAME} 的新闻接口按标的查询，请指定一个标的（如 QQQ.US）`, {
-                source: NAME,
-              });
-            }
             const ctx = await contexts.content();
-            const items = await ctx.news(longbridgeSymbol(query.symbol));
+            // 长桥的新闻接口只按标的返回，没有关键词检索。有关键词时，取该标的（没指定就用
+            // 本部署关注的指数）的新闻，再在标题和摘要里筛 —— 比直接报错让模型重试有用。
+            const symbol = longbridgeSymbol(query.symbol ?? "QQQ");
+            const raw = await ctx.news(symbol);
+            const needles = (query.query ?? "")
+              .toLowerCase()
+              .split(/\s+/)
+              .filter((word) => word.length >= 2);
+            const narrowed =
+              needles.length === 0
+                ? raw
+                : raw.filter((item) => {
+                    const haystack = `${item.title ?? ""} ${item.description ?? ""}`.toLowerCase();
+                    return needles.some((word) => haystack.includes(word));
+                  });
+            // 长桥的新闻以中文为主，英文关键词常常一条也匹配不到。空结果比不筛更糟
+            // （读者会以为没新闻），所以匹配不到时退回未筛选的列表，让模型自己看标题判断。
+            const matched = narrowed.length > 0 ? narrowed : raw;
             return {
-              articles: items.slice(0, query.limit).map((item) => ({
+              articles: matched.slice(0, query.limit).map((item) => ({
                 id: String(item.id ?? ""),
                 title: item.title?.trim() ? item.title : firstSentence(item.description),
                 publisher: NAME,
@@ -277,6 +360,42 @@ export function longbridgeProvider(contexts: LongbridgeContexts): DataProvider {
                 annotations: { summary: item.description ?? null },
               })),
             };
+          }),
+
+        // Longbridge gives a headline and a summary, not the article's points, figures or quotes.
+        // Rather than refuse (which costs the model a wasted step and loses the summary), answer
+        // with what it has and leave the structured parts empty: an empty list says "not extracted",
+        // which the reader can weigh, and is true.
+        article: (id: string, _call?: Call) =>
+          guarded(async () => {
+            const ctx = await contexts.content();
+            // The news feed is per symbol and there is no lookup by id, so ask the markets this
+            // deployment covers and pick the one that matches.
+            for (const symbol of ["QQQ.US", "SPY.US"]) {
+              const items = await ctx.news(symbol);
+              const hit = items.find((item) => String(item.id ?? "") === id);
+              if (hit) {
+                return {
+                  id: String(hit.id ?? id),
+                  title: hit.title?.trim() ? hit.title : firstSentence(hit.description),
+                  publisher: NAME,
+                  url: hit.url ?? null,
+                  published_at: publishedAtOf(hit.publishedAt),
+                  annotations: { summary: hit.description ?? null },
+                  available_at: publishedAtOf(hit.publishedAt),
+                  time_kind: "published",
+                  word_count: hit.description ? hit.description.length : null,
+                  topics: [],
+                  instruments: [symbol],
+                  events: [],
+                  figures: [],
+                  quotations: [],
+                  /** The source gives no full text, so the summary is all there is. */
+                  notes: ["长桥只提供标题与摘要，没有全文；事件、数字与引用无法抽取"],
+                };
+              }
+            }
+            throw new DataError("no_data", `${NAME} 找不到编号为 ${id} 的新闻`, { source: NAME });
           }),
       },
     },
