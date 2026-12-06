@@ -4,12 +4,18 @@
 
 ## 用法
 
+**平时不用管，`./start.sh -p` 会自动写。**
+
 ```bash
-./logs.sh "分析 QQQ 最近走势"
-./logs.sh --dir /tmp/trace "分析 QQQ"
+./start.sh -p "分析 QQQ 最近走势"                # 写日志 + 推飞书（默认）
+./start.sh -p "分析 QQQ" --no-feishu             # 只写日志，不推飞书
+./start.sh -p "分析 QQQ" --no-log                # 只推飞书，不写日志
+./logs.sh "分析 QQQ"                             # 只写日志（不碰飞书）
+./logs.sh --dir /tmp/trace "分析 QQQ"            # 换目录
 ```
 
-日志写到 `logs/` 目录（已在 .gitignore 中），文件名是「时间-问题摘要」。
+日志写到 `logs/` 目录（已在 .gitignore 中），文件名是「时间-问题摘要」，另有 `index.md` 汇总。
+单份约 2KB。
 
 ## 日志里能看到什么
 

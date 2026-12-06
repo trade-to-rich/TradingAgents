@@ -19,8 +19,10 @@
  * 不该让模型决定发不发。理由见 docs/feishu-notify.md。
  */
 import { spawn } from "node:child_process";
-import { dirname, resolve } from "node:path";
+import { appendFile, mkdir, writeFile } from "node:fs/promises";
+import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { buildTrace, fileName, render } from "./trace-log.js";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(HERE, "..");
@@ -94,43 +96,94 @@ function chunks(text: string, size = CHUNK): string[] {
 }
 
 /** 跑一次 agent，返回它的回答和耗时。 */
-function analyze(question: string, limit?: string): Promise<Report> {
+/**
+ * 跑一次 agent，同时留下执行轨迹。
+ *
+ * 用 `--json` 读事件流：答案从 `model.text.delta` 拼出来，轨迹交给 trace-log 的渲染器。
+ * 这样一次运行既有答案、又有日志，不用跑两遍。
+ */
+function analyze(question: string, limit?: string, logDir?: string): Promise<Report> {
   return new Promise((resolvePromise, reject) => {
-    const args = ["src/cli/main.tsx", "-p", question];
+    const args = ["src/cli/main.tsx", "-p", question, "--json"];
     if (limit) args.push("--limit", limit);
     const child = spawn(resolve(ROOT, "node_modules/.bin/bun"), args, {
       cwd: ROOT,
       env: { ...process.env },
       stdio: ["ignore", "pipe", "pipe"],
     });
-    let out = "";
+
+    const startedAt = Date.now();
+    const envelopes: string[] = [];
+    // 最后一条 agent.completed 的报告就是答案；没有就用拼起来的正文
+    let finalReport = "";
+    // 模型写在答案前的说明性文字，兜底用
+    const narrations: string[] = [];
+    let current = "";
     let err = "";
+    let buffer = "";
+
     child.stdout.on("data", (data: Buffer) => {
-      out += data.toString();
+      buffer += data.toString();
+      const parts = buffer.split("\n");
+      buffer = parts.pop() ?? "";
+      for (const line of parts) {
+        const text = line.trim();
+        if (!text.startsWith("{")) continue;
+        envelopes.push(text);
+        let event: { type: string } & Record<string, unknown>;
+        try {
+          event = (JSON.parse(text) as { event: { type: string } & Record<string, unknown> }).event;
+        } catch {
+          continue;
+        }
+        if (event.type === "model.text.delta" && typeof event.text === "string") {
+          current += event.text;
+        } else if (event.type === "agent.completed") {
+          if (typeof event.report === "string" && event.report.trim()) finalReport = event.report;
+          if (current.trim()) narrations.push(current.trim());
+          current = "";
+        } else if (event.type === "agent.started") {
+          current = "";
+        }
+      }
     });
     child.stderr.on("data", (data: Buffer) => {
       err += data.toString();
     });
+
     child.on("close", (code) => {
+      if (buffer.trim().startsWith("{")) envelopes.push(buffer.trim());
       if (code !== 0) {
         reject(new Error(`agent 退出码 ${code}${err ? `：${err.trim().slice(0, 400)}` : ""}`));
         return;
       }
-      // 用量行（"3s, 27.4k tokens in, 248 out"）走的是 stderr，不在 stdout 里
-      const usage = err.trim().split("\n").at(-1)?.trim() ?? "";
-      const match = /^(\d+(?:\.\d+)?)s,.*tokens in/.exec(usage);
-      // 长桥 SDK 把行情权限表打印到 stdout，是开头一段连续的表格；从第一行非表格内容开始才是回答
-      const lines = out.trimEnd().split("\n");
-      const isTable = (line: string) => /^\s*[+|]/.test(line);
-      let start = 0;
-      while (start < lines.length && (isTable(lines[start] as string) || lines[start]?.trim() === "")) {
-        start += 1;
-      }
-      resolvePromise({
-        question,
-        answer: lines.slice(start).join("\n").trim(),
-        seconds: match ? Number(match[1]) : 0,
-      });
+      // --json 模式不打印用量行，耗时自己算，比解析输出可靠
+      const seconds = Math.round((Date.now() - startedAt) / 1000);
+      const answer = finalReport.trim() || narrations.at(-1) || current.trim();
+
+      // 轨迹是副产物：解析或落盘失败都不该让推送失败
+      void (async () => {
+        if (!logDir) return;
+        try {
+          const trace = buildTrace(envelopes);
+          if (!trace) return;
+          await mkdir(logDir, { recursive: true });
+          const name = fileName(trace);
+          await writeFile(join(logDir, name), render(trace), "utf8");
+          const calls = trace.runs.reduce((sum, run) => sum + run.calls.length, 0) + trace.mainCalls.length;
+          await appendFile(
+            join(logDir, "index.md"),
+            `- ${new Date(trace.startedAt).toLocaleString("zh-CN")} · [${trace.question}](${encodeURI(name)})` +
+              ` · ${trace.runs.length} agent / ${calls} 工具\n`,
+            "utf8",
+          );
+          console.log(`轨迹已写入：logs/${name}`);
+        } catch (problem) {
+          console.error(`轨迹写入失败（不影响推送）：${(problem as Error).message}`);
+        }
+      })();
+
+      resolvePromise({ question, answer, seconds });
     });
   });
 }
@@ -152,12 +205,15 @@ async function main(): Promise<void> {
 
   const argv = process.argv.slice(2);
   let limit: string | undefined;
+  let logDir: string | undefined = join(ROOT, "logs");
   const questionParts: string[] = [];
   for (let at = 0; at < argv.length; at += 1) {
     const arg = argv[at] as string;
     if (arg === "--limit") {
       limit = argv[at + 1];
       at += 1;
+    } else if (arg === "--no-log") {
+      logDir = undefined;
     } else {
       questionParts.push(arg);
     }
@@ -165,7 +221,7 @@ async function main(): Promise<void> {
   const question = questionParts.join(" ").trim() || "分析一下 QQQ 今天的走势";
 
   console.log(`提问：${question}`);
-  const report = await analyze(question, limit);
+  const report = await analyze(question, limit, logDir);
 
   // 先把回答打到终端：从 start.sh 调用时，这是用户唯一能看到内容的地方。
   console.log("");

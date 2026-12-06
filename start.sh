@@ -3,8 +3,9 @@
 #
 # 用法：
 #   ./start.sh                              进交互界面
-#   ./start.sh -p "分析 QQQ"                 单次提问，并把回答推到飞书
-#   ./start.sh -p "分析 QQQ" --no-feishu     单次提问，只打印，不推飞书
+#   ./start.sh -p "分析 QQQ"                 单次提问：写执行轨迹日志 + 推飞书
+#   ./start.sh -p "分析 QQQ" --no-feishu     只写日志，不推飞书
+#   ./start.sh -p "分析 QQQ" --no-log       只推飞书，不写日志
 #
 # 空值的行会被跳过，不导出成空变量 —— 有些程序把"已设置但为空"当成配置错误。
 set -euo pipefail
@@ -44,12 +45,14 @@ fi
 
 # 分出 --no-feishu（本地调试用，不推送到群），其余参数原样交给 CLI。
 no_feishu=0
+no_log=0
 args=()
 question=""
 expect_question=0
 for arg in "$@"; do
   case "$arg" in
     --no-feishu) no_feishu=1 ;;
+    --no-log) no_log=1 ;;
     *)
       args+=("$arg")
       if [ "$expect_question" = 1 ]; then
@@ -73,4 +76,6 @@ if [ -z "${FEISHU_APP_ID:-}" ] || [ -z "${FEISHU_APP_SECRET:-}" ] || [ -z "${FEI
   exec ./node_modules/.bin/bun src/cli/main.tsx ${args[@]+"${args[@]}"}
 fi
 
-exec ./node_modules/.bin/bun scripts/to-feishu.ts "$question"
+feishu_args=()
+[ "$no_log" = 1 ] && feishu_args+=(--no-log)
+exec ./node_modules/.bin/bun scripts/to-feishu.ts ${feishu_args[@]+"${feishu_args[@]}"} "$question"

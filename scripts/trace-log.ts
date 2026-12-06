@@ -109,7 +109,7 @@ function _shortResult(event: Record<string, unknown>): string {
 }
 
 /** 从事件流里拼出一份轨迹。 */
-function buildTrace(lines: string[]): Trace | undefined {
+export function buildTrace(lines: string[]): Trace | undefined {
   let trace: Trace | undefined;
   const runOf = new Map<string, Run>();
   const callOf = new Map<string, Call>();
@@ -253,7 +253,7 @@ function callLine(call: Call, indent: string): string {
 }
 
 /** 把轨迹渲染成 Markdown。 */
-function render(trace: Trace): string {
+export function render(trace: Trace): string {
   const out: string[] = [];
   const started = trace.startedAt;
   const elapsed = trace.endedAt ? duration(trace.endedAt - started) : "未结束";
@@ -324,7 +324,7 @@ function render(trace: Trace): string {
 }
 
 /** 文件名：时间 + 问题摘要，方便之后翻找。 */
-function fileName(trace: Trace): string {
+export function fileName(trace: Trace): string {
   const stamp = new Date(trace.startedAt)
     .toISOString()
     .replace(/[-:]/g, "")
@@ -409,4 +409,5 @@ async function main(): Promise<void> {
   }
 }
 
-await main();
+// 被 to-feishu.ts 当模块导入时不执行 main：只有直接 `bun scripts/trace-log.ts` 才跑
+if (process.argv[1]?.includes("trace-log")) await main();
