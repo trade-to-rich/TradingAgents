@@ -4,3 +4,8 @@ coverage/
 *.log
 .env
 dist-bin/
+
+# IDE
+.idea/
+.vscode/
+*.iml

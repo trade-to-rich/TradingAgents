@@ -18,16 +18,12 @@ import {
   type RouteName,
 } from "../contracts/index.js";
 import { DEFAULT_LIMITS, type Limits, MODEL, SYNC } from "../contracts/limits.js";
-import type { Capability, DailyBars, PriceHistory } from "../data/capabilities.js";
+import type { DailyBars, PriceHistory } from "../data/capabilities.js";
 import { DataError } from "../data/errors.js";
-import { PolymarketClient } from "../data/polymarket/client.js";
-import { polymarketProvider } from "../data/polymarket/provider.js";
-import { CAPABILITY_LABELS, type KeyFix, type Providers, route } from "../data/router.js";
-import { ROUTES } from "../data/routes.js";
+import { longbridgeProvider } from "../data/longbridge/provider.js";
+import { longbridgeContexts } from "../data/longbridge/session.js";
+import { CAPABILITY_LABELS, type Providers, route } from "../data/router.js";
 import { TauricApplications } from "../data/tauric/applications.js";
-import { TauricClient } from "../data/tauric/client.js";
-import { tauricProvider } from "../data/tauric/provider.js";
-import { yahooProvider } from "../data/yahoo/provider.js";
 import { ChatGPTAuth } from "../models/chatgpt-auth.js";
 import { type ProviderDeps, providerOf } from "../models/providers.js";
 import { computeTools, dataTools } from "../tools/catalog.js";
@@ -158,24 +154,10 @@ export function createEngine(settings: EngineSettings): Engine {
   const { sampling } = provider;
 
   const clock: Clock = () => settings.today ?? new Date();
-  // The routing table decides which of this setup's providers serves what.
-  // A Tauric key adds what Tauric serves, in this setup's own providers without one (not in replayed data).
-  const keyFix: KeyFix | undefined =
-    settings.providers || settings.tauricKey
-      ? undefined
-      : {
-          app: APP_NAME,
-          capabilities: new Set(
-            (Object.keys(ROUTES) as Capability[]).filter((capability) =>
-              ROUTES[capability].includes("tauric"),
-            ),
-          ),
-        };
+  // The routing table decides which of this setup's providers serves what; this deployment has one
+  // provider (Longbridge), so no capability is fixable by adding a key and there is no key to fix.
   const { capabilities: data, available: served } = route(
     settings.providers ?? dataProviders(settings, clock),
-    {
-      ...(keyFix ? { keyFix } : {}),
-    },
   );
   const offered = dataTools(data, clock);
   // Every tool is offered; one whose data no source here serves says so when called, and the
@@ -192,10 +174,7 @@ export function createEngine(settings: EngineSettings): Engine {
     system: mainPrompt({
       app: APP_NAME,
       missing: missing.map((capability) => CAPABILITY_LABELS[capability]),
-      keyAdds:
-        Boolean(keyFix) &&
-        missing.length > 0 &&
-        missing.every((capability) => keyFix?.capabilities.has(capability)),
+      keyAdds: false,
     }),
     tools: tools.map((tool) => tool.name),
     // The question's limits are applied by the engine for each question.
@@ -227,7 +206,7 @@ export function createEngine(settings: EngineSettings): Engine {
   return new Engine({
     client,
     route: routeOf(model),
-    signUpNudge: Boolean(keyFix),
+    signUpNudge: false,
     registry,
     core: (() => {
       const compute = computeTools();
@@ -262,20 +241,10 @@ export function dataProviders(
   settings: Pick<EngineSettings, "tauricKey" | "fetch">,
   clock: Clock = () => new Date(),
 ): Providers {
-  return {
-    ...(settings.tauricKey
-      ? {
-          tauric: tauricProvider(
-            new TauricClient({
-              apiKey: settings.tauricKey,
-              ...(settings.fetch ? { fetch: settings.fetch } : {}),
-            }),
-          ),
-        }
-      : {}),
-    yahoo: yahooProvider({ now: clock, ...(settings.fetch ? { fetch: settings.fetch } : {}) }),
-    polymarket: polymarketProvider(new PolymarketClient(settings.fetch ?? fetch)),
-  };
+  void settings;
+  void clock;
+  // This deployment answers from Longbridge alone (mainland reachable, no foreign service).
+  return { longbridge: longbridgeProvider(longbridgeContexts()) };
 }
 
 /** Daily closes for settling decisions, a listing and its benchmark from one source; final only when it will not revise them. */
