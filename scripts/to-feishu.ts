@@ -93,16 +93,18 @@ function analyze(question: string, limit?: string): Promise<Report> {
         reject(new Error(`agent 退出码 ${code}${err ? `：${err.trim().slice(0, 400)}` : ""}`));
         return;
       }
-      // 最后一行是 "3s, 27.5k tokens in, 108 out" 这样的用量行，从正文里摘出来
       const lines = out.trimEnd().split("\n");
-      const usage = lines.at(-1) ?? "";
-      const match = /^(\d+(?:\.\d+)?)s,\s*([\d.]+[km]?) tokens in/.exec(usage.trim());
-      const cleaned = match ? lines.slice(0, -1) : lines;
-      // 长桥的行情权限表会打印到 stdout，摘掉它，只留回答
-      const answer = cleaned
-        .filter((line) => !/^[+|]/.test(line.trim()) || !/[A-Z]{2}\s*\|/.test(line))
-        .join("\n")
-        .trim();
+      // 用量行（"3s, 27.4k tokens in, 248 out"）走的是 stderr，不在 stdout 里
+      const match = /^(\d+(?:\.\d+)?)s,.*tokens in/.exec(err.trim().split("\n").at(-1)?.trim() ?? "");
+      const body = lines;
+      // 长桥的 SDK 会把自己的行情权限表打印到 stdout，是开头一段连续的表格；从第一行
+      // 非表格内容开始，才是真正的回答。
+      const isTable = (line: string) => /^\s*[+|]/.test(line);
+      let start = 0;
+      while (start < body.length && (isTable(body[start] as string) || body[start]?.trim() === "")) {
+        start += 1;
+      }
+      const answer = body.slice(start).join("\n").trim();
       resolvePromise({
         title: "TradingAgents 分析",
         question,
