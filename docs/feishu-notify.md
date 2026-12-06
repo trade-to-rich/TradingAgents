@@ -44,7 +44,16 @@ FEISHU_CHAT_ID=oc_xxxxxxxx
 ### 5. 试一下
 
 ```bash
-./feishu.sh "QQQ 最近一周走势如何"
+./start.sh -p "QQQ 最近一周走势如何"
+```
+
+单次提问（`-p`）会自动把回答推到群里。三种用法：
+
+```bash
+./start.sh                              # 交互界面，不推送
+./start.sh -p "分析 QQQ"                 # 单次提问 + 推送飞书
+./start.sh -p "分析 QQQ" --no-feishu     # 单次提问，只打印不推送（调试用）
+./feishu.sh "分析 QQQ"                   # 同上，等价写法
 ```
 
 ## 定时推送（美股收盘后）
@@ -56,7 +65,7 @@ crontab -e
 ```
 
 ```cron
-0 7 * * 2-6 cd /Users/aurelzhong/trade/TradingAgents && ./feishu.sh "分析 QQQ 昨日走势与今日关注点" >> /tmp/tradingagents-feishu.log 2>&1
+0 7 * * 2-6 cd /Users/aurelzhong/trade/TradingAgents && ./start.sh -p "分析 QQQ 昨日走势与今日关注点" >> /tmp/tradingagents-feishu.log 2>&1
 ```
 
 `2-6` 是周二到周六：美东周一到周五的交易日，对应北京时间的次日早晨。

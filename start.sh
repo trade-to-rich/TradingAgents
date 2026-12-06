@@ -1,6 +1,11 @@
 #!/usr/bin/env bash
 # 启动 TradingAgents：读 .env 后运行，不必每次手动 export。
 #
+# 用法：
+#   ./start.sh                              进交互界面
+#   ./start.sh -p "分析 QQQ"                 单次提问，并把回答推到飞书
+#   ./start.sh -p "分析 QQQ" --no-feishu     单次提问，只打印，不推飞书
+#
 # 空值的行会被跳过，不导出成空变量 —— 有些程序把"已设置但为空"当成配置错误。
 set -euo pipefail
 cd "$(dirname "$0")"
@@ -37,4 +42,35 @@ if [ -z "${LONGBRIDGE_APP_KEY:-}" ] || [ -z "${LONGBRIDGE_ACCESS_TOKEN:-}" ]; th
   exit 1
 fi
 
-exec ./node_modules/.bin/bun src/cli/main.tsx "$@"
+# 分出 --no-feishu（本地调试用，不推送到群），其余参数原样交给 CLI。
+no_feishu=0
+args=()
+question=""
+expect_question=0
+for arg in "$@"; do
+  case "$arg" in
+    --no-feishu) no_feishu=1 ;;
+    *)
+      args+=("$arg")
+      if [ "$expect_question" = 1 ]; then
+        question=$arg
+        expect_question=0
+      elif [ "$arg" = "-p" ]; then
+        expect_question=1
+      fi
+      ;;
+  esac
+done
+
+# 只有"单次提问"才推送：交互界面里每轮都发群没有意义。
+if [ "${#args[@]}" -eq 0 ] || [ -z "$question" ] || [ "$no_feishu" = 1 ]; then
+  exec ./node_modules/.bin/bun src/cli/main.tsx ${args[@]+"${args[@]}"}
+fi
+
+# 单次提问且要推飞书：先把回答打印到终端，再交给推送脚本发出去。
+if [ -z "${FEISHU_APP_ID:-}" ] || [ -z "${FEISHU_APP_SECRET:-}" ] || [ -z "${FEISHU_CHAT_ID:-}" ]; then
+  echo "提示：未配置飞书（FEISHU_APP_ID / _SECRET / _CHAT_ID），本次只打印不推送" >&2
+  exec ./node_modules/.bin/bun src/cli/main.tsx ${args[@]+"${args[@]}"}
+fi
+
+exec ./node_modules/.bin/bun scripts/to-feishu.ts "$question"

@@ -166,6 +166,11 @@ async function main(): Promise<void> {
 
   console.log(`提问：${question}`);
   const report = await analyze(question, limit);
+
+  // 先把回答打到终端：从 start.sh 调用时，这是用户唯一能看到内容的地方。
+  console.log("");
+  console.log(report.answer);
+  console.log("");
   console.log(`完成：${report.seconds}s，回答 ${report.answer.length} 字`);
 
   if (!report.answer) {
