@@ -416,10 +416,14 @@ export function macroProvider(): DataProvider {
                 : [],
             );
 
+            // 两个约束打架，取折中：
+            //   · 历史序列是回答"相对上周/上月好转还是恶化"所必需的，必须靠前
+            //   · 七项分项是这个指标的核心价值，被截掉就等于没给
+            // 工具只渲染靠前的若干条，所以历史压到最多 6 条（够看一周），
+            // 参照点和分项（共 11 条）跟在后面，都能落在可见范围内。
             return {
               series: metaOf(meta.key, meta),
-              // 参照点在前、分项在后，历史留在最后（历史够它算趋势）
-              observations: [...refRows, ...partRows, ...observations],
+              observations: [...observations.slice(-6), ...refRows, ...partRows],
             };
           }
 
