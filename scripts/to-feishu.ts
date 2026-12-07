@@ -182,19 +182,10 @@ async function main(): Promise<void> {
   const appSecret = process.env.FEISHU_APP_SECRET?.trim();
   const chatId = process.env.FEISHU_CHAT_ID?.trim();
 
-  const missing = [
-    ["FEISHU_APP_ID", appId],
-    ["FEISHU_APP_SECRET", appSecret],
-    ["FEISHU_CHAT_ID", chatId],
-  ].filter(([, value]) => !value);
-  if (missing.length > 0) {
-    console.error(`未设置：${missing.map(([name]) => name).join(", ")}（请在 .env 里填入）`);
-    process.exit(2);
-  }
-
   const argv = process.argv.slice(2);
   let limit: string | undefined;
   let logDir: string | undefined = join(ROOT, "logs");
+  let sendToFeishu = true;
   const questionParts: string[] = [];
   for (let at = 0; at < argv.length; at += 1) {
     const arg = argv[at] as string;
@@ -203,11 +194,26 @@ async function main(): Promise<void> {
       at += 1;
     } else if (arg === "--no-log") {
       logDir = undefined;
+    } else if (arg === "--no-feishu") {
+      sendToFeishu = false;
     } else {
       questionParts.push(arg);
     }
   }
   const question = questionParts.join(" ").trim() || "分析一下 QQQ 今天的走势";
+
+  // 不推送时不该因为缺飞书凭证就退出：日志照写
+  if (sendToFeishu) {
+    const missing = [
+      ["FEISHU_APP_ID", appId],
+      ["FEISHU_APP_SECRET", appSecret],
+      ["FEISHU_CHAT_ID", chatId],
+    ].filter(([, value]) => !value);
+    if (missing.length > 0) {
+      console.error(`未设置：${missing.map(([name]) => name).join(", ")}（请在 .env 里填入）`);
+      process.exit(2);
+    }
+  }
 
   console.log(`提问：${question}`);
   const report = await analyze(question, limit, logDir);
@@ -221,6 +227,11 @@ async function main(): Promise<void> {
   if (!report.answer) {
     console.error("agent 没有给出回答，不发送");
     process.exit(1);
+  }
+
+  if (!sendToFeishu) {
+    console.log("已跳过飞书推送（--no-feishu）");
+    return;
   }
 
   const header = `【QQQ 日报】\n${report.question}\n\n`;

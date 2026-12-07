@@ -65,17 +65,19 @@ for arg in "$@"; do
   esac
 done
 
-# 只有"单次提问"才推送：交互界面里每轮都发群没有意义。
-if [ "${#args[@]}" -eq 0 ] || [ -z "$question" ] || [ "$no_feishu" = 1 ]; then
+# 只有"单次提问"才走这条：交互界面里每轮都写日志、发群没有意义。
+if [ "${#args[@]}" -eq 0 ] || [ -z "$question" ]; then
   exec ./node_modules/.bin/bun src/cli/main.tsx ${args[@]+"${args[@]}"}
 fi
 
-# 单次提问且要推飞书：先把回答打印到终端，再交给推送脚本发出去。
-if [ -z "${FEISHU_APP_ID:-}" ] || [ -z "${FEISHU_APP_SECRET:-}" ] || [ -z "${FEISHU_CHAT_ID:-}" ]; then
-  echo "提示：未配置飞书（FEISHU_APP_ID / _SECRET / _CHAT_ID），本次只打印不推送" >&2
-  exec ./node_modules/.bin/bun src/cli/main.tsx ${args[@]+"${args[@]}"}
-fi
-
+# 没配飞书凭证时降级为只写日志，而不是直接跑 CLI（那样连日志都没有）
 feishu_args=()
 [ "$no_log" = 1 ] && feishu_args+=(--no-log)
+if [ "$no_feishu" = 1 ]; then
+  feishu_args+=(--no-feishu)
+elif [ -z "${FEISHU_APP_ID:-}" ] || [ -z "${FEISHU_APP_SECRET:-}" ] || [ -z "${FEISHU_CHAT_ID:-}" ]; then
+  echo "提示：未配置飞书凭证，本次只写日志不推送" >&2
+  feishu_args+=(--no-feishu)
+fi
+
 exec ./node_modules/.bin/bun scripts/to-feishu.ts ${feishu_args[@]+"${feishu_args[@]}"} "$question"
