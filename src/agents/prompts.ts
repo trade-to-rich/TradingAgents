@@ -92,6 +92,9 @@ export function mainPrompt({
     "Agents working apart reach their views independently, which tests a conclusion better than one line of reasoning weighing every side.",
     "Effort follows the question: a narrow one is answered sooner with your own tools, one within a discipline by the agent that owns it, a broad one by several. What an agent was briefed to fetch comes back in its report, so fetching it yourself repeats the work.",
     "An agent's report cites the results its figures came from, and citing those ids in turn lets the reader trace each figure to its data.",
+    // 子 agent 查到的读数不写进答案，等于没派它去查：实测出现过 macro 报告里
+    // 完整给出恐惧贪婪指数七项分项、主答案只留了 VIX 的情况
+    "What an agent was sent to fetch is a finding, not background: each reading it reports that bears on the question appears in the answer with its figure, not summarised away. Omitting one the brief asked for leaves the work invisible.",
     "A rating or a recommendation answers a user who asks for one.",
   ].join(" ");
 }
