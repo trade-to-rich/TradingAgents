@@ -15,13 +15,14 @@ ownership（内部人/机构）         市场宽度与板块联动
 screen（板块排名）              价格与技术面
 ```
 
-## 三个数据源
+## 四个数据源
 
 | 来源 | 内容 | 密钥 |
 |---|---|---|
 | **长桥** | 报价、日线/分钟线、新闻 | 需 app key（已有） |
 | **FRED** | 利率、通胀、就业、货币、VIX | **不需要** |
 | **美国财政部** | 完整收益率曲线（1M–30Y） | **不需要** |
+| **CNN** | 恐惧与贪婪指数（含 7 个分项） | **不需要，但非官方接口** |
 
 FRED 的密钥坑：文档里的 `api.stlouisfed.org` 要注册 API key，但 **`fredgraph.csv` 导出不要**。
 
@@ -29,6 +30,37 @@ FRED 的密钥坑：文档里的 `api.stlouisfed.org` 要注册 API key，但 **
 # 这样就能拿数据，不用注册
 curl "https://fred.stlouisfed.org/graph/fredgraph.csv?id=VIXCLS"
 ```
+
+## 恐惧与贪婪指数 ≠ VIX
+
+| | CNN 恐惧贪婪 | VIX |
+|---|---|---|
+| 是什么 | 7 项加权的 0-100 合成情绪分 | 标普 500 未来 30 天隐含波动率 |
+| 分项 | 股价动能、股价强度、市场宽度、看跌看涨比、VIX、垃圾债需求、避险需求 | 无 |
+| 回答什么 | 钱往哪跑、人心偏哪边 | 预期波动多大 |
+| 时效 | **实时**（当日有值） | FRED 滞后 1-2 天 |
+
+**两者的背离本身就是结论。** 例（2026-12-07）：
+
+```text
+综合 39.5（恐惧）
+  极度恐惧  股价动能 8.8、垃圾债需求 24.4   ← 趋势和信用在报警
+  贪婪      市场宽度 58、避险需求 55.2       ← 但个股在涨、钱没跑去避险
+```
+
+指数害怕、个股不害怕 —— 单看 VIX 看不出来。
+
+### 接口注意事项
+
+```text
+URL   production.dataviz.cnn.io/index/fearandgreed/graphdata
+必须  完整浏览器头（UA + Accept + Referer + Origin），少一个回 "I'm a teapot"
+必须  用 curl 而不是 fetch：bun 的 TLS 栈对该 CDN 随机 ECONNRESET
+失败  明确报错，不静默降级、不用 VIX 顶替
+```
+
+**这是 CNN 页面自己调的接口，不是公开 API，随时可能变。** 代码里做成失败即报错，
+回答里会明确写"本次没有拿到该指标"。
 
 ## 可读的序列
 
@@ -39,6 +71,7 @@ curl "https://fred.stlouisfed.org/graph/fredgraph.csv?id=VIXCLS"
 通胀      CPIAUCSL  CPILFESL  PCEPILFE
 就业      PAYEMS  UNRATE
 波动率    VIXCLS
+情绪      FEAR_GREED（CNN 恐惧贪婪，含 7 分项）
 货币      M2SL
 ```
 
@@ -55,6 +88,7 @@ CPI、通胀                  → CPIAUCSL
 核心CPI / 核心PCE          → CPILFESL / PCEPILFE
 联邦基金利率、政策利率、加息 → DFEDTARU
 M2                         → M2SL
+恐惧贪婪、情绪、fear greed   → FEAR_GREED
 ```
 
 ## 数据时效（必须知道）
@@ -115,7 +149,7 @@ const { route } = await import("./src/data/router.ts");
 ✗ MOVE 指数（债市波动率）
 ✗ CME FedWatch 加息概率
 ✗ ETF 资金流向
-✗ 市场宽度（涨跌家数、新高新低）
+✗ 市场宽度（涨跌家数、新高新低）—— 仅能从 FEAR_GREED 的分项间接读
 ```
 
 这些都会让判断更精确。其中 FedWatch 概率可以由联邦基金期货推算，但目前没有期货数据源。
