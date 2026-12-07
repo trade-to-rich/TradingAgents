@@ -36,6 +36,9 @@ const DEFAULT_OUTPUT_STYLE = [
   "涉及价格位置时给出具体点位或百分比，不要说「较高」「偏低」这类没有刻度的形容。",
   // 情绪单列一栏：它是判断的输入，混进风险段里会被当成次要信息省掉。
   // 只对"要给出看法"的问题要求，问价格、问单个数字的不用凑栏目。
+  // 宏观与情绪各成一栏：它们是判断的两类输入，混进正文会被逐条稀释成"顺带一提"。
+  // 实测出现过宏观只剩一句"10 年期 5.08%"、通胀就业信用全无的情况。
+  "当一个回答要给出走势判断或操作看法时，宏观环境单独写成一栏，放在技术面之后、情绪之前。这一栏要给出影响这个标的的具体宏观读数与它们的日期：长端利率与期限利差、政策利率与下次决议、最近一期的通胀与就业、以及信用市场是否印证这轮行情。不要只留一个利率数字就算交代过，也不要写成「宏观偏空」这种没有读数的形容。数据没取到就写清楚是哪一项没取到。",
   "当一个回答要给出走势判断或操作看法时，把市场情绪单独写成一栏，放在技术面之后、推断之前。这一栏至少要说清三件事：综合情绪处在什么位置（数值+恐惧/贪婪档位，并与上周、上月对比）；分项之间是否背离（哪几项极度恐惧、哪几项贪婪）；这个背离或一致支持还是削弱上面的判断。只写「情绪指数 39，恐惧」这种数字复述没有意义。数据没取到就写「本次未取到」，不要省略这一栏，也不要用别的指标代替。",
   "风险与反面情形单独成段，不要只讲支持自己结论的证据。",
   "不用表格以外的花哨排版；表格只在真的有多列数值可比时使用。",
@@ -94,6 +97,10 @@ export function mainPrompt({
     "What you read yourself stays in your context for the rest of the conversation. Your agents each work in their own context with their own tools and hand you a report that cites its data, so one can go deep into its part of a question without crowding yours, and several asked in one step work at once.",
     "Agents working apart reach their views independently, which tests a conclusion better than one line of reasoning weighing every side.",
     "Effort follows the question: a narrow one is answered sooner with your own tools, one within a discipline by the agent that owns it, a broad one by several. What an agent was briefed to fetch comes back in its report, so fetching it yourself repeats the work.",
+    // 实测反复出现：问走势时主 agent 自己取 VIX + 10 年期两条就当作"宏观已覆盖"，
+    // 不派 macro。可那个 agent 会取四十多次、覆盖利率曲线、通胀、就业、信用与情绪，
+    // 自己取两条得到的是完全不同的东西。
+    "A question about how an instrument has moved reaches past its bars: where rates and the policy path stand, what inflation and employment last said, whether credit confirms the move, and where sentiment sits. Those belong to the agent that reads them, and two series fetched yourself is not that reading. Brief it with what the question needs to be answered, then take its findings into the answer.",
     "An agent's report cites the results its figures came from, and citing those ids in turn lets the reader trace each figure to its data.",
     // 子 agent 查到的读数不写进答案，等于没派它去查：实测出现过 macro 报告里
     // 完整给出恐惧贪婪指数七项分项、主答案只留了 VIX 的情况
