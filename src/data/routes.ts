@@ -3,15 +3,18 @@
 /**
  * The one place that says which providers serve each capability, in order.
  *
- * This deployment is mainland-China reachable end to end: Longbridge (长桥) serves quotes, daily
- * price history and per-symbol news. It has no counterpart for SEC filings, research syntheses,
- * macro series, cross-sectional statements, corporate actions, profiles, instruments or prediction
- * markets, so those capabilities have no provider and report themselves as unavailable rather than
+ * Two providers, both keyless:
+ *   · Longbridge (长桥) — quotes, daily/intraday price history, per-symbol news.
+ *   · FRED / US Treasury (`macro`) — macro series: Treasury yields, the curve, the policy rate,
+ *     inflation, employment, VIX. Public CSV exports, no account and no API key.
+ *
+ * Still no provider: SEC filings, research syntheses, cross-sectional statements, corporate
+ * actions, profiles, instruments and prediction markets. Those report unavailable rather than
  * silently falling back to a foreign service.
  */
 import type { Capability } from "./capabilities.js";
 
-export type ProviderName = "longbridge";
+export type ProviderName = "longbridge" | "macro";
 
 export const ROUTES: { readonly [Name in Capability]: readonly ProviderName[] } = {
   quotes: ["longbridge"],
@@ -23,7 +26,7 @@ export const ROUTES: { readonly [Name in Capability]: readonly ProviderName[] } 
   ownership: [],
   corporateActions: [],
   technicals: [],
-  macroSeries: [],
+  macroSeries: ["macro"],
   instruments: [],
   syntheses: [],
   crossSections: [],

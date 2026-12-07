@@ -22,6 +22,7 @@ import type { DailyBars, PriceHistory } from "../data/capabilities.js";
 import { DataError } from "../data/errors.js";
 import { longbridgeProvider } from "../data/longbridge/provider.js";
 import { longbridgeContexts } from "../data/longbridge/session.js";
+import { macroProvider } from "../data/macro/provider.js";
 import { CAPABILITY_LABELS, type Providers, route } from "../data/router.js";
 import { TauricApplications } from "../data/tauric/applications.js";
 import { ChatGPTAuth } from "../models/chatgpt-auth.js";
@@ -249,8 +250,12 @@ export function dataProviders(
 ): Providers {
   void settings;
   void clock;
-  // This deployment answers from Longbridge alone (mainland reachable, no foreign service).
-  return { longbridge: longbridgeProvider(longbridgeContexts()) };
+  // Longbridge for prices and news, FRED/Treasury for macro series. Both are reachable from
+  // mainland China and neither needs a key.
+  return {
+    longbridge: longbridgeProvider(longbridgeContexts()),
+    macro: macroProvider(),
+  };
 }
 
 /** Daily closes for settling decisions, a listing and its benchmark from one source; final only when it will not revise them. */
