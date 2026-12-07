@@ -80,6 +80,14 @@ type Trace = {
   question: string;
   turns: { turn: string; tokens?: number; steps: Step[]; answer?: string }[];
   evidence: Map<string, Evidence>;
+  /**
+   * 子 agent 的工具调用，按 run 分组（`t1.macro.1`、`t1.quant.2`）。
+   *
+   * 子 agent 在独立的上下文里跑，它的工具调用不进主对话的 turn.added，只留下 evidence
+   * 记录，靠 `run` 字段区分是谁调用的。不读这些，日志里子 agent 就是一团黑箱 ——
+   * 明明派了三个 agent 干活，却只看到三次 run_agent 调用。
+   */
+  subAgents: { run: string; agent: string; calls: { tool: string; label?: string; args?: unknown }[] }[];
 };
 
 /** 缩进多行文本：日志里的长内容要能一眼看出层级。 */
@@ -189,6 +197,31 @@ function buildTrace(sessionId: string, records: Record_[]): Trace | undefined {
     });
   }
 
+  // 子 agent 的调用：evidence 里 run 形如 `t1.macro.1`，取倒数第二段当 agent 名；
+  // 主 agent 的 run 是 `t1.main`，不在这一类里
+  const byRun = new Map<string, { tool: string; label?: string; args?: unknown }[]>();
+  for (const record of records) {
+    if (record.kind !== "evidence") continue;
+    const entry = record as unknown as Evidence;
+    const run = entry.run ?? "";
+    if (!run || /\\.main$/.test(run)) continue;
+    const list = byRun.get(run) ?? [];
+    list.push({
+      tool: entry.tool ?? "?",
+      ...(entry.label ? { label: entry.label } : {}),
+      ...(entry.args === undefined ? {} : { args: entry.args }),
+    });
+    byRun.set(run, list);
+  }
+  const subAgents = [...byRun.entries()]
+    .sort((a, b) => a[0].localeCompare(b[0]))
+    .map(([run, calls]) => {
+      const parts = run.split(".");
+      // `t1.macro.1` → macro；叫不上名字的用整段 run 标识
+      const agent = parts.length >= 3 ? (parts[1] as string) : run;
+      return { run, agent, calls };
+    });
+
   if (turns.length === 0) return undefined;
   const created = typeof head?.created === "string" ? head.created : undefined;
   return {
@@ -198,6 +231,7 @@ function buildTrace(sessionId: string, records: Record_[]): Trace | undefined {
     question,
     turns,
     evidence,
+    subAgents,
   };
 }
 
@@ -268,11 +302,30 @@ function render(trace: Trace): string {
     }
   }
 
+  // 子 agent 各自干了什么：主对话里只有 run_agent 那一次调用，
+  // 真正取数的过程在这里
+  for (const sub of trace.subAgents) {
+    out.push(`## 子 agent：${sub.agent}（\`${sub.run}\`）`);
+    out.push("");
+    out.push(`${sub.calls.length} 次工具调用`);
+    out.push("");
+    for (const call of sub.calls) {
+      const args =
+        call.args === undefined ? "" : ` ${pretty(call.args).join(" ").replace(/\s+/g, " ").slice(0, 140)}`;
+      out.push(`- \`${call.tool}\`${call.label ? ` ${call.label}` : ""}${args ? ` · ${args.trim()}` : ""}`);
+    }
+    out.push("");
+  }
+
   const calls = trace.turns.flatMap((turn) => turn.steps.flatMap((step) => step.calls));
   const steps = trace.turns.flatMap((turn) => turn.steps);
   out.push("## 汇总");
   out.push("");
-  out.push(`- 轮次：${trace.turns.length} · 步骤：${steps.length} · 工具调用：${calls.length}`);
+  const subCalls = trace.subAgents.reduce((sum, sub) => sum + sub.calls.length, 0);
+  out.push(
+    `- 轮次：${trace.turns.length} · 步骤：${steps.length} · 主 agent 工具调用：${calls.length}` +
+      (trace.subAgents.length ? ` · 子 agent：${trace.subAgents.length} 个（${subCalls} 次调用）` : ""),
+  );
   const names = new Map<string, number>();
   for (const call of calls) names.set(call.name, (names.get(call.name) ?? 0) + 1);
   if (names.size > 0) {

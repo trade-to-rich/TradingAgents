@@ -1,13 +1,17 @@
 // Copyright 2026 Tauric Research
 // SPDX-License-Identifier: Apache-2.0
 /**
- * Macro series from two free official sources, no key needed:
+ * Macro series from three sources, none needing a key or an account:
  *
  *   · FRED (St. Louis Fed) — `fredgraph.csv?id=<series>` serves a series' full history as CSV
  *     without an API key or an account. This is the same data as the documented JSON API, which
  *     does require a key; the CSV export does not.
  *   · US Treasury — the daily par yield curve as a CSV per calendar year, every tenor from
  *     1 month to 30 years.
+ *   · CNN Fear & Greed — a 0-100 composite of seven sentiment inputs (momentum, price strength,
+ *     breadth, put/call, VIX, junk-bond demand, safe-haven demand). Not an official API: it is the
+ *     endpoint the CNN page itself calls, so it is read defensively and its failure is reported as
+ *     a failure, never papered over with a VIX reading standing in for it.
  *
  * What this serves, and nothing else: the series a macro read of an index needs (rates, the
  * curve, inflation, employment, the policy rate, volatility). Filings and statements have no
@@ -18,10 +22,13 @@
  * observation therefore carries when it became known, and the note says what the latest date
  * means.
  */
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
 import type { Call, DataProvider, SeriesMeta, SeriesObservation } from "../capabilities.js";
 import { DataError } from "../errors.js";
 
 const NAME = "FRED / 美国财政部";
+const run = promisify(execFile);
 
 /**
  * The series this provider knows, by key. `note` says what the number is and how to read it,
@@ -126,6 +133,17 @@ const SERIES: Record<string, { id: string; name: string; unit: string; frequency
     frequency: "日",
     note: "实际成交的隔夜联邦基金利率，贴着目标区间走。",
   },
+  FEAR_GREED: {
+    id: "FEAR_GREED",
+    name: "CNN 恐惧与贪婪指数",
+    unit: "指数（0-100）",
+    frequency: "日",
+    note:
+      "0-100 的合成情绪分：0-25 极度恐惧、25-45 恐惧、45-55 中性、55-75 贪婪、75-100 极度贪婪。" +
+      "由七个分项加权：股价动能、股价强度、市场宽度、看跌看涨比、VIX、垃圾债需求、避险需求。" +
+      "它衡量的是资金往哪走、人心偏哪边，与 VIX（只衡量期权隐含波动）不同，两者要分开引用。" +
+      "实时更新，含约一年的历史。",
+  },
   M2SL: {
     id: "M2SL",
     name: "美国 M2 货币供应量",
@@ -189,6 +207,93 @@ async function fetchSeries(
   return rows;
 }
 
+/**
+ * CNN 的恐惧与贪婪指数，按日期取历史点。
+ *
+ * 这不是 CNN 的公开 API，是它自己的页面调的那个接口，所以：
+ *   · 必须带齐浏览器头，少一个就回 "I'm a teapot. You're a bot."
+ *   · 用 curl 子进程而不是 fetch：bun 的 TLS 栈对这个 CDN 会随机 ECONNRESET，curl 稳定
+ *   · 拿不到就抛错。这是刻意的 —— 情绪合成指标缺了，回答里必须说"没拿到"，
+ *     不能用 VIX 的数字顶上去（两者衡量的东西不同）
+ */
+const FEAR_GREED_URL = "https://production.dataviz.cnn.io/index/fearandgreed/graphdata";
+
+type FearGreed = {
+  fear_and_greed: {
+    score: number;
+    rating: string;
+    timestamp: string;
+    previous_close: number;
+    previous_1_week: number;
+    previous_1_month: number;
+    previous_1_year: number;
+  };
+  fear_and_greed_historical?: { data?: { x: number; y: number; rating?: string }[] };
+  market_momentum_sp500?: { score: number; rating: string };
+  stock_price_strength?: { score: number; rating: string };
+  stock_price_breadth?: { score: number; rating: string };
+  put_call_options?: { score: number; rating: string };
+  market_volatility_vix?: { score: number; rating: string };
+  junk_bond_demand?: { score: number; rating: string };
+  safe_haven_demand?: { score: number; rating: string };
+};
+
+/** 七个分项，按它们在回答里的可读顺序。 */
+const PARTS: { key: keyof FearGreed; label: string }[] = [
+  { key: "market_momentum_sp500", label: "股价动能" },
+  { key: "stock_price_strength", label: "股价强度" },
+  { key: "stock_price_breadth", label: "市场宽度" },
+  { key: "put_call_options", label: "看跌看涨比" },
+  { key: "market_volatility_vix", label: "市场波动(VIX)" },
+  { key: "junk_bond_demand", label: "垃圾债需求" },
+  { key: "safe_haven_demand", label: "避险需求" },
+];
+
+async function fetchFearGreed(signal?: AbortSignal): Promise<FearGreed> {
+  const headers = [
+    "User-Agent: Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+    "Accept: application/json, text/plain, */*",
+    "Accept-Language: en-US,en;q=0.9",
+    "Referer: https://edition.cnn.com/",
+    "Origin: https://edition.cnn.com",
+  ].flatMap((head) => ["-H", head]);
+
+  const args = ["-sS", "--max-time", "20", ...headers, FEAR_GREED_URL];
+  let stdout: string;
+  try {
+    ({ stdout } = await run("curl", args, {
+      maxBuffer: 20 * 1024 * 1024,
+      ...(signal ? { signal } : {}),
+    }));
+  } catch (error) {
+    throw new DataError(
+      "unavailable",
+      `${NAME} 取 CNN 恐惧与贪婪指数失败。这个接口不是 CNN 的公开 API，` +
+        `被拦或被限流时会连不上；本次没有拿到该指标，不要用 VIX 的数字代替它。` +
+        `（${(error as Error).message.slice(0, 120)}）`,
+      { source: NAME },
+    );
+  }
+
+  let parsed: FearGreed;
+  try {
+    parsed = JSON.parse(stdout) as FearGreed;
+  } catch {
+    throw new DataError(
+      "unavailable",
+      `${NAME} 取 CNN 恐惧与贪婪指数时拿到了非 JSON 的响应（大概率是被反爬拦截），本次没有该指标。`,
+      { source: NAME },
+    );
+  }
+
+  if (typeof parsed.fear_and_greed?.score !== "number") {
+    throw new DataError("unavailable", `${NAME} 取 CNN 恐惧与贪婪指数时响应里没有分数，本次没有该指标。`, {
+      source: NAME,
+    });
+  }
+  return parsed;
+}
+
 /** The key a caller used, resolved to the series this provider knows. */
 function seriesOf(key: string) {
   const wanted = key.trim().toUpperCase();
@@ -234,6 +339,90 @@ export function macroProvider(): DataProvider {
 
         observations: async (key: string, query: { limit: number; end?: string }, call?: Call) => {
           const meta = seriesOf(key);
+
+          // 恐惧与贪婪走的不是 FRED：它没有 CSV 导出，得分项一起回来
+          if (meta.id === "FEAR_GREED") {
+            const snapshot = await fetchFearGreed(call?.signal);
+            const now = snapshot.fear_and_greed;
+            // 四舍五入到一位小数：指数本身就是一位小数的量级，原值一串浮点噪声没有意义
+            const history = (snapshot.fear_and_greed_historical?.data ?? [])
+              .map((point) => ({
+                date: new Date(point.x).toISOString().slice(0, 10),
+                value: Number(point.y.toFixed(1)),
+              }))
+              .filter((row) => Number.isFinite(row.value));
+            // 同一天出现两次（最新点同时出现在历史里）时保留一条，避免读成两个交易日
+            const uniqueDays = history.filter((row, at) => at === 0 || row.date !== history[at - 1]?.date);
+            const windowed = query.end
+              ? uniqueDays.filter((row) => row.date <= (query.end as string))
+              : uniqueDays;
+            const sliced = windowed.slice(-Math.max(1, query.limit));
+
+            const observations: SeriesObservation[] = sliced.map((row) => ({
+              value: row.value,
+              status: "final",
+              known_from: row.date,
+              period: { kind: "day", start: row.date, label: row.date },
+            }));
+
+            const ratingText: Record<string, string> = {
+              "extreme fear": "极度恐惧",
+              fear: "恐惧",
+              neutral: "中性",
+              greed: "贪婪",
+              "extreme greed": "极度贪婪",
+            };
+            const label = (rating: string) => ratingText[rating] ?? rating;
+
+            // 分项作为额外的行返回，label 用分项名、value 用分数。
+            // 不能只放 coverage 或 notes —— 工具层只在"没有数据"时才渲染那两处，
+            // 有数据时会被丢掉，而分项正是这个指标最有价值的部分（综合分相同，
+            // 可能是股价动能在报警、也可能是市场宽度贪婪，结论完全不同）。
+            const partRows: SeriesObservation[] = PARTS.flatMap(({ key: partKey, label: partLabel }) => {
+              const part = snapshot[partKey] as { score?: number; rating?: string } | undefined;
+              if (!part || typeof part.score !== "number") return [];
+              return [
+                {
+                  value: Number(part.score.toFixed(1)),
+                  status: "final",
+                  period: {
+                    kind: "component",
+                    start: now.timestamp.slice(0, 10),
+                    label: `分项·${partLabel}（${label(part.rating ?? "")}）`,
+                  },
+                },
+              ];
+            });
+
+            // 综合分与各个参照点也各占一行，读者不用自己算差
+            const refRows: SeriesObservation[] = [
+              ["综合分", now.score],
+              ["上周同期", now.previous_1_week],
+              ["上月同期", now.previous_1_month],
+              ["一年前同期", now.previous_1_year],
+            ].flatMap(([labelText, value]) =>
+              typeof value === "number"
+                ? [
+                    {
+                      value: Number(value.toFixed(1)),
+                      status: "final" as const,
+                      period: {
+                        kind: "reference",
+                        start: now.timestamp.slice(0, 10),
+                        label: `${labelText}（${label(now.rating)}）`,
+                      },
+                    },
+                  ]
+                : [],
+            );
+
+            return {
+              series: metaOf(meta.key, meta),
+              // 参照点在前、分项在后，历史留在最后（历史够它算趋势）
+              observations: [...refRows, ...partRows, ...observations],
+            };
+          }
+
           const rows = await fetchSeries(meta.id, call?.signal);
 
           // `end` narrows the window; the series is oldest first, so take the tail
