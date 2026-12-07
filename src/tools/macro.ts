@@ -81,9 +81,11 @@ export function macroSeriesTool(macro: MacroSeries) {
   return defineTool({
     name: "macro_series",
     description:
-      "A macro indicator or reference series (inflation, employment, rates, growth, money, sentiment, housing): its " +
-      'latest periods, each value with when it became known. Name it ("CPI", "unemployment rate", ' +
-      '"10-year Treasury yield") or give its key from an earlier answer.',
+      "A macro indicator or reference series: its latest periods, each value with when it became known. " +
+      'Covers inflation ("CPI", "core PCE"), employment ("nonfarm payrolls", "unemployment rate"), ' +
+      'rates ("10-year Treasury yield", "2-year", "fed funds rate", "yield curve"), volatility ("VIX"), ' +
+      'money ("M2"), and market sentiment ("fear and greed", "CNN fear and greed", "sentiment index"). ' +
+      "Name it in plain words or give its key from an earlier answer.",
     kind: "data",
     parallelSafe: true,
     input: z.object({
