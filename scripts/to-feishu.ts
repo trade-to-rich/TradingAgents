@@ -21,6 +21,7 @@
 import { spawn } from "node:child_process";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { paintDim, renderMarkdown } from "./markdown.js";
 import { writeTraceLog } from "./trace-log.js";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -219,10 +220,12 @@ async function main(): Promise<void> {
   const report = await analyze(question, limit, logDir);
 
   // 先把回答打到终端：从 start.sh 调用时，这是用户唯一能看到内容的地方。
+  // 渲染成终端样式（标题带色、表格对齐、引用编号压暗）；非 tty 时自动退回纯文本，
+  // 所以重定向到文件和推送飞书拿到的仍是原来的 Markdown。
   console.log("");
-  console.log(report.answer);
+  console.log(renderMarkdown(report.answer).join("\n"));
   console.log("");
-  console.log(`完成：${report.seconds}s，回答 ${report.answer.length} 字`);
+  console.log(paintDim(`完成：${report.seconds}s，回答 ${report.answer.length} 字 · 日志按原文存于 logs/`));
 
   if (!report.answer) {
     console.error("agent 没有给出回答，不发送");
