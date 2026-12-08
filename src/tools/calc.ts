@@ -9,6 +9,15 @@ import { displayNumber } from "./tool-text.js";
 
 const VALUE = refable(z.union([z.number(), z.array(z.number().nullable())]));
 
+/**
+ * Appended to every refusal: the shape a call takes. A model that wrote an object as the expression, or a
+ * reference inside the string, is told what to write instead rather than left to guess again.
+ */
+const HINT =
+  '. Write it as {"expression": "(a - b) / b * 100", "values": {"a": 644.16, "b": 759.66}} — ' +
+  "the expression is one bare string, and a reference goes in `values` as " +
+  `${referenceTo("e7", "closes")}; for several results write a list like [(a - b) / b * 100, c / d * 100]`;
+
 export function calcTool() {
   return defineTool({
     name: "calc",
@@ -25,11 +34,19 @@ export function calcTool() {
         .string()
         .min(1)
         .max(2_000)
-        .describe("Such as (b - a) / a * 100, mean(closes) or [(b - a) / a * 100, c / d * 100]"),
+        .describe(
+          "Such as (b - a) / a * 100, mean(closes) or [(b - a) / a * 100, c / d * 100]. " +
+            "A bare expression string, never JSON and never an object: name values here and give them in `values`. " +
+            "For several results write a list [(a - b) / b * 100, c / d * 100], which answers in the same order; an object as the expression is refused.",
+        ),
       values: z
         .record(z.string().regex(/^[A-Za-z_][A-Za-z0-9_]*$/), VALUE)
         .default({})
-        .describe("The values the expression names"),
+        .describe(
+          "The values the expression names, each a number, a list, or a reference to an earlier result " +
+            `(${referenceTo("e7", "closes")}, ${referenceTo("e7", "closes[-1]")}). ` +
+            'So {"expression": "(last / peak - 1) * 100", "values": {"last": 644.16, "peak": 759.66}}.',
+        ),
     }),
     output: z.object({
       expression: z.string(),
@@ -38,7 +55,7 @@ export function calcTool() {
     label: ({ expression }) => expression,
     async run({ expression, values }) {
       const result = evaluate(expression, values as Record<string, Value>);
-      if ("error" in result) throw new ToolRefusalError(`calc: ${result.error}`);
+      if ("error" in result) throw new ToolRefusalError(`calc: ${result.error}${HINT}`);
       // The value is kept exact for later calculations; the text leaves out binary rounding noise.
       const { value } = result;
       return {
