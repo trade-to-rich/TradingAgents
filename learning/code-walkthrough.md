@@ -393,7 +393,7 @@ CLI 传给 `Session.start()` 的就是 `paths.home`（`cli/main.tsx:337`）。�
 
 两层记录都写进这个 JSONL：
 
-![子 agent 轨迹的两层记录](subagent-run-recording.svg)
+*（子 agent 轨迹的两层记录：已内联在 [code-walkthrough.html](code-walkthrough.html) 中）*
 
 **① 事件流：按时间记每一步**
 
@@ -561,7 +561,7 @@ budget    （budget.ts）    ：这次请求装不下 → 把老工具结果换�
 
 **一个管"历史太长"，一个管"这次请求太大"。** 两者不是同一件事的两种叫法，触发时机、处理对象、损失都不同。
 
-![两层上下文治理的时间线](assets/walkthrough-two-layer.svg)
+*（两层上下文治理的时间线：已内联在 [code-walkthrough.html](code-walkthrough.html) 中）*
 
 *图 7-1　轮间压缩对话，轮内裁剪工具结果；两者位置、手段、损失都不同。*
 
@@ -685,7 +685,7 @@ import { complete } from "../agents/recovery.js";
 
 **数据一直没删，但"去哪找"的线索会随压缩一起被摘要掉。**
 
-![裁剪与压缩：数据不丢，线索会变弱](prune-vs-compact-pointer-reach.svg)
+*（裁剪与压缩：数据不丢，线索会变弱：已内联在 [code-walkthrough.html](code-walkthrough.html) 中）*
 
 *图 7-4　裁剪留指针（线索强，能取回）；压缩换纪要（线索弱，可能找不到入口）；摘要模型两种情况下都打不开指针。*
 
@@ -762,7 +762,7 @@ type Message =
 
 **"最老"就是数组索引最小的那条**。时间顺序 = 数组顺序，没有额外的时间戳字段。
 
-![messages 数组与裁剪的选择](assets/walkthrough-messages.svg)
+*（messages 数组与裁剪的选择：已内联在 [code-walkthrough.html](code-walkthrough.html) 中）*
 
 *图 8-1　从索引 0 开始找，跳过最后一条 tool 消息；只替换某个结果的 output，消息本身不删。*
 
@@ -885,7 +885,7 @@ agent 执行工具，拿到 tool output                    ← 不算这次 outp
 
 所以中间步特别容易撞上限：模型写了 100 字正文 + 3 个工具调用，参数很长，这些**都算 output**；但工具返回的大表格不算，它会变成下一次请求的 input。
 
-![maxOutputTokens 的范围](max-output-token-scope.svg)
+*（maxOutputTokens 的范围：已内联在 [code-walkthrough.html](code-walkthrough.html) 中）*
 
 *图 8-2D　一次模型调用一个上限；工具结果不占本次 output，但会撑大下一次 input。*
 
@@ -930,7 +930,7 @@ const lengthFinish = () => ({
 
 但两条路径对上层 agent 循环长得一样：都是 `finish: "length"`，都走同一套 recover 逻辑。**都不是"先完整收到一大段答案，再由 agent 事后裁掉"**——前者是 provider 生成阶段就停，后者是流式输出阶段就拦。
 
-![maxOutputTokens 的两种截断位置](max-output-cap-enforcement.svg)
+*（maxOutputTokens 的两种截断位置：已内联在 [code-walkthrough.html](code-walkthrough.html) 中）*
 
 *图 8-2E　两条截断路径；上层循环只看到 finish="length"，不关心是谁拦的。*
 
@@ -953,7 +953,7 @@ if (cut) return regenerate with min(outputTokens * 2, outputCeiling);
 
 注意这里有个反直觉的默认值：普通 step 的 `maxOutputTokens` 是 **32,768**，而 `outputCeiling` 取 `min(finalOutputTokens, window/4)`，默认 final 是 **16,384**。所以在默认配置下 `outputTokens >= outputCeiling`，连"空输出"都不会翻倍重试；只有显式把 step 的 `maxOutputTokens` 配到 16,384 以下，空输出才有翻倍空间。
 
-![输出侧是硬上限，截断不等于上下文超长](output-cap-vs-truncation.svg)
+*（输出侧是硬上限，截断不等于上下文超长：已内联在 [code-walkthrough.html](code-walkthrough.html) 中）*
 
 *图 8-2C　预留输出是发给 provider 的硬上限；达到上限只是截断，不是上下文超长。*
 
@@ -1025,7 +1025,7 @@ export function estimateTokens(chars, maxOutputTokens, last?: Measured) {
 
 还有个范围要说清楚：`measured` 是 `runAgent()` 里的局部变量（`loop.ts:183`），**每次 `runAgent()` 从 `undefined` 开始**。也就是说，这套滚动只在**同一个问题的一次 agent 运行**里生效；换一个用户轮次、换一个子 agent，锚点都重新来，第一步只能用 `chars / 2` 粗估。上下文超限重试时也会把锚点清掉（`loop.ts:256`），因为窗口已经变了。
 
-![token 估算按模型步滚动，不按工具调用配对](token-estimate-model-step-vs-tool.svg)
+*（token 估算按模型步滚动，不按工具调用配对：已内联在 [code-walkthrough.html](code-walkthrough.html) 中）*
 
 *图 8-2A　比较的是第 N 次和第 N+1 次模型请求；工具只是让消息变长的原因，不是估算的单位。*
 
@@ -1513,7 +1513,7 @@ if (result.compact && window !== undefined) {
 3. **只重试一次**：`contextRetried` 作为 `compacted` 传给 `streamStep`，已经做过一次后 `recover()` 不会再返回 `compact`。
 4. **没有东西可裁就直接失败**：`elideOldest` 返回 0 时落到错误分支，返回 `failed(context)`。
 
-![context 超出的两条路径：发送前闸门与发送后兜底](token-estimate-overflow-fallback.svg)
+*（context 超出的两条路径：发送前闸门与发送后兜底：已内联在 [code-walkthrough.html](code-walkthrough.html) 中）*
 
 *图 8-2B　"估算超窗"在发送前裁；"provider 真报 context"在发送后裁一条并重试一次。失败响应不进 messages。*
 
@@ -1521,7 +1521,7 @@ if (result.compact && window !== undefined) {
 
 前面说"output 换成 `[e1] ... [cut]` 指针"，那 **e1 指向的数据到底在哪**？
 
-![证据的生命周期：先记账，后瘦身](assets/walkthrough-evidence-lifecycle.svg)
+*（证据的生命周期：先记账，后瘦身：已内联在 [code-walkthrough.html](code-walkthrough.html) 中）*
 
 *图 8-2　写入发生在结果产生时，裁剪只改上下文文本，磁盘零写入。*
 
@@ -1577,7 +1577,7 @@ const kept = !this.syncs(draft)
 
 ### 8.9 企业级怎么改造
 
-![企业级改造：取回要多一道校验与审计](assets/walkthrough-enterprise.svg)
+*（企业级改造：取回要多一道校验与审计：已内联在 [code-walkthrough.html](code-walkthrough.html) 中）*
 
 *图 8-3　机制一样（id + 外置 + 按需取回），差别在"取"这一步加了三关。*
 
@@ -1873,7 +1873,7 @@ system prompt
 2. "传证据"是什么？给子 agent 必要数据？
 3. 预算到底怎么分？是 token 吗？
 
-![子 agent 预算的三层嵌套与时间错位](assets/walkthrough-delegation-budget.svg)
+*（子 agent 预算的三层嵌套与时间错位：已内联在 [code-walkthrough.html](code-walkthrough.html) 中）*
 
 *图 10-1　预算不是分配，而是「一个共享计数器 + 每个 agent 各自的上限」。*
 
@@ -2378,7 +2378,7 @@ closed 标志    = 静音闸，防止迟到事件污染已结束的流程
 
 「多 agent」不是一个东西。先看它属于哪一种。
 
-![四种多 agent 拓扑](assets/walkthrough-multi-agent-topology.svg)
+*（四种多 agent 拓扑：已内联在 [code-walkthrough.html](code-walkthrough.html) 中）*
 
 *图 10-2　判据是「谁决定下一步做什么」。*
 
@@ -2473,7 +2473,7 @@ TS 版：多 agent ✔（多个 agent 实例）
 
 本仓库三条都成立，所以拆得值；如果只为了"换个工具集"，`specs/skills/` 下那 16 个 skill 就是更轻的做法。
 
-![两种拓扑，两种代价](multi-agent-topology-cost.svg)
+*（两种拓扑，两种代价：已内联在 [code-walkthrough.html](code-walkthrough.html) 中）*
 
 *图 10-2　星型是加法（可并行、可估算、错误不传染）；交互型是乘法（串行、膨胀、错误互相背书）。*
 
@@ -2852,7 +2852,7 @@ WorkBuddy 的 12 份 references 用的是同一个读取工具
 
 ## 十一、企业级是不是也这么做
 
-![企业级上下文治理：比单机多四件事](assets/walkthrough-compaction-enterprise.svg)
+*（企业级上下文治理：比单机多四件事：已内联在 [code-walkthrough.html](code-walkthrough.html) 中）*
 
 *图 11-1　机制一样，企业多的是治理：分层记忆、配额头寸、可审计、成本归属。*
 
@@ -3841,7 +3841,7 @@ events:   id, session_id, seq, type, payload, created_at
 
 所以不要从头顺读。按下面三条线读。
 
-![文章行文地图](code-walkthrough-roadmap.svg)
+*（文章行文地图：已内联在 [code-walkthrough.html](code-walkthrough.html) 中）*
 
 *图 15-1　一条主干、三条下钻线；`####` 追问小节第一遍全部跳过。*
 
