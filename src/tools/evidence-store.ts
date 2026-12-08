@@ -1,16 +1,25 @@
 // Copyright 2026 Tauric Research
 // SPDX-License-Identifier: Apache-2.0
 /**
- * The results a session's tools returned, recorded under ids (`e1`, `e2`, ...) the model cites and
- * references. One store per session publishes for every run of it, the main agent's and its
- * sub-agents': ids are unique across runs, each record names its run and step, a cancelled call or a
- * turn already closed publishes nothing, and only results that fit their tool's contract reach it.
+ * 会话里工具返回的所有结果，按编号（e1、e2……）记录，模型用这些编号引用它们。
  *
- * Records are written to the session as they are published, before the turn's commit, so a sync
- * carries them with the turn; on resume only the records of committed turns come back. A payload syncs
- * only when its data may be copied with a synced session (Tauric's own, or computed from such alone)
- * and it fits the caps; otherwise it is kept on this computer beside the session (`keep`), and the
- * record and its preview are written as usual.
+ * ── 一个会话一个库，所有 run 共用 ──
+ * 主 agent 和每个子 agent 都往这里写，所以编号在整个会话里唯一（不是每个 run 各自从 e1 开始）。
+ * 这样主 agent 引用子 agent 查到的数据时，编号不会撞车。
+ * 每条记录都标出它出自哪个 run、哪一步，方便事后追。
+ *
+ * ── 三种东西不进来 ──
+ * 被取消的调用、已经收尾的轮次、校验没过工具契约的结果——都不记录。
+ * 理由：前两者属于没完成的动作，记下来会让引用指向不存在的东西；后者是脏数据，不该进入证据链。
+ *
+ * ── 写入时机很关键 ──
+ * 记录一产生就写进会话文件，排在所属轮次的 commit 之前。
+ * 所以恢复时只认「已提交轮次」的记录：崩溃那半轮的记录虽然写进去了，但没 commit，不会被恢复。
+ * 这与 session.ts 里「事件用于看、commit 用于接着跑」是同一套设计。
+ *
+ * ── 负载（大块数据）怎么处理 ──
+ * 只有在「数据允许随同步外传」且「没超过大小上限」时，负载才跟着会话同步；
+ * 否则负载留在本机（keep），会话文件里只写记录本身和它的预览。
  */
 import { citedIds, type JsonValue, type Source } from "../contracts/index.js";
 import { EVIDENCE } from "../contracts/limits.js";
@@ -71,8 +80,10 @@ export class EvidenceStore {
   private readonly closed = new Set<string>();
 
   /**
-   * `sink`: where records are written as rows (the session's file); `keep`: where a payload that stays on
-   * this computer is kept, before its record's rows are written; `restored`: what a resume reads back.
+   * 三个外部依赖，各管一段：
+   * - sink：记录行写到哪（会话文件）。
+   * - keep：只留在本机的负载存到哪；注意它写在记录行之前，保证记录出现时负载已就绪。
+   * - restored：恢复时读回来的内容。
    */
   constructor(
     private readonly sink?: (rows: EvidenceRow[]) => void,
@@ -117,7 +128,8 @@ export class EvidenceStore {
     return {
       run,
       step,
-      // Ids from here on are published during the step: the step's calls, or other runs' at the same time.
+      // 从这一刻起分配的编号，都算「本步进行中」——可能来自本步的调用，也可能来自同时跑的其他 run。
+      // 用途是让「引用同一步的结果」这个检查能准确判断，而不是一律拒绝或一律放行。
       pending: (id) => !this.records.has(id) && Number(id.slice(1)) >= first,
       get: (id) => this.records.get(id),
       payload: (id) => {
@@ -194,7 +206,7 @@ function evidenceRows(record: EvidenceRecord): EvidenceRow[] {
       part = { kind: "evidence.part", id: record.id, i: parts.length, data: text.slice(at, at + size) };
       const bytes = lineBytes(part);
       if (bytes <= EVIDENCE.lineBytes) break;
-      // Escaping makes the line longer than its characters: aim below the limit by what it overshot.
+      // 转义会让这一行的字节数超过它的字符数，所以按超出的比例把目标压下来再试，不要一次减一个字符。
       size = Math.max(1, Math.floor(size * (EVIDENCE.lineBytes / bytes) * 0.98));
     }
     parts.push(part);
@@ -204,8 +216,11 @@ function evidenceRows(record: EvidenceRecord): EvidenceRow[] {
 }
 
 /**
- * The records of `committed` turns among a session's rows, and the next id: past every id written,
- * including those of a turn that never committed, so an id is never given twice.
+ * 从会话文件的行里恢复出「已提交轮次」的记录，并算出下一个可用编号。
+ *
+ * 编号的算法是「越过所有写过的编号」，包括那些属于未提交轮次的。
+ * 为什么不能让编号被重复使用：崩溃那半轮的记录虽然没有恢复，但可能已经被别处引用过
+ * （比如模型在崩溃前写下了 [e5]）。重新分配 e5 给别的数据，那条引用就指向了错的东西。
  */
 export function restoreEvidence(
   rows: readonly EvidenceRow[],
@@ -231,7 +246,8 @@ export function restoreEvidence(
       continue;
     }
     const list = parts.get(record.id) ?? [];
-    // A record whose lines did not all reach the file is left out rather than read wrong.
+    // 行数对不上（有片段没写进文件）的记录直接丢弃，不要拼一半。
+    // 拼出来的 JSON 要么解析失败，要么解析出一个缺字段的对象——后者更危险，因为它看起来是对的。
     if (list.length !== count || list.some((data) => data === undefined)) continue;
     records.push({ ...record, payload: JSON.parse(list.join("")) });
   }
