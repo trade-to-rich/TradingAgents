@@ -1,11 +1,20 @@
 // Copyright 2026 Tauric Research
 // SPDX-License-Identifier: Apache-2.0
 /**
- * Arithmetic over numbers and series, for the model to compute with instead of working figures out in
- * its head. A small recursive-descent evaluator: numbers, named values, + - * / ^, unary minus,
- * parentheses, lists (`[a / b, c / d]`, several figures at once), indexing (`closes[-1]` counts from
- * the end) and slicing (`closes[-20:]`, as in Python) and a fixed set of functions. Nothing is
- * executed: an expression can only combine the values it is given.
+ * 对数字与序列做算术，让模型「算」而不是「心算」。
+ *
+ * 只有一个小型的递归下降求值器，支持的语法就这些：
+ * 数字、具名值、+ - * / ^、一元负号、括号、列表（`[a/b, c/d]` 一次算多个）、
+ * 下标（`closes[-1]` 从末尾数）、切片（`closes[-20:]`，与 Python 一致）、以及一组固定函数。
+ *
+ * ── 「什么都不执行」是核心性质 ──
+ * 表达式只能组合它拿到的值，没有变量赋值、没有循环、不能调外部东西。
+ * 所以它虽然是「代码」，但没有副作用，也不构成注入面。
+ * 这条性质如果被破坏（比如加了赋值或函数定义），整个安全模型就不成立了。
+ *
+ * ── 为什么让模型用它而不是心算 ──
+ * 模型算 250 个数的平均值会错，而且错得很自信。工具算就是精确的，
+ * 而且结果会被记账、可引用、可复核。
  */
 
 /** A number, or a series whose missing values (null) functions leave out and indexing reports. */
@@ -83,8 +92,11 @@ const FUNCTIONS: Record<string, (args: Value[]) => number> = {
 };
 
 /**
- * The value of `expression` over `values`, or what is wrong with it: one number, or a list of them
- * (a list written as one, or a series). Never throws.
+ * 在 `values` 上求 `expression` 的值；算不出来就返回错在哪。
+ * 返回值可能是一个数，也可能是一组数（表达式写成列表，或输入本身是序列）。
+ *
+ * 绝不抛异常：表达式写错是最常见的情况，要拿到「错在哪」的信息交给模型，
+ * 而不是让一次工具调用崩掉。
  */
 export function evaluate(
   expression: string,
@@ -183,7 +195,8 @@ class Parser {
     let value = this.primary();
     while (this.peek("[")) {
       this.next();
-      // An index ([-1]) or a slice ([-20:], [:5], [2:10]), as in Python: the end is left out.
+      // 下标（[-1]）或切片（[-20:]、[:5]、[2:10]），语义与 Python 一致：右端不含。
+      // 沿用 Python 语义的理由：模型见过大量这种写法，用别的语义反而要额外解释。
       const start = this.peek(":") ? undefined : scalar(this.expression(), "[]");
       if (!this.peek(":")) {
         this.expect("]");
@@ -237,7 +250,8 @@ class Parser {
       this.expect(")");
       return value;
     }
-    // A list of figures, each one number: [a / b * 100, c / d * 100].
+    // 一列算式，每个都算出一个数：[a / b * 100, c / d * 100]。
+    // 用途是「一次算多个指标」，避免模型为每个指标单独调一次工具。
     if (token.value === "[") {
       const items: number[] = [];
       if (!this.peek("]")) {
@@ -343,15 +357,20 @@ function series(name: string, args: Value[]): readonly number[] {
 
 /** The sample variance: squared deviations from the mean over n - 1; exactly 0 when every value is the same. */
 function sampleVariance(xs: readonly number[]): number {
-  // The mean of repeated decimals can round off the value itself, which would leave a tiny spread.
+  // 所有值都相同时，方差必须严格是 0。
+  // 不能直接走公式：小数重复相加再除以 n 会引入舍入误差，算出一个「极小但不为零」的方差，
+  // 再开根号就得到一个假的标准差（比如 1e-17），让人以为数据有波动。
   if (xs.every((x) => x === xs[0])) return 0;
   const mean = xs.reduce((a, b) => a + b, 0) / xs.length;
   return xs.reduce((a, b) => a + (b - mean) ** 2, 0) / (xs.length - 1);
 }
 
 /**
- * The q-quantile (q from 0 to 1) by linear interpolation between the sorted values: at position
- * q * (n - 1), counting from 0. This is numpy's default and the spreadsheet PERCENTILE.INC.
+ * 计算 q 分位数（q 从 0 到 1），在排序后的值之间做线性插值：位置是 q × (n − 1)，从 0 数起。
+ *
+ * 这个口径等于 numpy 的默认行为，也等于表格软件的 PERCENTILE.INC。
+ * 之所以明确写成这个口径：分位数有好几种算法（是否插值、插值位置不同），
+ * 不同工具算出来能差一两个数位。写明口径，结果才能和别处对上。
  */
 function quantile(xs: readonly number[], q: number): number {
   const sorted = [...xs].sort((a, b) => a - b);
@@ -363,8 +382,11 @@ function quantile(xs: readonly number[], q: number): number {
 }
 
 /**
- * The sum of each value's deviation from the mean over the sample standard deviation, raised to
- * `power`: the core of the sample-adjusted skewness and excess kurtosis (the spreadsheet SKEW and KURT).
+ * 把每个值「偏离均值的量 ÷ 样本标准差」的 power 次方求和。
+ * 这是样本调整后的偏度（power=3）与超额峰度（power=4）的共同核心，
+ * 结果与表格软件的 SKEW、KURT 一致。
+ *
+ * 用样本标准差而不是总体标准差，是为了和表格软件对齐——否则同一批数据算出的偏度会差一点。
  */
 function standardizedSum(xs: readonly number[], power: number): number {
   const sd = Math.sqrt(sampleVariance(xs));
