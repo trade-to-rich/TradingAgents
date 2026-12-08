@@ -67,7 +67,8 @@ export class ToolRegistry {
 
   add(tool: Tool): void {
     if (this.tools.has(tool.name)) throw new Error(`tool ${tool.name} is registered twice`);
-    // Tool arguments are a JSON object; refuse anything else here rather than at the first call.
+    // 工具参数必须是 JSON 对象。在这里就拒掉非对象，而不是等到真正调用时才发现——
+    // 早拒绝的报错更准确，也省掉一次没意义的执行。
     const schema = inputSchema(tool);
     if (schema.type !== "object") throw new Error(`tool ${tool.name} must take an object of arguments`);
     this.tools.set(tool.name, tool);
@@ -103,10 +104,13 @@ export class ToolRegistry {
   }
 
   /**
-   * A call's arguments in a few words for people, at most `LABEL_CHARS` long: the tool's own label when
-   * it has one, else the values the model gave for what the tool takes, paging left out. References are
-   * read from `evidence` first, so a label names the results they point to (NVDA), never their ids. Nothing
-   * for an unknown tool or arguments that do not fit it (a value it does not take is never shown). Never throws.
+   * 把一次调用的参数压成几个字，给人看，长度不超过 LABEL_CHARS。
+   *
+   * 优先用工具自己的 label；没有就从参数里挑「这个工具真正吃的那些字段」拼起来
+   * （分页类参数跳过——after、skip、limit 这些对人没意义）。
+   *
+   * 引用会先从 evidence 里解读出来，所以标签写的是它指向的标的（NVDA），而不是编号（e7）。
+   * 未知工具、或参数对不上时返回空串；任何情况下都不抛异常——标签只是显示用，坏了不该影响调用。
    */
   label(name: string, args: JsonValue, evidence?: ToolContext["evidence"], now: Date = new Date()): string {
     const tool = this.tools.get(name);
@@ -264,9 +268,11 @@ export class ToolRegistry {
       );
     }
     const payload = checked.data;
-    // Named from the arguments as the tool read them and from what came back.
+    // 标签用「工具实际读到的参数」加「返回了什么」来生成——
+    // 两者都比原始参数更准：原始参数里可能是引用，返回里才有真正的标的与日期。
     const label = labelText(tool, args, input, payload, context.clock?.() ?? new Date());
-    // A record shown whole again is written as its own tool writes it.
+    // 重新展示某个已记录结果时，按「原来那个工具」的写法写，而不是按当前工具——
+    // 否则同一份数据在两次展示里长得不一样。
     const writer = answer.as ?? tool;
     const shown = (id?: string) =>
       renderResult({
@@ -299,9 +305,9 @@ export class ToolRegistry {
     const text = record ? shown(record.id) : unrecorded;
     const { source, after } = answer.provenance;
     const evidence = record?.id ?? answer.shows;
-    // The person watching reads what came back, not the id: the line after the header.
+    // 人看的是「返回了什么」，不是编号：所以摘要取标题下面那一行，跳过 [e7] 那行。
     const summary = summarize(answer.summary ?? unrecorded.split("\n").slice(1).join("\n"));
-    // Below the head (its line, the source's, the provenance notes): what the model reads of the data.
+    // 正文从「标题行 + 来源行 + 来源提示」之后开始——这几行是固定开销，不算进数据。
     const body = unrecorded
       .split("\n")
       .slice(2 + (answer.provenance.notes?.length ?? 0))
@@ -344,7 +350,8 @@ function failed(
   const { output, chars, truncated } = bounded(text, budget);
   return {
     output,
-    // What went wrong, on one line: the reason the model read, without the sentence that introduces it.
+    // 出错原因压成一行：去掉「The arguments do not fit xxx:」这种引导句，只留真正的理由。
+    // 时间线一行放不下引导句，而读的人只关心后半段。
     summary: summarize(
       oneLineReason(
         failure === "invalid_arguments" ? text.replace(/^The arguments do not fit [^:]+: /, "") : text,
@@ -358,10 +365,14 @@ function failed(
   };
 }
 
-/** What the model should understand from a data failure: never an outage passed off as "no data". */
+/**
+ * 把数据错误翻译成模型该理解的意思。核心原则一句话：
+ * 绝不能把「服务挂了」说成「没有数据」。
+ * 因为两者的应对完全不同——前者该重试或换源，后者该换个标的或换时间范围。
+ */
 function dataFailure(error: DataError): string {
   const { source } = error.details;
-  // Several sources failed, each for its own reason: the message says each one.
+  // 多个源都失败了，各有各的原因：消息里要逐个说清，而不是笼统说「都失败了」。
   if (error.details.code === "every_source_failed")
     return message("call.everySourceFailed", { detail: error.message });
   switch (error.kind) {
@@ -388,7 +399,7 @@ function dataFailure(error: DataError): string {
       return message("call.storageFull", { source });
     case "rejected":
     case "not_configured":
-      // A capability no source in this setup offers says so in its own words.
+      // 当前部署根本没有这项能力的数据源时，用它自己那句话——那句话已经写清了缺什么、怎么补。
       return error.details.code === "capability_unavailable"
         ? error.message
         : message("call.credentials", { source });
@@ -418,12 +429,12 @@ const LABEL_CHARS = 48;
 const PAGING = new Set(["after", "skip", "from_line", "limit", "periods"]);
 
 /**
- * The values the model gave for what the tool takes (`known`, the validated arguments), joined in the
- * order given, as the tool reads them: words and numbers, and lists of them; paging left out.
+ * 模型给的这个工具真正吃的那几个参数（known 是校验之后的），按给定顺序拼起来：
+ * 文字、数字以及它们的列表；分页参数不算。
+ * 用校验后的值而不是原始值，是为了让标签显示工具实际理解到的东西。
  */
 /**
- * The label of a call of `tool` with `args` (references put in place) read as `input`, and its `result`
- * once it has answered.
+ * 一次调用的标签：用工具名、已就位的 args、校验后的 input，以及（如果已经返回）result 拼出来。
  */
 function labelText(tool: Tool, args: unknown, input: unknown, result?: unknown, now = new Date()): string {
   let text = "";
@@ -440,8 +451,9 @@ function labelText(tool: Tool, args: unknown, input: unknown, result?: unknown, 
 const ISO = String.raw`\d{4}-\d{2}-\d{2}(?:T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})?)?`;
 
 /**
- * A label's dates as the transcript writes them everywhere (preview.ts): "Nov 23", with the year when it is not
- * `year`'s; two side by side (a call's start and end) as a range, "Nov 23 2025 to Jun 2".
+ * 标签里的日期按全系统统一的写法处理（与 preview.ts 一致）：
+ * 写成 "Nov 23"，不是当年才补上年份；两个日期挨在一起时合成区间，如 "Nov 23 2025 to Jun 2"。
+ * 统一写法的意义：时间线上一眼扫过去，格式不跳。
  */
 function datesAsPeopleSayThem(text: string, year: number): string {
   return text
@@ -457,7 +469,8 @@ function given(args: unknown, known: Record<string, unknown>): string {
   return (
     Object.entries(args)
       .filter(([key]) => key in known && !PAGING.has(key))
-      // As the tool reads it (a ticker upper-cased), when it reads it as words or numbers.
+      // 用工具实际读到的值（比如代码会被转成大写），前提是它确实是文字或数字——
+      // 类型对不上时保留原值，避免把对象之类的展示成一堆乱码。
       .map(([key, value]) => (typeof known[key] === typeof value ? known[key] : value))
       .flatMap((value) =>
         typeof value === "string" || typeof value === "number" || typeof value === "boolean"
