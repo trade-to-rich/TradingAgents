@@ -1,14 +1,19 @@
 // Copyright 2026 Tauric Research
 // SPDX-License-Identifier: Apache-2.0
 /**
- * Skill files as the Agent Skills standard writes them (agentskills.io/specification): a directory
- * `<name>/SKILL.md` whose YAML frontmatter holds `name`, `description` and optional `license`,
- * `compatibility`, `metadata` and `allowed-tools`, followed by Markdown. Files under `references/` and
- * `assets/` go with the skill and are read on demand; `scripts/` are not run (there is no shell).
+ * 技能的写法遵循 Agent Skills 标准（agentskills.io/specification）：
+ * 一个目录 `<name>/SKILL.md`，YAML frontmatter 里放 `name`、`description`，
+ * 以及可选的 `license`、`compatibility`、`metadata`、`allowed-tools`，之后是 Markdown 正文。
+ * `references/` 和 `assets/` 下的文件属于这个技能，按需读取；`scripts/` 不执行（这里没有 shell）。
  *
- * The built-in skills are held to the standard strictly. A user's skill, possibly written for another
- * client, is read leniently, as the standard's client guide asks: a departure from the rules is a
- * warning, and only frontmatter that cannot be read, or a missing description, keeps it out.
+ * ── 内置严、用户宽 ──
+ * 内置技能严格按标准校验：它们是自己写的，没有理由不守规矩。
+ * 用户技能宽松处理——它可能是为别的客户端写的，标准自己也建议客户端这么做。
+ * 具体差别：不合规只算警告，仍然加载；只有「frontmatter 根本读不出来」或「缺 description」
+ * 才拒绝加载。
+ *
+ * 为什么宽严有别：内置的错由我们负责，宽松只会把 bug 藏起来；
+ * 用户的文件是别人的资产，不该因为一点格式差异就整个不能用。
  */
 import { parse } from "yaml";
 
@@ -35,9 +40,10 @@ class SkillFileError extends Error {
 }
 
 /**
- * A skill from its SKILL.md text, the name of its directory, and its bundled files. `strict`: any
- * departure from the standard is an error (the built-in skills); otherwise it is a warning, and only
- * unreadable frontmatter or a missing description is an error.
+ * 从 SKILL.md 的文本、目录名、以及附带的文件解析出一个技能。
+ *
+ * strict 为真时（内置技能）：任何偏离标准都算错误。
+ * 否则（用户技能）：偏离只记警告；只有 frontmatter 读不出来、或缺 description，才算错误。
  */
 export function parseSkill(
   file: string,
@@ -88,7 +94,8 @@ export function parseSkill(
 
 function split(file: string, text: string): { frontmatter: string; body: string } {
   const lines = text.replace(/\r\n/g, "\n").split("\n");
-  // Only an unindented --- closes the frontmatter: an indented one belongs to a YAML block.
+  // 只有「顶格的 ---」才结束 frontmatter。缩进的 --- 是 YAML 块内容的一部分（比如多行字符串里），
+  // 把它当结束符会把正文截掉一段。
   if (lines[0]?.trimEnd() !== "---") throw new SkillFileError(`${file}: must start with a --- line`);
   const end = lines.findIndex((line, index) => index > 0 && line.trimEnd() === "---");
   if (end < 0) throw new SkillFileError(`${file}: the frontmatter has no closing --- line`);
@@ -102,9 +109,14 @@ function split(file: string, text: string): { frontmatter: string; body: string 
 }
 
 /**
- * The frontmatter as a mapping. Frontmatter that YAML refuses only because a value holds an unquoted
- * colon (`description: Use it: when ...`), as hand-written files often do, is read again with such
- * values quoted.
+ * 把 frontmatter 解析成键值对。
+ *
+ * 一个常见的兜底：手写的文件常把没加引号的值里塞了冒号
+ * （`description: Use it: when ...`），这在严格 YAML 里是非法的。
+ * 遇到这种失败，把那些值加上引号再读一遍。
+ *
+ * 为什么值得为它写个兜底：这是手写 YAML 最常见的错误，
+ * 而因为这个就把整个技能拒之门外太苛刻——它明明能用，只是描述里多打了个冒号。
  */
 function readYaml(file: string, frontmatter: string): Record<string, unknown> {
   const attempt = (source: string): Record<string, unknown> | undefined => {

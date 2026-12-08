@@ -90,7 +90,7 @@ function elidable(result: Result): boolean {
  * 把一条结果换成指针，长这样：
  *
  *   [e7] price_history QQQ
- *   [cut to fit the context: evidence shows it again by its id, and references to it still work]
+ *   [已为适配上下文裁切；用它的编号可以取回全文，引用它的写法仍然有效]
  *
  * 为什么保留首行：首行是「id + 工具名 + 标的 + 日期」，模型据此知道这条被切掉的是什么，
  * 需要时才知道该不该去取回。全删成一行纯 id 就失去线索了。
