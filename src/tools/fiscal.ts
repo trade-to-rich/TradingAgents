@@ -1,11 +1,23 @@
 // Copyright 2026 Tauric Research
 // SPDX-License-Identifier: Apache-2.0
 /**
- * Which fiscal quarter a quarter is, from the company's own annual periods: the fiscal year whose
- * span contains the quarter's end, counted from that year's start. A quarter after the latest annual
- * period (the year under way) is counted from that period's end, up to a year on. Anything else is
- * left unlabelled rather than guessed. The year is named by the month it ends in, not by the
- * company's own label, which follows conventions this data does not give.
+ * 判断某个季度是财年里的第几季，依据是公司自己的年度期间。
+ *
+ * ── 为什么要从年报推 ──
+ * 不同公司的财年起点不同：苹果 9 月底结束，微软 6 月底结束。
+ * 光看「2026-03-31」这个日期，无法知道它是第一季还是第四季。
+ * 所以要看这个季度的结束日落在哪一个年报期间里，再从那个期间的起点数过来。
+ *
+ * ── 跨年那一季怎么办 ──
+ * 最近一个年报之后（本财年进行中）的季度，从那个年报的结束日往后数，最多数一年。
+ *
+ * ── 数不出来就不标 ──
+ * 其他情况一律留空，不猜。标错一个财季，会让「环比」看起来像「同比」，
+ * 那是最难被发现的错误之一。
+ *
+ * ── 年份用结束月份命名 ──
+ * 不用公司自己的叫法（比如「FY2026 Q1」），因为那套约定取决于数据源没给的惯例。
+ * 统一按「结束在几月」来称呼，任何人都能对上直觉。
  */
 
 const MONTHS = [

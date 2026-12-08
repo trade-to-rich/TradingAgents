@@ -31,8 +31,11 @@ const NUMBER = z.number().nullable().optional();
 /** A quoted instrument (an index, a sector, a yield, a future, a pair): most views' rows. */
 const UNIT = z.object({ kind: z.string() }).nullable().optional();
 /**
- * A quoted instrument (an index, a sector, a yield, a future, a pair): most views' rows. A change's unit is
- * stated when it is not the instrument's money: percentage points say the price is a percent (a yield).
+ * 一行报价标的（指数、板块、收益率、期货、货币对）：大多数视图的行都是这个形状。
+ *
+ * 变化量的单位要单独标注：当它不是标的自己的货币单位时，必须说清是什么。
+ * 比如「百分点」意味着这个价格本身就是百分比（收益率）。
+ * 不标的话，4.25 → 4.31 到底是涨了 0.06 元还是 6 个基点，就分不清了。
  */
 const QUOTED = z.object({
   instrument: z.string(),
@@ -70,7 +73,7 @@ export function marketsTool(markets: Markets) {
     parallelSafe: true,
     input: z.object({ view: z.enum(MARKET_VIEWS) }),
     output: OUT,
-    // The view's newest rows as people read them; a view of another shape shows its summary alone.
+    // 把视图最新的几行按人读的方式显示；形状对不上的视图就只显示它的摘要。
     preview: [
       hint(z.object({ rows: z.array(POINT).min(1) }), {
         list: "rows",
@@ -113,7 +116,7 @@ export function marketsTool(markets: Markets) {
           more: answer.more,
         },
         provenance: provenanceOf(sourced, { as_of: answer.through }),
-        // A snapshot (the VIX term structure) is its summary, with no rows.
+        // 快照类视图（比如 VIX 期限结构）本身就是一句摘要，没有可列的行。
         summary: message("tool.market", answer.rows.length ? { count: answer.rows.length } : {}),
       };
     },

@@ -1,8 +1,11 @@
 // Copyright 2026 Tauric Research
 // SPDX-License-Identifier: Apache-2.0
 /**
- * Return and risk figures of price series, and beta against a benchmark, from price_history results
- * referenced whole ({"ref": "e7"}) or series given directly.
+ * 价格序列的收益与风险指标，以及对基准的 beta。
+ * 输入可以整份引用 price_history 的结果（{"ref":"e7"}），也可以直接给序列。
+ *
+ * 这些指标之所以集中在一个工具里：它们都从同一份收盘序列算出来，
+ * 分开放会导致「同一段数据，不同工具算出的窗口不一致」。
  */
 import { z } from "zod";
 import { type Relative, type Risk, relativeOf, riskOf } from "../compute/risk.js";
@@ -39,7 +42,7 @@ export function returnsRiskTool() {
     parallelSafe: true,
     input: z.object({ series: z.array(SERIES).min(1).max(10), risk_free_annual_pct: RISK_FREE }),
     output: RISKS,
-    // One row a series: its return, volatility, deepest drawdown and Sharpe ratio.
+    // 每条序列一行：收益率、波动率、最深回撤、夏普比率。
     preview: [
       hint(RISKS, {
         list: "results",
@@ -104,7 +107,7 @@ export function betaTool() {
       risk_free_annual_pct: RISK_FREE,
     }),
     output: BETAS,
-    // One row an asset: its beta and correlation against the benchmark the call's row names.
+    // 每个资产一行：对基准的 beta 与相关系数（基准由这次调用的那一行指定）。
     preview: [
       hint(BETAS, {
         list: "results",

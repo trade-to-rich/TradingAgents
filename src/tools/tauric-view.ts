@@ -1,8 +1,11 @@
 // Copyright 2026 Tauric Research
 // SPDX-License-Identifier: Apache-2.0
 /**
- * Tauric AI's own research: news digests, a security's thesis, the week's themes and the daily research
- * report. It is a model's writing, not data, and is said to be wherever it is shown.
+ * Tauric AI 自家的研究内容：新闻摘要、个股论点、本周主题、每日研报。
+ *
+ * ── 这是模型写的观点，不是数据 ──
+ * 所以它在任何地方显示都要标明出处，不能和工具查出来的数据混在一起。
+ * 混在一起最危险：读者会以为「某只票值得买」是查证过的事实。
  */
 import { z } from "zod";
 import { message } from "../contracts/index.js";
@@ -43,7 +46,7 @@ export function tauricViewTool(syntheses: Syntheses) {
       symbol: symbol.optional().describe("For stock_digest, thesis and research"),
     }),
     output: OUT,
-    // A digest's points, one row each with its polarity; the summary says whose writing it is.
+    // 摘要里的每个要点一行，带正负倾向；摘要那行写清这是谁的写作。
     preview: [
       hint(
         OUT.extend({
@@ -69,7 +72,8 @@ export function tauricViewTool(syntheses: Syntheses) {
                 ? await syntheses.themes(call)
                 : await syntheses.research(symbol as string, call);
       const data: Synthesis = sourced.data;
-      // A market-wide view is about the market, whatever symbol came with it.
+      // 全市场视角的视图描述的是市场本身，即使调用时顺手带了个标的也不算数——
+      // 否则会显示成「关于 QQQ 的市场观点」，把它缩小成了单只票的判断。
       const forSymbol = NEEDS_SYMBOL.has(view) ? symbol : undefined;
       const subject = data.instrument ? instrumentLine(data.instrument) : (forSymbol ?? "the market");
       return {

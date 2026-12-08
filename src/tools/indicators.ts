@@ -1,8 +1,8 @@
 // Copyright 2026 Tauric Research
 // SPDX-License-Identifier: Apache-2.0
 /**
- * Technical indicators of one instrument's daily bars over time, from a price_history result referenced
- * whole: each indicator's values for every session, and what they did over a window.
+ * 一个标的日线在时间轴上的技术指标，输入是整份引用的 price_history 结果：
+ * 每个指标逐交易日的取值，以及它在某个窗口里怎么走的（方向、交叉日期、最新读数）。
  */
 import { z } from "zod";
 import {
@@ -96,7 +96,8 @@ export function indicatorsTool() {
         );
       }
       const prepared = fromBars(bars);
-      // Sessions without a close are left out with their date, as the other compute tools do.
+      // 没有收盘的交易日连同它的日期一起剔除，和其他计算工具保持一致。
+      // 只剔除数值、保留日期会错位：第 i 个日期就不再对应第 i 个值了。
       const kept = bars.closes.flatMap((close, i) => (close === null ? [] : [i]));
       const dates = kept.map((i) => bars.dates[i] as string);
       const closes = kept.map((i) => bars.closes[i] as number);
@@ -128,7 +129,8 @@ export function indicatorsTool() {
           notes: [
             ...prepared.notes,
             ...basisNotes([prepared]),
-            // technicals gives the source's stochastic, a different variant under the same name.
+            // 注意同名不同物：technicals 工具给的是数据源那套随机指标（9 日 KDJ），
+            // 和这里算的慢速随机指标不是一回事。不说明的话，两个数对不上会被当成 bug。
             ...(results.some((result) => "name" in result && result.name === "stochastic")
               ? [
                   "technicals' stochastic is the KDJ over 9 sessions, not this slow one, so their values differ",
