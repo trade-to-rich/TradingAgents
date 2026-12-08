@@ -43,7 +43,8 @@ export function evidenceTool(tools: readonly Tool[] = []) {
     async run({ id, path }, { evidence }) {
       if (!evidence) throw new ToolRefusalError(`There is no recorded result ${id}.`);
       const record = evidence.get(id);
-      // Read as a reference from this call's step: a result of the same step had not been seen.
+      // 按「本步的引用」来解析：同一步产生的结果视为「模型当时还没看到」，所以会被拒绝。
+      // 这和计算工具里的规则是同一条，只是换到 evidence 工具上同样适用。
       const resolved = resolveReferences({ ref: id, ...(path ? { path } : {}) }, evidence, evidence);
       if (!resolved.ok) {
         if (record?.local_only && record.payload === undefined) {

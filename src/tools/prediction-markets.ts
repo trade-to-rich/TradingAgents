@@ -56,8 +56,10 @@ export function predictionMarketsTool(markets: PredictionMarkets, now: Clock = s
       const at = now();
       const sourced = await markets.search(topic, at, { signal });
       const { open, dropped, more } = sourced.data;
-      // Deepest first among markets with live odds; odds pinned near 0 or 100 come after, and one event fills
-      // at most a few rows (an event such as "how many cuts" lists a market per count).
+      // 有活跃报价的市场按深度排前面；赔率贴在 0 或 100 附近的排后面——
+      // 那已经不是「市场在判断」，而是「结果基本确定了」。
+      // 另外同一个事件最多占几行：像「降息几次」这种事件，每个可能次数都是一个市场，
+      // 不限行的话一个事件就能把整页填满。
       const pinned = (m: Market) => {
         const price = (m.outcomes[0] as { price: number }).price;
         return price <= 0.01 || price >= 0.99;

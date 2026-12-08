@@ -92,7 +92,7 @@ export function newsTool(news: News) {
         .describe("The cursor a previous call returned, with the same filters"),
     }),
     output: OUT,
-    // Under its count: the newest articles, each its day, publisher and headline.
+    // 摘要下面列最新的几篇文章，每篇给出日期、发布方、标题。
     preview: [hint(OUT, { list: "articles", fields: ["published_at", "publisher", "title"] })],
     async run(
       { symbol, query, since, until, limit, after, topic, event_type, sentiment, impact },
@@ -209,7 +209,7 @@ export function articleTool(news: News) {
     input: z.object({ id: z.string().trim().min(1).max(80).describe("The article's id, such as art_1GOZ") }),
     output: DETAIL,
     label: ({ id }, article) => article?.title ?? id,
-    // Under its id: the article's day, publisher and headline, as news lists them.
+    // 单篇视图：给出日期、发布方、标题，和 news 列表里的写法保持一致。
     preview: [hint(DETAIL, { record: ["published_at", "publisher", "title"], replacesSummary: true })],
     async run({ id }, { signal }) {
       const sourced = await news.article(id, { signal });

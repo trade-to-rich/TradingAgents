@@ -19,7 +19,8 @@ const GIVEN = z.object({
       `One date per value, or ${referenceTo("e7", "dates")}; with dates on every series they are aligned on shared dates`,
     ),
 });
-// A series referenced whole is read as returns_risk reads it: its closes on its dates.
+// 整份引用的序列，按 returns_risk 的读法处理：取它的收盘与对应日期。
+// 两个工具读同一条序列必须一致，否则同一份数据在两个工具里会算出不同的结果。
 const SERIES = z
   .union([GIVEN, wholeResult("A price_history result, named by its symbol unless labelled", { named: true })])
   .describe(

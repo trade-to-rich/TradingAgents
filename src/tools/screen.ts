@@ -53,10 +53,12 @@ export function screenTool(sections: CrossSections, clock: Clock = systemClock) 
     label: ({ sector, line, fiscal_year, rank_by }) =>
       `${sector.replaceAll("_", " ")} ${line} ${fiscal_year}${rank_by === "change" ? " change" : ""}`,
     async run({ sector, line, fiscal_year, rank_by, order, top }, { signal }) {
-      // Both years are read as of one cutoff, set here, so a filing accepted between the reads is on neither or both.
+      // 两个财年都用「同一个截止时刻」读，这个时刻在这里一次性取定。
+      // 否则两次读取之间如果有新申报被接收，就可能出现「本年有、上年没有」的情况，
+      // 算出来的变化率是假的——不是公司变差了，是数据在不同时刻读的。
       const query = { sector, line, maxPages: CALLS.screenPages, knownAt: clock().toISOString() };
       const current = await sections.financials({ ...query, fiscalYear: fiscal_year }, { signal });
-      // The year before is read as of the same instant, so both years are what was known then.
+      // 上年数据也用同一个时刻读，保证两个年度都是「那一刻已知」的口径。
       const prior =
         rank_by === "change"
           ? await sections.financials({ ...query, fiscalYear: fiscal_year - 1 }, { signal })
