@@ -10,8 +10,11 @@ import { displayNumber } from "./tool-text.js";
 const VALUE = refable(z.union([z.number(), z.array(z.number().nullable())]));
 
 /**
- * Appended to every refusal: the shape a call takes. A model that wrote an object as the expression, or a
- * reference inside the string, is told what to write instead rather than left to guess again.
+ * 每次拒绝时都附上这段：正确的调用长什么样。
+ *
+ * 为什么必须附：模型最常见的两种错法是「把表达式写成对象」和「把引用塞进字符串里」。
+ * 只说「你错了」它会再猜一次，多半还是错；直接给正确写法，下一轮就能改对。
+ * 这就是「错误消息本身也是提示词」的具体做法。
  */
 const HINT =
   '. Write it as {"expression": "(a - b) / b * 100", "values": {"a": 644.16, "b": 759.66}} — ' +
@@ -56,12 +59,13 @@ export function calcTool() {
     async run({ expression, values }) {
       const result = evaluate(expression, values as Record<string, Value>);
       if ("error" in result) throw new ToolRefusalError(`calc: ${result.error}${HINT}`);
-      // The value is kept exact for later calculations; the text leaves out binary rounding noise.
+      // 值本身保留完整精度，供后续继续计算；只有写成人读的文本时才去掉二进制舍入噪声。
+      // 两者不能混：如果内部也用显示值，多次运算后误差会累积。
       const { value } = result;
       return {
         payload: { expression, value: typeof value === "number" ? value : [...value] },
         provenance: { source: "computed", syncs: true },
-        // The label shows the expression; the summary, its value at a glance.
+        // label 显示表达式（说明「算的是什么」）；summary 显示结果值（一眼看到答案）。
         summary:
           typeof value === "number"
             ? displayNumber(value)
