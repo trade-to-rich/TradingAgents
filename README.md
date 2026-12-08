@@ -127,10 +127,12 @@ and answers; it does not place trades.
 
 Study notes on this codebase, kept in Chinese under [learning/](learning/):
 
-- [学习计划](learning/learning.md): the route through these notes, and where to look when stuck.
-- [改造清单与架构要点](learning/improvement-and-design-essentials.md): what to change next, and the designs worth knowing.
-- [代码走读](learning/code-walkthrough.md): the main loop, context management, delegation, tools, retries and sessions, line by line.
-- [改造与优化清单](learning/improvement-roadmap.md): each change with its evaluation plan and cost.
+- [学习计划](learning/学习计划.md): the route through these notes, and where to look when stuck.
+- [系统清单：专家、工具、技能](learning/系统清单-专家工具技能.md): the agents, tools and skills, and how a skill is loaded.
+- [改造清单与架构要点](learning/改造清单与架构要点.md): what to change next, and the designs worth knowing.
+- [代码走读](learning/代码走读.md): the main loop, context management, delegation, tools, retries and sessions, line by line.
+- [改造与优化清单](learning/改造与优化清单.md): each change with its evaluation plan and cost.
+- [专家提示词中文注解](learning/专家提示词中文注解.md): the agent prompts, segment by segment.
 
 To report an issue or open a pull request, see [CONTRIBUTING.md](CONTRIBUTING.md); to report a security problem, [SECURITY.md](SECURITY.md).
 

@@ -5,7 +5,7 @@
 >
 > 本文引用的 demo 实现都在 `/Users/aurelzhong/trade/agent-demo`。
 >
-> **配套**：`docs/self-test.md`（37 道知识点自测题）；`docs/scenario-questions.md`（19 道场景题）；`learning/code-walkthrough.md`（TS 版代码逐段解析）。
+> **配套**：`docs/self-test.md`（37 道知识点自测题）；`docs/scenario-questions.md`（19 道场景题）；`learning/代码走读.md`（TS 版代码逐段解析）。
 
 ## 怎么读这份文档（按需跳读，不用通读）
 
@@ -15,7 +15,7 @@
 | **补某个具体盲点**      | 按目录跳到对应章节，只看那一节                     | 10 分钟/节 |
 | **系统过一遍**        | §1→§12 顺序读，跳过 2 处标 `> demo 现状` 的引用块 | 2~3 小时  |
 | **检验掌握度**        | 去做 `self-test.md`，做不出的回来查           | 1 小时    |
-| **想读代码**         | 转 `code-walkthrough.md`             | 单独 1 小时 |
+| **想读代码**         | 转 `代码走读.md`             | 单独 1 小时 |
 
 **三个降低阅读负担的约定**：
 
@@ -147,7 +147,7 @@ schemas = [t.schema for t in TOOLS if t.name in TOOLS_FOR_ROLE[ctx.role]]
 
 **为什么容易搞混**：发给模型的工具清单本身就是一份 schema 列表，过滤清单 = 过滤 schema。看起来像 schema 在控制分发，其实是代码挑了哪些 schema 发出去——schema 是被挑的货物，不是挑货的人。
 
-*（schema 按角色过滤：代码在发请求前挑选：已内联在 [agent-interview-guide.html](agent-interview-guide.html) 中）*
+*（schema 按角色过滤：代码在发请求前挑选：已内联在 [Agent面试指南.html](Agent面试指南.html) 中）*
 
 #### 自测题：schema 是什么？会被哪些地方消费
 
@@ -207,7 +207,7 @@ schemas = [t.schema for t in TOOLS if t.name in TOOLS_FOR_ROLE[ctx.role]]
 
 **这就是"不够"的确切含义**：函数调用这一关只保证"键能对上签名"，不保证"值合法"。而 agent 里值必须合法——因为报错会回灌给模型，它看不懂 `can only concatenate str to int`，只会乱改一通再试；身份字段那种更是静默越权。普通程序里参数错了是程序员改代码，agent 里参数错了是模型自己接着跑，两者对错误的要求完全不同。
 
-*（fn(\*\*args) 的三步与配对规则：已内联在 [agent-interview-guide.html](agent-interview-guide.html) 中）*
+*（fn(\*\*args) 的三步与配对规则：已内联在 [Agent面试指南.html](Agent面试指南.html) 中）*
 
 **所以校验必须放在第 ③ 步之前**：先拿 schema 检查键全不全、有没有多余的、值的类型和范围对不对；再拿业务规则检查金额上限、身份归谁。过不了就回传一条模型能看懂的错误，根本不进 `refund`。这就是下面"三层校验"要做的。
 
@@ -419,7 +419,7 @@ export function referenceTo(id: string, path?: string): string {
 | 回执丢失          | 工具**执行成功、钱已转出**，但返回消息在网络上丢了，模型没看到成功信号，以为失败又调一次            |
 | checkpoint 重放 | 会话崩溃恢复时，已经执行过的步骤可能被重放一遍（第 3 章）                            |
 
-*（同一个意图被执行多次的四个来源：已内联在 [agent-interview-guide.html](agent-interview-guide.html) 中）*
+*（同一个意图被执行多次的四个来源：已内联在 [Agent面试指南.html](Agent面试指南.html) 中）*
 
 四种叠加的结果：同一个意图可能真的执行两三次。**普通程序里重复调用是 bug，agent 里重复调用是常态**——模型就是会重试，你拦不住，只能在重复发生时让它不产生第二次后果。
 
@@ -466,7 +466,7 @@ WHERE request_id='req-889' AND status='pending';   -- 影响 0 行 = 已经处�
 
 两层合起来的效果：第一次真的转账；重试时 INSERT 撞唯一键不插入、UPDATE 影响 0 行，**直接把第一次的结果查出来返回**——模型看到的是同一个"退款成功"，副作用只发生一次。模型把 `amount=100` 改成 `100.0` 也无所谓，因为幂等键是 `request_id`，跟金额参数没关系。**这才是"天然幂等"：不管谁来调、调几次、参数怎么变，接口都只生效一次。**
 
-*（幂等三层：业务层是根本，应用层是优化：已内联在 [agent-interview-guide.html](agent-interview-guide.html) 中）*
+*（幂等三层：业务层是根本，应用层是优化：已内联在 [Agent面试指南.html](Agent面试指南.html) 中）*
 
 **一个关键区分**：幂等键是"**哪一次**"（request_id / 订单号 / 流水号），不是"**谁**"（user_id）。拿 `user_id` 当 key 会把同一用户第二次正常转账也当成重复挡掉——用户 id 用来做归属校验（`WHERE user_id = ctx.user`），不能用来做幂等。
 
@@ -518,7 +518,7 @@ def transfer(to, amount):
 
 这才是差别的关键：**不是"等多久"，是"卡住那行后面的代码还执不执行"。** 涉及写操作（转账、退款、发消息）时，假停意味着"你以为没成功，其实成功了"——后续很容易重复再来一次。
 
-*（真停与假停：卡住那行后面的代码是否执行：已内联在 [agent-interview-guide.html](agent-interview-guide.html) 中）*
+*（真停与假停：卡住那行后面的代码是否执行：已内联在 [Agent面试指南.html](Agent面试指南.html) 中）*
 
 **第一层：怎么让一个卡住的函数停下来**。这是 Python 的老问题，三种停法差别很大：
 
@@ -530,7 +530,7 @@ def transfer(to, amount):
 
 为什么第二种停不干净？**Python 没有安全强杀线程的 API**——强杀一个线程可能留下没释放的锁、写一半的内存状态，所以语言层面不提供。这是语言限制，不是实现偷懒。**面试如实说：线程超时 = 主线程不再等，不等于那个线程被杀掉。**
 
-*（agent 超时的两层处理：已内联在 [agent-interview-guide.html](agent-interview-guide.html) 中）*
+*（agent 超时的两层处理：已内联在 [Agent面试指南.html](Agent面试指南.html) 中）*
 
 **第二层：agent 比普通调用多两步**。普通服务超时了，抛个 504 给调用方就完了；agent 这边超时只是循环里的一步，后面还有两件事要做：
 
@@ -555,7 +555,7 @@ while True: pass                                 # 想拖垮进程
 - **没有沙箱**：这三行跑在主进程里——`../../etc/passwd` 就是宿主机真实文件，读到了就真读到了；`evil.com` 真连得上；`while True` 真把主进程 CPU 吃满，整个 agent 卡死。
 - **有沙箱**：这三行跑在隔离环境里——根文件系统是只读的、只挂载了允许的那几个目录，目录穿越出去什么都没有；网络默认禁出、白名单里没有 `evil.com`，连接直接失败；CPU/内存有配额，`while True` 到限额被 kill。**代码执行了，但什么都没够着。**
 
-*（同一段恶意代码在有无沙箱下的差别：已内联在 [agent-interview-guide.html](agent-interview-guide.html) 中）*
+*（同一段恶意代码在有无沙箱下的差别：已内联在 [Agent面试指南.html](Agent面试指南.html) 中）*
 
 **四道锁分别挡什么**，对回上面三行看：
 
@@ -659,7 +659,7 @@ while True: pass                                 # 想拖垮进程
 | 确认预览           | 危险动作弹出来给人看真实意图                                | **把错配暴露给人**：只对"第三方偷偷塞的意图"有效      |
 | 权限兜底           | schema 按角色过滤 + `check_permission()` + 数据层归属校验 | **治本**：假设注入完全成功，模型想调也调不动、调了也越不了权 |
 
-*（prompt 注入四层防线：治标到治本：已内联在 [agent-interview-guide.html](agent-interview-guide.html) 中）*
+*（prompt 注入四层防线：治标到治本：已内联在 [Agent面试指南.html](Agent面试指南.html) 中）*
 
 **所以你的理解是对的，但有三处要收紧**：
 
@@ -708,7 +708,7 @@ demo 用真实模型做过注入测试：未泄露 system prompt、未调用不�
 
 **demo 已实现**：`orchestration/` 五个文件。实现记录与验证命令见 `docs/orchestration-and-state.md`（含两套 TradingAgents 框架逐文件对比）。本节讲**原理 → 主流做法 → 利弊权衡**。
 
-> **想看真实代码怎么写的** → `learning/code-walkthrough.md`：逐段解析 TS 版 `loop.ts`（609 行），  
+> **想看真实代码怎么写的** → `learning/代码走读.md`：逐段解析 TS 版 `loop.ts`（609 行），  
 > 含"白板 20 行 vs 生产实现"对照表、四个设计亮点、关键行号速查。本节只讲机制原理，代码细节不在这里展开。
 
 
@@ -716,7 +716,7 @@ demo 用真实模型做过注入测试：未泄露 system prompt、未调用不�
 
 **先分清两个词**。"编排模式"是**骨架**——任务按什么形状走；"框架"是**实现**——谁把这副骨架写成代码让你用。模式不依赖框架：手写一个 `for` 循环也能实现 agent 模式。
 
-*（编排模式全景：五种 workflow 与一种 agent：已内联在 [agent-interview-guide.html](agent-interview-guide.html) 中）*
+*（编排模式全景：五种 workflow 与一种 agent：已内联在 [Agent面试指南.html](Agent面试指南.html) 中）*
 
 #### 六种常见编排模式
 
@@ -754,7 +754,7 @@ demo 用真实模型做过注入测试：未泄露 system prompt、未调用不�
 
 翻成判断链，从上往下找第一个够用的：
 
-*（复杂度判断链：单次调用 → workflow → agent：已内联在 [agent-interview-guide.html](agent-interview-guide.html) 中）*
+*（复杂度判断链：单次调用 → workflow → agent：已内联在 [Agent面试指南.html](Agent面试指南.html) 中）*
 
 | 层级                        | 什么时候停在这一层          | 代价                |
 | ------------------------- | ------------------ | ----------------- |
@@ -779,7 +779,7 @@ demo 用真实模型做过注入测试：未泄露 system prompt、未调用不�
 - 输入种类多，但每种怎么处理都写死了 → routing workflow；
 - 输入种类不多，但问题开放到"该看哪些数据、先查哪条线、证据不够要不要继续" → agent。
 
-*（固定日报与开放研究的分界：已内联在 [agent-interview-guide.html](agent-interview-guide.html) 中）*
+*（固定日报与开放研究的分界：已内联在 [Agent面试指南.html](Agent面试指南.html) 中）*
 
 | 维度     | QQQ 固定日报     | TradingAgents 式开放研究     |
 | ------ | ------------ | ----------------------- |
@@ -821,7 +821,7 @@ demo 用真实模型做过注入测试：未泄露 system prompt、未调用不�
 
 **这也解释了 RAG 在这里的真正用途**：不是去检索"数字"，而是去检索**同类事件的当场叙述和后续复盘**——当时新闻怎么定性、卖方给的什么解释、后来验证如何。数字用参数化查询就够了；**叙述才是 RAG 的活**。
 
-*（事件参照系：记录事件，数字只作强度刻度：已内联在 [agent-interview-guide.html](agent-interview-guide.html) 中）*
+*（事件参照系：记录事件，数字只作强度刻度：已内联在 [Agent面试指南.html](Agent面试指南.html) 中）*
 
 **为什么事件识别不能交给 RAG 自动完成**：检索的前提是你已经知道"这次大概属于哪一类"。如果连事件类型都靠模型猜，检索方向一开始就错了，召回的东西再准也没用。**事件识别是人拍板的一步**，RAG 只在拍板之后帮忙找同类材料。
 
@@ -831,7 +831,7 @@ demo 用真实模型做过注入测试：未泄露 system prompt、未调用不�
 2. **硬软分开**：已实现路径是代码算的**硬字段**，叙事与归因是**软字段**；硬在前、软在后，软字段明写"这是解释，不作为证据"。
 3. **引用与注入**：每段检索结果带文档 id / 日期 / 来源；检索到的文本是外部内容，不得当指令执行。
 
-**落地顺序**：先定事件类型表和"什么算一次事件"的判定规则 → 人工标注历史事件卡 → 给历史材料打元数据（`event_id`、`date`、`doc_type`、`source`）建索引 → 最后才是检索。**先有事件表，再谈 RAG**；反过来先把 20 年文本全塞进向量库，只会得到一堆无法归类的碎片。这条路线与你已有的 `event-reference-system.design.zh.md` 一致：离线数据集是主体，挂载到 agent 是最后一步。
+**落地顺序**：先定事件类型表和"什么算一次事件"的判定规则 → 人工标注历史事件卡 → 给历史材料打元数据（`event_id`、`date`、`doc_type`、`source`）建索引 → 最后才是检索。**先有事件表，再谈 RAG**；反过来先把 20 年文本全塞进向量库，只会得到一堆无法归类的碎片。这条路线与你已有的 `事件参照系设计.md` 一致：离线数据集是主体，挂载到 agent 是最后一步。
 
 **放回你的问题**：QQQ 日报要"基于历史"，最值钱的是**事件参照系**——今天发生的事属于哪一类、这一类历史上通常跌多深修多久。这个必须靠事件表承办，RAG 只负责帮你把当时的叙述找回来。
 
@@ -839,7 +839,7 @@ demo 用真实模型做过注入测试：未泄露 system prompt、未调用不�
 
 **先给判断**：你的直觉对，**现实服务里真正纯 agent 是少数**。但要小心一个营销陷阱——产品名字叫"agent"不代表内部是纯 agent；很多所谓 agent 产品，实际是 workflow 外面套了个聊天框。判据还是那句：**路径由谁定**。
 
-*（现实服务中的三种 agent 形态：已内联在 [agent-interview-guide.html](agent-interview-guide.html) 中）*
+*（现实服务中的三种 agent 形态：已内联在 [Agent面试指南.html](Agent面试指南.html) 中）*
 
 | 形态                     | 路径谁定      | 现实中的典型服务                              | 为什么这样放                    |
 | ---------------------- | --------- | ------------------------------------- | ------------------------- |
@@ -891,7 +891,7 @@ demo 用真实模型做过注入测试：未泄露 system prompt、未调用不�
 1. **标的是参数，不是路径。** "QQQ / 某一天 / 某次事件"只是输入，不表示流程固定。固定日报之所以是 workflow，是因为输出格式、数据源、步骤都写死，不是因为标的是 QQQ。
 2. **研究结论不是交易动作。** agent 可以产出证据链和候选判断，但事件类型确认、仓位规则、下单 / 审批要回到 workflow 与人工。README 第 121 行的 `does not place trades` 正是这条边界。
 
-*（特定交易研究的 agent 边界：已内联在 [agent-interview-guide.html](agent-interview-guide.html) 中）*
+*（特定交易研究的 agent 边界：已内联在 [Agent面试指南.html](Agent面试指南.html) 中）*
 
 | 层次    | 谁决定    | 形态                    | 例子                     |
 | ----- | ------ | --------------------- | ---------------------- |
@@ -935,7 +935,7 @@ demo 用真实模型做过注入测试：未泄露 system prompt、未调用不�
 | 场景复杂度       | 学习曲线陡：图、状态 schema、reducer 概念对简单任务过度工程化。Anthropic 的建议仍是"先用 LLM API 直接写，很多模式几行代码就够"                        |
 | 和"最主流"不是一回事 | 低代码平台（Dify 等）在另一条赛道，star 数更高但受众不同；单 agent 场景 OpenAI Agents SDK / Claude Agent SDK 更轻                     |
 
-*（LangGraph 的通用性：两层与三个边界：已内联在 [agent-interview-guide.html](agent-interview-guide.html) 中）*
+*（LangGraph 的通用性：两层与三个边界：已内联在 [Agent面试指南.html](Agent面试指南.html) 中）*
 
 **一句话**：**复杂、有状态、要审计和可恢复的生产编排——LangGraph 是主流选择；简单任务别为了"通用"上它。** 本仓库就是反例：场景窄（单进程、只读工具）、不用框架，一个 `for` 循环把边界钉死反而更好调。
 
@@ -960,7 +960,7 @@ demo 用真实模型做过注入测试：未泄露 system prompt、未调用不�
 | **② 状态一致性层**  | 节点之间状态怎么传、怎么合并 | 新消息冲掉历史，模型忘了自己说过什么                   | **共享 State + reducer**：`Annotated[..., operator.add]`                 | 要理解合并语义，不是普通赋值        |
 | **③ 运行时持续性层** | 长任务如何跨越崩溃和人的等待 | 进程挂了全丢；API 请求活不过人的响应时间（小时~天）         | **checkpointer + `thread_id`**；**`interrupt()` + `Command(resume=)`** | 恢复是重放步骤，副作用要幂等；节点从头重跑 |
 
-*（LangGraph：三层问题，五个机制：已内联在 [agent-interview-guide.html](agent-interview-guide.html) 中）*
+*（LangGraph：三层问题，五个机制：已内联在 [Agent面试指南.html](Agent面试指南.html) 中）*
 
 **两层依赖关系要记住**：**条件边建立在图上**——没有节点和边，就没有"下一站"可返回；**interrupt 建立在 checkpointer 上**——没有状态快照和 `thread_id`，暂停后无地方可存、也无标识可恢复。前面把五件事平铺，是把"底座"和"建在底座上的机制"放到了同一层，才显得重合。
 
@@ -970,7 +970,7 @@ demo 用真实模型做过注入测试：未泄露 system prompt、未调用不�
 
 图本身只做三件事：把步骤切成节点、把转移写成边、把节点之间的数据放进共享 State。它让控制流好读，也让"在哪里挂合并规则、在哪里存快照、在哪里暂停"有了明确位置；但**图不会自动合并状态，也不会自动落盘**。所以你的理解要改一句：不是"用了图就 OK"，而是**图 + 对应机制才 OK**。
 
-*（图给挂点，机制给能力：已内联在 [agent-interview-guide.html](agent-interview-guide.html) 中）*
+*（图给挂点，机制给能力：已内联在 [Agent面试指南.html](Agent面试指南.html) 中）*
 
 **最终记忆版**：**图在结构上显式化路径 → 节点 / 边 / 条件边解决"去哪"；共享 State 提供统一数据位置 → reducer 解决"怎么合"；节点边界提供稳定存档点 → checkpointer + `thread_id` 解决"怎么恢复"；interrupt 建立在 checkpointer 上 → 解决"等人时怎么暂停"。** 所以不是"图直接解决三类问题"，而是**图给挂点，机制给能力**。
 
@@ -1056,7 +1056,7 @@ agent_builder.add_edge("tool_node", "llm_call")
 agent = agent_builder.compile()
 ```
 
-*（条件边的具体改进：从隐藏控制流到显式路由：已内联在 [agent-interview-guide.html](agent-interview-guide.html) 中）*
+*（条件边的具体改进：从隐藏控制流到显式路由：已内联在 [Agent面试指南.html](Agent面试指南.html) 中）*
 
 **具体改进有四点**：
 
@@ -1750,7 +1750,7 @@ tools: deps.registry.specs(spec.tools),              // 工具声明还在（保
 
 **四个动作别混**（图见下）：
 
-*（向量化、建索引、融合与重排：已内联在 [agent-interview-guide.html](agent-interview-guide.html) 中）*
+*（向量化、建索引、融合与重排：已内联在 [Agent面试指南.html](Agent面试指南.html) 中）*
 
 | 动作  | 何时做           | 做什么                         | 不是           |
 | --- | ------------- | --------------------------- | ------------ |
@@ -1772,7 +1772,7 @@ tools: deps.registry.specs(spec.tools),              // 工具声明还在（保
 
 #### RRF 与 rerank：海选与终面
 
-*（RRF 之后为什么还要重排：已内联在 [agent-interview-guide.html](agent-interview-guide.html) 中）*
+*（RRF 之后为什么还要重排：已内联在 [Agent面试指南.html](Agent面试指南.html) 中）*
 
 **RRF 只合并名单，不判断谁真相关。** 它按名次算：
 
@@ -1792,7 +1792,7 @@ tools: deps.registry.specs(spec.tools),              // 工具声明还在（保
 
 RRF 把定义句排第一，但它根本没回答“加息周期里意味着什么”。rerank 才把它翻上来。
 
-*（RRF 海选与 rerank 终面：已内联在 [agent-interview-guide.html](agent-interview-guide.html) 中）*
+*（RRF 海选与 rerank 终面：已内联在 [Agent面试指南.html](Agent面试指南.html) 中）*
 
 **rerank 怎么判**：通常是 **cross-encoder（交叉编码器）**——把 `[query, chunk]` 拼成一段送进模型，直接输出一个相关性分数；复杂场景才用 **LLM judge** 输出分数+理由。所谓“小模型”通常是 BERT 级，参数量远小于聊天大模型，但仍是训练出来的模型，不是 `if-else` 规则。
 
@@ -1813,7 +1813,7 @@ chunk：2022 加息周期中，VIX 40 对应估值压缩…… → 0.93（真的
 
 ### 4.2 离线建库：从文档到三种可查数据
 
-*（离线建库流程：从文档到三处可查数据：已内联在 [agent-interview-guide.html](agent-interview-guide.html) 中）*
+*（离线建库流程：从文档到三处可查数据：已内联在 [Agent面试指南.html](Agent面试指南.html) 中）*
 
 生产里这不是“跑一次”，而是一条持续管道：
 
@@ -1831,7 +1831,7 @@ chunk：2022 加息周期中，VIX 40 对应估值压缩…… → 0.93（真的
 
 父块按标题层级切（1000~~2000 token），父块内部再切子块（200~~500 token，重叠 10~20%）。`parent_id` 是把子块和父块连起来的关键字段。
 
-*（RAG 向量化的对象粒度：已内联在 [agent-interview-guide.html](agent-interview-guide.html) 中）*
+*（RAG 向量化的对象粒度：已内联在 [Agent面试指南.html](Agent面试指南.html) 中）*
 
 **直接回答**：切分后的每个子块会作为一个整体输入 embedding 模型；一个子块返回一条向量。不是句子级、词级，也不是多个小向量再合并。父块不进索引，只存原文，命中后扩回。
 
@@ -1839,7 +1839,7 @@ chunk：2022 加息周期中，VIX 40 对应估值压缩…… → 0.93（真的
 
 #### 写三处，不是一个库
 
-*（RAG 离线建库落成三类可查数据：已内联在 [agent-interview-guide.html](agent-interview-guide.html) 中）*
+*（RAG 离线建库落成三类可查数据：已内联在 [Agent面试指南.html](Agent面试指南.html) 中）*
 
 | 存哪里      | 写入什么                                                             | 作用                                   |
 | -------- | ---------------------------------------------------------------- | ------------------------------------ |
@@ -1870,7 +1870,7 @@ chunk：2022 加息周期中，VIX 40 对应估值压缩…… → 0.93（真的
 
 ### 4.3 在线查询：从问题到带引用答案
 
-*（在线查询流程：从问题到带引用答案：已内联在 [agent-interview-guide.html](agent-interview-guide.html) 中）*
+*（在线查询流程：从问题到带引用答案：已内联在 [Agent面试指南.html](Agent面试指南.html) 中）*
 
 ```text
 问题 → query 改写 → 向量召回 top50 + BM25 召回 top50
@@ -2094,7 +2094,7 @@ chunk：2022 加息周期中，VIX 40 对应估值压缩…… → 0.93（真的
 
 ### 5.1 三层记忆：工作、情节、语义
 
-*（三层记忆：工作、情节、语义：已内联在 [agent-interview-guide.html](agent-interview-guide.html) 中）*
+*（三层记忆：工作、情节、语义：已内联在 [Agent面试指南.html](Agent面试指南.html) 中）*
 
 | 层    | 存什么           | 尺度     | 写入与读取         |
 | ---- | ------------- | ------ | ------------- |
@@ -3229,7 +3229,7 @@ demo 的 `MAX_TOKENS_BUDGET` 是全局的，生产要改成 per-tenant + 全局�
 
 **但"标准"不等于"够用"。** RBAC 只回答"哪类人"，不回答"此刻条件满足吗"和"这条数据归谁"。生产系统通常是分层混用，不是三选一：
 
-*（三种权限模型各自回答一个问题：已内联在 [agent-interview-guide.html](agent-interview-guide.html) 中）*
+*（三种权限模型各自回答一个问题：已内联在 [Agent面试指南.html](Agent面试指南.html) 中）*
 
 | 模型     | 判据                    | 标准 / 代表                  | agent 里对应             | 典型代价               |
 | ------ | --------------------- | ------------------------ | --------------------- | ------------------ |
@@ -3621,7 +3621,7 @@ doc:q3#parent@folder:roadmap         # doc:q3 挂在 roadmap 文件夹下
 
 判权不再是查一行配置，而是**从用户出发做一次图遍历**：能不能沿关系边走到 `doc:q3#viewer`。
 
-*（ReBAC 关系图可达性：已内联在 [agent-interview-guide.html](agent-interview-guide.html) 中）*
+*（ReBAC 关系图可达性：已内联在 [Agent面试指南.html](Agent面试指南.html) 中）*
 
 **这套模型和 RBAC 的根本差别**：RBAC 是查表（`user → role → permission`），ReBAC 是图搜索（可能递归、可能环路、可能需要多跳）。所以 ReBAC 需要专门的引擎和一致性设计，而不是在数据库里加一张表就完事。
 
@@ -3681,7 +3681,7 @@ Zanzibar 论文里叫 **zookie**，SpiceDB 里叫 **ZedToken**，本质是一个
 
 **第 ⑤ 步不能省。** `Check` 回答的是「有没有关系」，数据层的行级条件回答的是「这次具体访问拿到哪一行」。两者是叠加，不是替代——和第 10 章的四道拦截点是同一套思路。
 
-*（agent 中的 ReBAC 落地链路：已内联在 [agent-interview-guide.html](agent-interview-guide.html) 中）*
+*（agent 中的 ReBAC 落地链路：已内联在 [Agent面试指南.html](Agent面试指南.html) 中）*
 
 ### 11.5 放到 agent 系统里：怎么落地
 
