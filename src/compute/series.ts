@@ -1,8 +1,15 @@
 // Copyright 2026 Tauric Research
 // SPDX-License-Identifier: Apache-2.0
 /**
- * Series of values put side by side: on the dates every series has when each is dated, else position by
- * position; and the simple returns between neighbouring values.
+ * 把几条数值序列并排对齐：
+ * - 每条都带日期时，只保留「所有序列都有的那些日期」。
+ * - 都不带日期时，按位置逐个对齐。
+ * 另外还提供「相邻值之间的简单收益率」。
+ *
+ * ── 为什么按日期对齐必须取交集 ──
+ * 两个市场休市日不同（A 股和美股），如果按「各取最后 250 个」再硬凑，
+ * 第 i 个位置可能是不同的日期。那样算出来的相关系数，反映的是两条不同长度的曲线，
+ * 是个数字上说得通、意义上不成立的结果。
  */
 
 export type Series = {
@@ -24,7 +31,8 @@ export function align(series: readonly Series[]): Aligned | { error: string } {
       };
     }
   }
-  // Dates on some series only would pair values by position across different periods.
+  // 只有部分序列带日期：这时按位置配对就会把不同时期的数值拼在一起（比如把 3 月对上 10 月）。
+  // 所以直接拒绝，并要求「要么都给日期，要么都不给」。
   const undated = series.find((one) => !one.dates);
   if (undated && series.some((one) => one.dates)) {
     return { error: `give dates for every series or for none: ${undated.label} has none` };
