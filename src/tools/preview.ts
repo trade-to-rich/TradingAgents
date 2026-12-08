@@ -1,32 +1,48 @@
 // Copyright 2026 Tauric Research
 // SPDX-License-Identifier: Apache-2.0
 /**
- * A result's preview for the person watching: a few rows of cells under its row in the transcript. Two
- * layers, and nothing else: a tool's declared hint (which list and fields, which record fields, which
- * date and value columns), checked against its output's type so a renamed field fails to compile; else
- * the first lines of the text the model reads. Previews read the tools' own typed payloads, never guess at
- * fields, and carry no width: the terminal aligns and fits them.
+ * 给人看的预览：在时间线里那一行下面显示几行单元格。
+ *
+ * ── 只有两层，没有第三层 ──
+ * 1. 工具声明的 hint（哪个列表、哪些字段、哪两列做日期与数值），
+ *    并且是用类型校验过的——字段改名会编译失败，不会静默显示空白。
+ * 2. 没有 hint 时，退回「模型读到文本的前几行」。
+ *
+ * ── 三个约束 ──
+ * 只读工具自己那套强类型 payload，不去猜字段名；不带宽度（终端负责对齐与裁切）；
+ * 单元格有字符上限，超了按可见字符切开。
+ *
+ * 为什么值得单写一层而不复用 render：模型要完整（能引用每个数字），
+ * 人要一眼看清（只放关键几列）。两者取舍相反。
  */
 import type { z } from "zod";
 import type { Preview } from "../contracts/index.js";
 import { displayNumber, displayPercent, oneLine, shortened } from "./tool-text.js";
 
-/** Rows a preview carries at most; how many more there are is said. */
+/** 预览最多显示几行；多出来的会注明还有多少。 */
 export const PREVIEW_ROWS = 3;
 
-/** Characters a cell keeps at most: more than any row shows, so the terminal still cuts it to fit. */
+/** 每个单元格最多保留多少字符。刻意留得比终端能显示的宽，让终端自己做裁切——
+ * 这里如果先裁，终端再裁一次就会丢掉信息。 */
 export const PREVIEW_CELL_CHARS = 160;
 
 /**
- * How a value is written: by its type when unset (numbers with displayNumber, ISO dates as "Nov 21").
- * `percent` and `signed` are percentages (signed with "+" for a gain), `level` a rate or yield in percent
- * (two decimals: "4.34%"), `unit` a number in its record's own unit (a list's `unit`: a level when it is
- * a percent, else as a number), `delta` a change in the value's
- * own units ("+0.13"), `instrument` an instrument's line without its key ("S&P 500 (series:...)" as "S&P 500").
+ * 一个值怎么写成文字。不指定时按类型自动决定（数字用 displayNumber，ISO 日期写成 "Nov 21"）。
+ *
+ * 各选项的含义：
+ * - percent / signed：百分比，涨跌带 "+"。
+ * - level：利率或收益率，两位小数，写成 "4.34%"。
+ * - unit：按这条记录自己声明的单位写（如果单位是百分比就当 level 处理，否则按数字）。
+ * - delta：变化量，用值自己的单位，写成 "+0.13"。
+ * - instrument：标的名称，去掉后面的 key（"S&P 500 (series:...)" → "S&P 500"）。
+ *
+ * 为什么要这么细：同样是 4.34，写成 "4.34"、"4.34%"、"+4.34" 含义完全不同。
+ * 收益率写成没有百分号的数字，读者会当成 4.34 元。
  */
 type Format = "number" | "percent" | "signed" | "level" | "unit" | "delta" | "date" | "text" | "instrument";
 
-// Paths into a payload, checked by the compiler: a field, or a field of a nested record ("max_drawdown.depth_pct").
+// 指向 payload 内部的路径，由编译器检查：一个字段，或嵌套记录的字段（"max_drawdown.depth_pct"）。
+// 用类型而不是字符串常量，是为了字段改名时编译就报错，而不是运行时显示空。
 type Fields<T> = T extends unknown ? keyof T & string : never;
 type Depth = [never, 0, 1];
 type Nested<T, D extends number = 2> = [D] extends [never]
@@ -40,10 +56,13 @@ type Nested<T, D extends number = 2> = [D] extends [never]
             : never;
       }[keyof T & string]
     : never;
-/** A field, or a field of a nested record up to two levels down ("summary.spot.price"). */
+/** 一个字段，或最多两层嵌套的字段（"summary.spot.price"）。 */
 type Path<T> = Fields<T> | Nested<T>;
 
-/** A cell: a field, a labelled field ("vol 48.2%"), or two fields as a range ("day 137.90 to 143.05"). */
+/**
+ * 一个单元格：单个字段、带标签的字段（"vol 48.2%"），或两个字段合成一个区间
+ * （"day 137.90 to 143.05"）。
+ */
 type Cell<T> =
   | Path<T>
   | { field: Path<T>; label?: string; as?: Format }
@@ -60,7 +79,7 @@ type Columns<T> = {
   [K in keyof T & string]: NonNullable<T[K]> extends readonly unknown[] ? K : never;
 }[keyof T & string];
 type ItemOf<V> = NonNullable<V> extends readonly (infer Item)[] ? Item : never;
-/** A list of records one record down ("content.bullets"). */
+/** 往里一层的记录列表（"content.bullets"）。 */
 type NestedLists<T> = {
   [K in keyof T & string]: NonNullable<T[K]> extends readonly unknown[]
     ? never
@@ -69,7 +88,7 @@ type NestedLists<T> = {
       : never;
 }[keyof T & string];
 type ListPaths<T> = Lists<T> | NestedLists<T>;
-/** The record type of the list at `P`. */
+/** 路径 P 所指列表里元素的记录类型。 */
 type ItemAt<T, P extends string> = P extends `${infer K}.${infer Rest}`
   ? K extends keyof T
     ? ItemAt<NonNullable<T[K]>, Rest>
@@ -79,13 +98,14 @@ type ItemAt<T, P extends string> = P extends `${infer K}.${infer Rest}`
     : never;
 
 /**
- * What a tool's preview shows of a payload of type `T`. `replacesSummary`: the preview says all its
- * summary does, so the row leaves the summary out.
- * - `list`: one row per record of the list `list` (a field, or a list one record down: "content.bullets"),
- *   its `fields` as cells; a record holding `except` (a failure, say) is left out.
- * - `record`: one row, the payload's `fields`.
- * - `series`: one row of the dates and values columns: first to last date, first to last value, the change
- *   (in percent, or as a difference for rates), the low and the high.
+ * 工具的预览要显示什么。三种形态：
+ *
+ * 1. list：单子里每条记录一行，`fields` 决定各列；带 `except` 的记录（比如失败项）不显示。
+ * 2. record：整个 payload 只有一条，显示它的 `fields`。
+ * 3. series：一行装下整条序列——起止日期、起止值、变化（百分比，利率则用差值）、最低与最高。
+ *
+ * replacesSummary：这张表已经说清了摘要要说的事，那一行就不用再单独显示摘要了。
+ * 为什么需要：表格和摘要在时间线上是同一个位置，重复显示等于浪费一行。
  */
 type PreviewHint<T> = { replacesSummary?: true } & (
   | {
@@ -93,7 +113,7 @@ type PreviewHint<T> = { replacesSummary?: true } & (
         list: K;
         fields: readonly Cell<ItemAt<T, K>>[];
         except?: Fields<ItemAt<T, K>>;
-        /** The field each record states its unit in (a unit's kind: "percent", "index_points", ...). */
+        /** 每条记录在哪个字段里声明自己的单位（单位种类如 "percent"、"index_points"）。 */
         unit?: Path<ItemAt<T, K>>;
       };
     }[ListPaths<T>]
@@ -103,38 +123,41 @@ type PreviewHint<T> = { replacesSummary?: true } & (
         dates: Columns<T>;
         values: Columns<T>;
         change?: "percent" | "difference";
-        /** The values are levels in percent (a yield): written "4.34%". */
+        /** 这些值是百分比形式的水平值（收益率）：写成 "4.34%"。 */
         levels?: true;
       };
     }
 );
 
-/** A cell as it is read once checked: paths as plain strings. */
+/** 校验通过后的单元格（路径已降为普通字符串）。 */
 type AnyCell =
   | string
   | { field: string; label?: string; as?: Format }
   | { range: readonly [string, string]; label?: string; as?: Format };
 
-/** A hint as it is read once checked. */
+/** 校验通过后的 hint。 */
 type AnyHint = { replacesSummary?: true } & (
   | { list: string; fields: readonly AnyCell[]; except?: string; unit?: string }
   | { record: readonly AnyCell[] }
   | { series: { dates: string; values: string; change?: "percent" | "difference"; levels?: true } }
 );
 
-/** A hint as a tool keeps it: for payloads that fit `schema`, against whose type it was checked. */
+/** 工具持有的 hint 原始形式：只对能通过 schema 的 payload 生效，且已按那个类型校验过。 */
 export type PreviewSpec = { readonly schema: z.ZodType; readonly hint: AnyHint };
 
-/** A preview hint for the payloads of `schema` (a tool's output, or one form of it). */
+/** 为 `schema` 这类 payload 声明的预览 hint（可以是工具的输出，也可以是它的某一种形态）。 */
 export function hint<S extends z.ZodType>(schema: S, spec: PreviewHint<z.output<S>>): PreviewSpec {
   return { schema, hint: spec as unknown as AnyHint };
 }
 
 /**
- * The preview of a result: from the first of `specs` whose schema the payload fits; for a tool without
- * hints, from the lines of `text` (the body the model reads, its head left out) that start a line and say
- * more than `summary`. Undefined when neither gives a row (the summary alone). `year`: the current year,
- * which dates in it leave out.
+ * 算出一条结果的预览。
+ *
+ * 取值顺序：第一个「schema 能匹配 payload」的 hint；没有 hint 时，从模型读到的正文里
+ * 挑出「顶格开头、且比摘要多说了一些」的行。
+ * 两者都拿不到就返回 undefined——那说明光看摘要就够了，不必再显示表格。
+ *
+ * year 用来省略同年日期的年份（今年的日期不写年）。
  */
 export function previewOf(
   payload: unknown,
@@ -155,7 +178,7 @@ export function previewOf(
   return fallback && capped(fallback);
 }
 
-/** Each cell within `PREVIEW_CELL_CHARS`, cut between characters as people see them. */
+/** 每个单元格压到上限之内，按人眼看到的字符切开（不切坏表情或组合字符）。 */
 function capped(preview: Preview): Preview {
   return {
     ...preview,
@@ -212,7 +235,7 @@ function fromHint(payload: Record<string, unknown>, spec: AnyHint, year: number)
   return { rows: [row], ...replaces };
 }
 
-/** The first lines of `text` that start at its margin, without the summary's line; then how many more. */
+/** 从正文里取顶格开头的几行（跳过摘要那一行），并附上后面还有多少行。 */
 function fromText(text: string, summary: string): Preview | undefined {
   const said = oneLine(summary);
   const lines = text
@@ -225,8 +248,10 @@ function fromText(text: string, summary: string): Preview | undefined {
 }
 
 /**
- * A line of data written for the model as JSON ({"maturity":"1M",...}, or a field holding it): no preview
- * for people. A result whose text is all such lines shows its summary alone.
+ * 判断某一行是不是「纯 JSON 数据行」（如 {"maturity":"1M",...}）。
+ *
+ * 为什么要判断：这类行给模型读没问题，但给人看不合适。全篇都是这种行的结果，
+ * 就只显示摘要，不显示表格——否则时间线上会出现一坨原始 JSON，完全没法读。
  */
 const JSONISH = /^(?:-\s*)?(?:\([\w ]+\)\s*)?(?:[A-Za-z_][\w .-]*:\s*)?(?:\{"|\{\}|\[\{|\["|\[\]|\[-?\d)/;
 
@@ -234,10 +259,10 @@ function withMore(preview: Preview, total: number): Preview {
   return total > preview.rows.length ? { ...preview, more: total - preview.rows.length } : preview;
 }
 
-/** The columns written as numbers in every record that has them: right-aligned. */
+/** 在每条记录里都是数字的那些列：右对齐（数字右对齐才方便比较大小）。 */
 function rightColumns(records: readonly Record<string, unknown>[], cells: readonly AnyCell[]) {
   const right = cells.flatMap((cell, index) => {
-    // A range ("day 137.90 to 143.05") reads from the left; so do dates and text.
+    // 区间（"day 137.90 to 143.05"）从左边读起；日期和文本同样左对齐。
     if (typeof cell !== "string" && ("range" in cell || cell.as === "date" || cell.as === "text")) return [];
     const path = typeof cell === "string" ? cell : cell.field;
     const values = records
@@ -248,7 +273,7 @@ function rightColumns(records: readonly Record<string, unknown>[], cells: readon
   return right.length ? right : undefined;
 }
 
-/** `unit`: the kind of unit the record states its values in, when it does. */
+/** unit：这条记录声明的数值单位种类（有的话）。 */
 function cellText(record: Record<string, unknown>, cell: AnyCell, year: number, unit?: string): string {
   if (typeof cell === "string") return valueText(at(record, cell), undefined, year);
   const label = cell.label ? `${cell.label} ` : "";
@@ -260,7 +285,7 @@ function cellText(record: Record<string, unknown>, cell: AnyCell, year: number, 
   return value ? `${label}${value}` : "";
 }
 
-/** The value at `path`: a field, or a field of a nested record. */
+/** 路径处的值：一个字段，或嵌套记录里的字段。 */
 function at(record: Record<string, unknown>, path: string): unknown {
   return path
     .split(".")
@@ -271,12 +296,13 @@ function at(record: Record<string, unknown>, path: string): unknown {
     );
 }
 
-/** A date as payloads give it: ISO, a time after it or not, its weekday before it or not ("Friday 2026-11-06"). */
+/** payload 给出的日期形态：ISO 格式，可能带时间，也可能前面带星期（"Friday 2026-11-06"）。 */
 const ISO_DATE = /^(?:[A-Z][a-z]+ )?(\d{4})-(\d{2})-(\d{2})/;
 
 /**
- * Units in which a value is a percent: the value's own, or the unit its change is stated in (percentage
- * points are the change of a percent value).
+ * 判断一个值是否以百分比表示：看它自己的单位，或者看它的变化量用什么单位
+ * （百分点就是百分比值的变化量）。
+ * 这决定了它变化时该写 "+0.13" 还是 "+0.13%"——这两种写法含义差 100 倍。
  */
 const PERCENT_UNITS = new Set(["percent", "percentage_points"]);
 
@@ -292,7 +318,7 @@ function valueText(value: unknown, as: Format | undefined, year: number, unit?: 
     return displayNumber(value);
   }
   if (typeof value === "string") {
-    // Our instrument lines name it, then its key and venue in parentheses: the name says enough here.
+    // 我们的标的描述是「名称 + 括号里的 key 与交易所」；在这里只要名称就够了。
     if (as === "instrument") return oneLine(value.replace(/\s*\([^()]*\)\s*$/, ""));
     if (as === "date" || (as === undefined && ISO_DATE.test(value))) return dateText(value, year);
     return oneLine(value);
@@ -303,7 +329,7 @@ function valueText(value: unknown, as: Format | undefined, year: number, unit?: 
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
-/** An ISO date as "Nov 21", with its year when it is not `year`'s. */
+/** ISO 日期写成 "Nov 21" 这种形式；不是当年的话，再补上年份。 */
 export function dateText(value: unknown, year: number): string {
   const match = typeof value === "string" ? ISO_DATE.exec(value) : null;
   if (!match) return typeof value === "string" ? oneLine(value) : "";
@@ -312,7 +338,7 @@ export function dateText(value: unknown, year: number): string {
   return Number(y) === year ? day : `${day} ${y}`;
 }
 
-/** A difference with its sign: "+0.13", "-0.13" (a rate's change, in its own units). */
+/** 带符号的差值："+0.13"、"-0.13"（利率的变化量用它自己的单位，不加百分号）。 */
 function signed(value: number): string {
   const shown = displayNumber(value);
   return value > 0 ? `+${shown}` : shown;
