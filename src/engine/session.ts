@@ -65,8 +65,9 @@ type TurnEntry = {
   /** 它的路由，供恢复时用（不含密钥与地址）。 */
   route?: RouteName;
   /**
-   * Who the data a provider attached in this turn may be sent back to (provider, endpoint and model);
-   * a turn without one sends none.
+   * 这一轮里服务商附带的数据（replay）只能回传给「同一 provider、同一端点、同一模型」。
+   * 没有这一项时，该轮的 replay 一律不回传。
+   * 为什么逐轮记：中途换了模型，前面几轮的数据就不能再发给新模型了。
    */
   replayKey?: string;
   status: string;
@@ -196,8 +197,8 @@ export class Session {
   }
 
   /**
-   * Continue session `id` with an engine whose model has `replayKey`; refuses one open elsewhere or
-   * damaged.
+   * 接着会话 `id` 跑，引擎用的模型带 `replayKey`。
+   * 两种情况拒绝打开：会话正被别处占用（文件锁），或者文件已损坏。
    */
   static async resume(
     dir: string,
@@ -249,9 +250,9 @@ export class Session {
         replay,
         report,
       ).syncing(sync);
-      // Resumed on another model than the one it went on with: kept as a switch, so a later switch back
-      // does not bring back what this one is not sent. On file before the session is given, so a reader
-      // of the file then sees the model it resumed on.
+      // 恢复用的模型和上次接着跑的模型不一样：记为一次切换。
+      // 否则以后切回去时，会把「这次没发给它的东西」又带回来。
+      // 在把会话交出去之前就写进文件，这样读文件的人看到的已经是它恢复时用的那个模型。
       const route = session.current.route;
       if (route && replayKey !== inForce) {
         const entry: ModelEntry = {
@@ -272,15 +273,18 @@ export class Session {
     }
   }
 
-  /** The engine the session's next turn runs on. */
+  /** 下一轮要用的引擎。 */
   get engine(): Engine {
     return this.current;
   }
 
   /**
-   * Run on another model from the next question, and resume on it: at once between turns, else once the
-   * running turn ends on its own model. The conversation goes on as it is; what the earlier model
-   * attached for itself is not sent to another, and the history's size is counted afresh.
+   * 从下一个问题起换模型，并且以后也恢复在这个模型上。
+   *
+   * 时机：两轮之间就立刻切；正有一轮在跑时，等它按原模型跑完再切——
+   * 不能中途换，否则前半段的推理和后半段的请求对不上。
+   * 对话内容照旧延续，但旧模型为自己附加的 replay 不发给新模型；
+   * 历史大小要重新数，因为换了 tokenizer，旧计数不再有效。
    */
   switchTo(next: ModelSwitch): void {
     this.next = next;
@@ -288,14 +292,14 @@ export class Session {
   }
 
   /**
-   * The engine of the model switched to, taking over where the current one stands, once no turn runs.
-   * The change is kept at once and copied with the session, so it resumes on the model switched to.
+   * 切到的那个模型的引擎，从当前引擎停下的位置接手，前提是没有一轮正在跑。
+   * 切换立刻落到文件里并随会话一起复制，这样以后恢复就恢复在新模型上。
    */
   private takeUp(asking = false): void {
     const next = this.next;
-    // A question asked takes it up as soon as the engine is free, though the turn before is still being kept.
+    // 新问题会等引擎一空下来就用上新模型，哪怕上一轮还在收尾落盘。
     if (!next || (this.running && !asking)) return;
-    // Read first: an engine still busy keeps the switch waiting.
+    // 先读状态再判断：引擎还忙时，切换会一直等着不生效。
     const { history, historyTokens, ...counters } = this.current.state();
     this.next = undefined;
     const same = next.replayKey !== undefined && next.replayKey === this.current.replayKey;
@@ -303,7 +307,7 @@ export class Session {
       ? { history, ...(historyTokens !== undefined ? { historyTokens } : {}), ...counters }
       : { history: history.map((message) => withoutReplay(message)), ...counters };
     this.current = next.build({ session: this.id, restore, evidence: this.evidence });
-    // The copy changes first, so the change is not sent where the session is no longer copied.
+    // 先改「复制到哪」再启动同步：顺序反了会把改动发到它已经不该去的地方。
     if (next.sync) this.syncWith(next.sync);
     const entry: ModelEntry = {
       kind: "model",
@@ -315,9 +319,9 @@ export class Session {
   }
 
   /**
-   * Copy the session through `setup`, from its start: sync turned on while it runs, or a key saved since
-   * that may be another account's, so the copy that ran goes on no further once its last upload has ended.
-   * Of several asked, the last wins.
+   * 通过 `setup` 把会话从头复制一遍。触发有两种：会话运行时打开了同步；或者带来了一个密钥
+   * （可能属于另一个账号）。所以上一次复制在最后一页上传完之后就不能再往下走。
+   * 多次请求时以最后一次为准。
    */
   syncWith(setup: SyncSetup): void {
     this.wantedSync = setup;
@@ -327,12 +331,12 @@ export class Session {
       this.sync = undefined;
       await running?.close().catch(() => {});
       this.syncing(setup);
-      // Everything written meanwhile goes with the new copy.
+      // 这期间写下的所有内容都随新的复制一起走。
       this.catchUp();
     });
   }
 
-  /** A turn has ended: a model switched to while it ran takes over now. */
+  /** 一轮结束了：跑着时切到的模型现在接手。 */
   private ended(turn: object): void {
     if (this.running !== turn) return;
     this.running = undefined;
@@ -344,9 +348,9 @@ export class Session {
   }
 
   /**
-   * Ask through the engine. The session reads the turn's events itself, so everything is recorded
-   * whether or not the caller reads them, and the turn is committed once its last event is written.
-   * Leaving the events early cancels the turn, as with the engine.
+   * 通过引擎提问。会话自己读这一轮的事件，所以不管调用方读不读，内容都会被记录；
+   * 最后一个事件写完后，这一轮才提交。
+   * 读到一半就走，等同于取消这一轮（和直接用引擎时一样）。
    */
   ask(question: string, options?: AskOptions): Turn {
     this.takeUp(true);
@@ -369,8 +373,9 @@ export class Session {
         events.close();
       }
     })();
-    // A model switched to while the turn ran takes over once it has ended, however it ended: before its
-    // outcome is given, so the switch is kept with the turn and anyone told of the end asks on it.
+    // 跑着时切到的模型，在这一轮结束后接手——不管它是怎么结束的。
+    // 时机在「给出结局之前」：这样切换的结果会随这一轮一起保存，
+    // 之后读到结局的人再问「现在用什么模型」，看到的就是新模型。
     const outcome = Promise.all([turn.outcome, pumped]).then(
       async ([result]) => {
         const commit: TurnEntry = {
@@ -398,7 +403,7 @@ export class Session {
   }
 
   async close(): Promise<void> {
-    // Every write, those queued while waiting too (a copy started late catches up with one).
+    // 等所有写入落定，包括排着队的那些——一次开始得晚的复制要能追上正在排队的那批。
     for (let waited: Promise<void> | undefined; waited !== this.writes; ) {
       waited = this.writes;
       await waited;
@@ -409,9 +414,9 @@ export class Session {
   }
 
   /**
-   * Keep a record's payload on this computer, in `folder`, queued ahead of the record's rows: a crash
-   * leaves at most a payload no record names. Nothing is kept for a session that is not saved; a payload
-   * that cannot be written is said once, and the session goes on saving with the record's preview.
+   * 把一条记录的负载（大块数据）存在本机 `folder` 里，写入排在记录行之前。
+   * 顺序这样定的理由：崩溃时最多留下一个「没人引用的负载」，不会出现「记录引用了不存在的负载」。
+   * 不保存的会话不存负载；负载写不进去只说一次，会话继续用预览文本往下存。
    */
   private keep(folder: string, record: string, payload: unknown): void {
     if (!this.log) return;
@@ -426,7 +431,7 @@ export class Session {
     });
   }
 
-  /** Start copying to Tauric, for a session that is saved. */
+  /** 开始向 Tauric 复制（仅对已保存到文件的会话）。 */
   private syncing(setup: SyncSetup | undefined): this {
     if (setup && this.log) {
       this.sync = new SessionSync({ ...setup, path: this.log.path, id: this.id, report: this.report });
@@ -435,9 +440,9 @@ export class Session {
   }
 
   /**
-   * Catch up on what an earlier run of the session did not send. A crash can leave a turn's rows after
-   * its last commit that were never made durable, so the file is made durable before any is sent; a
-   * failure is reported as a write's is.
+   * 补发上一次运行时没发出去的内容。
+   * 崩溃可能留下「上一轮 commit 之后那些还没落盘的行」，所以发送前先把文件刷成持久状态，
+   * 否则发出去的内容可能比本地还全。失败按写入失败的方式上报。
    */
   private catchUp(): void {
     const log = this.log;
@@ -455,8 +460,9 @@ export class Session {
   }
 
   /**
-   * Queue a write; the first failure is reported once and recording stops. With `committed`, the
-   * write is made durable and the file's size then is passed on (only that much is ever synced).
+   * 把一次写入排队。第一次失败上报一次，然后停止记录（反复报同一处失败没有意义）。
+   * 带 `committed` 时，写完后刷成持久并报出当时文件大小——同步只认到这个大小为止，
+   * 不会把还没提交完的内容发出去。
    */
   private write(entries: unknown[], committed?: (size: number) => void): void {
     const log = this.log;
@@ -477,7 +483,7 @@ export class Session {
   }
 }
 
-/** Sessions in `dir`, newest first. */
+/** 列出 `dir` 下的会话，最新的在前。 */
 export async function listSessions(
   dir: string,
   { limit = SESSIONS.listed as number }: { limit?: number } = {},
@@ -500,7 +506,8 @@ export async function listSessions(
     if (summaries.length >= limit) break;
     const [header, ...entries] = (await readLogHead(join(folder, file.name))) as [Header, ...Entry[]];
     if (header?.kind !== "session") continue;
-    // A line that is not an entry (null, a number) is passed over.
+    // 不是条目的一行（null、纯数字）直接跳过，不当成错误——
+    // 文件被截断时最后一行往往是残的，跳过它是恢复能继续的前提。
     const asked = entries.find(
       (e) =>
         typeof e === "object" &&
@@ -512,7 +519,7 @@ export async function listSessions(
       asked?.kind === "event" && asked.envelope.event.type === "turn.started"
         ? asked.envelope.event.question
         : "";
-    // Each committed turn is one line that starts as its entry does.
+    // 每个已提交的轮次是一行，开头和它的 turn 条目相同。
     const text = await fs.readFile(join(folder, file.name), "utf8").catch(() => "");
     const turns = text.match(/^\{"kind":"turn"/gm)?.length ?? 0;
     summaries.push({ id: header.id, created: header.created, updated: file.mtime, title, turns });
@@ -521,8 +528,8 @@ export async function listSessions(
 }
 
 /**
- * The route session `id` runs on: the last one a turn ran on or a switch chose, if it recorded one;
- * undefined for a session it cannot read.
+ * 会话 `id` 跑在哪个路由上：取最后一次运行或最后一次切换记录下来的；
+ * 文件读不出来则返回 undefined。
  */
 export async function savedRoute(dir: string, id: string): Promise<RouteName | undefined> {
   if (!SESSION_ID.test(id)) return undefined;
@@ -538,12 +545,12 @@ export async function savedRoute(dir: string, id: string): Promise<RouteName | u
   }
 }
 
-/** Where the sessions of home directory `dir` are kept. */
+/** home 目录 `dir` 下的会话存在哪。 */
 export function sessionsDir(dir: string): string {
   return join(dir, SESSIONS_DIR);
 }
 
-/** Where an account deletion waits until Tauric confirms it: the session ids, one list. */
+/** 账号侧的删除先记在这里，等 Tauric 确认：一个会话 id 的清单。 */
 function pendingFile(dir: string): string {
   return join(sessionsDir(dir), "deleting.json");
 }
@@ -565,15 +572,16 @@ async function setPending(dir: string, change: (ids: string[]) => string[]): Pro
 }
 
 /**
- * Where a deletion took effect: here and in the account, here only (no account copy), here with the
- * account's pending, or (a session only in the account) there, or pending there.
+ * 一次删除生效到哪一步：两边都删了、只删了本地（账号里本来就无副本）、
+ * 本地删了账号那边还挂着、或者（只在账号里的会话）已删、或那边挂着等确认。
  */
 export type Deleted = "everywhere" | "here" | "pending" | "account" | "accountPending";
 
 /**
- * Delete session `id`: here, and from the account through `remote` when sync copies sessions there. A
- * session open anywhere is not deleted. The account deletion is kept before the file goes, and sent again
- * later when Tauric cannot be reached now: "everywhere", "here" (no account copy), or "pending".
+ * 删除会话 `id`：删本地，如果同步开着再通过 `remote` 删账号里的。
+ * 正在任何地方被打开的会话不删——删除途中被别处写入，文件会坏。
+ * 先记下「账号侧要删」再删文件：顺序反过来的话，删完文件又连不上 Tauric，就永远删不干净。
+ * 结论分三种：两边都删了、只删本地、账号侧挂着等重试。
  */
 export async function deleteSession(
   dir: string,
@@ -585,8 +593,9 @@ export async function deleteSession(
   try {
     await fs.access(path);
   } catch {
-    // A session only in the account is deleted there, once the account is known to have it: Tauric takes
-    // a deletion of any id, so a mistyped one would otherwise read as deleted.
+    // 只在账号里存在的会话，要确认账号真有时才在那边删。
+    // 为什么必须先确认：Tauric 对任何 id 的删除请求都返回成功，
+    // 不打这个提前量的话，一个拼错的 id 也会显示「已删除」，实际什么都没删。
     if (!remote) throw new SessionError(message("session.missing", { id }));
     let found: { size: number } | undefined;
     try {
@@ -595,7 +604,7 @@ export async function deleteSession(
       throw new SessionError(message("sync.deleteUnconfirmed", { id, reason: errorText(error) }));
     }
     if (!found) throw new SessionError(message("session.missing", { id }));
-    // Held as a download holds it, so none copies it here while it is being deleted.
+    // 和「下载时占用」用同一把锁：删除过程中不会再有别的进程把它复制到本机。
     const lock = await takeLock(dir, id);
     try {
       await setPending(dir, (ids) => [...ids, id]);
@@ -607,9 +616,10 @@ export async function deleteSession(
   const lock = await takeLock(dir, id);
   try {
     if (remote) await setPending(dir, (ids) => [...ids, id]);
-    // The kept payloads first: a deletion cut short leaves the session listed, to delete again.
+    // 先删负载，最后删会话文件。顺序理由：删除若被打断，会话仍在列表里，可以再删一次；
+    // 反过来先删文件，负载就成了永远清不掉的垃圾。
     await fs.rm(keptOf(dir, id), { recursive: true, force: true });
-    // A copy from the account a crash left beside the file holds the same data.
+    // 崩溃时可能在会话文件旁边留下一个「从账号拉下来的副本」，里面是同一份数据，一并清掉。
     await fs.rm(downloadOf(dir, id), { force: true });
     await fs.rm(path);
   } finally {
@@ -619,7 +629,7 @@ export async function deleteSession(
   return sendDeletion(dir, id, remote);
 }
 
-/** Delete `id` from the account, kept pending when Tauric cannot be reached now. */
+/** 从账号里删除 `id`；现在连不上 Tauric 就先挂着等下次。 */
 async function sendDeletion(
   dir: string,
   id: string,
@@ -634,7 +644,7 @@ async function sendDeletion(
   }
 }
 
-/** Send the account deletions that could not be sent before; those that fail again wait for next time. */
+/** 把之前没发出去的账号删除请求补发；又失败的继续等下次。 */
 export async function sendPendingDeletions(
   dir: string,
   remote: Pick<RemoteSessions, "deleteSession">,
@@ -644,12 +654,12 @@ export async function sendPendingDeletions(
       await remote.deleteSession(id);
       await setPending(dir, (ids) => ids.filter((pending) => pending !== id));
     } catch {
-      // Kept for the next run.
+      // 这次没删成，留着下次再试。
     }
   }
 }
 
-/** Where a copy from the account is written before it becomes session `id`: hidden, never listed. */
+/** 从账号拉回来的副本先写在这里，确认无误后才成为会话 `id`：隐藏文件，不出现在列表里。 */
 export function downloadOf(dir: string, id: string): string {
   return join(sessionsDir(dir), `.${id}.download.tmp`);
 }
@@ -659,8 +669,8 @@ export function fileOf(dir: string, id: string): string {
 }
 
 /**
- * The payloads kept on this computer for the restored records that stay here, read into them; one that
- * cannot be read leaves its record with its preview only, as on another computer.
+ * 恢复出来的记录里，那些负载留在本机的，在这里读回去。
+ * 某个负载读不出来时，那条记录只剩预览文本——和它在另一台电脑上的样子一致。
  */
 async function readKept(folder: string, records: EvidenceRecord[]): Promise<void> {
   for (const record of records) {
@@ -670,12 +680,12 @@ async function readKept(folder: string, records: EvidenceRecord[]): Promise<void
     try {
       record.payload = JSON.parse(text);
     } catch {
-      // A file cut short is read as missing.
+      // 文件被截断时当作「没有负载」处理：宁可少一份数据，也不能让解析异常炸掉恢复。
     }
   }
 }
 
-/** Where session `id` keeps the payloads that stay on this computer, a file per record; never synced. */
+/** 会话 `id` 把留在本机的负载存在这里，一条记录一个文件；从不参与同步。 */
 function keptOf(dir: string, id: string): string {
   return join(sessionsDir(dir), `${id}.local`);
 }
@@ -695,8 +705,9 @@ export async function takeLock(dir: string, id: string): Promise<Lock> {
 }
 
 /**
- * The conversation and counters the commits add up to, and the events of the last turns. Data a
- * provider attached for itself is kept only in what was written under the same replay key.
+ * 把各条 commit 累加出来的对话与计数器，以及最近几轮的事件。
+ * 服务商为自己附加的数据，只保留「在同一个 replay key 下写出的那一份」——
+ * 换了模型的旧数据带不回来。
  */
 function restored(
   entries: Entry[],
@@ -705,7 +716,7 @@ function restored(
   restore: RestoredState;
   replay: Session["replay"];
   evidence: RestoredEvidence;
-  /** The replay key the conversation last went on with: its last turn's, or switch's. */
+  /** 这段对话上次接着跑时用的 replay key：来自最后一轮，或来自一次切换。 */
   inForce: string | undefined;
 } {
   let history: Message[] = [];
@@ -715,7 +726,7 @@ function restored(
   let seq = 0;
   let turns = 0;
   let nudged = false;
-  /** The replay key the conversation went on with last: a turn's, or a switch's. */
+  /** 同上：这段对话最后使用过的 replay key。 */
   let inForce: string | undefined;
   const events: EventEnvelope[] = [];
   const turnNumber = (id: string | undefined) => Number(id?.slice(1) ?? 0) || 0;
@@ -725,7 +736,8 @@ function restored(
       continue;
     }
     if (entry.kind === "model") {
-      // Switched to another model, the conversation went on without what the earlier one attached.
+      // 切到过另一个模型：这段对话是在「不带旧模型附加数据」的状态下继续的，
+      // 所以历史要按这条规则重新洗一遍，把旧的 replay 去掉。
       if (entry.replayKey === undefined || entry.replayKey !== inForce) {
         history = history.map((message) => withoutReplay(message));
         historyTokens = undefined;
@@ -742,17 +754,19 @@ function restored(
           : messages.map((message) => withoutReplay(message));
       if (entry.replaced) history = forModel(entry.replaced);
       history = [...history, ...forModel(entry.added)];
-      // The size the model last measured, unless the history changed after it in a way it did not see.
+      // 用模型上次量出的大小；但如果历史在它量完之后又被改过（被压缩替换、或新增了内容），
+      // 那个数字就不作数了，置空让它重新量。
       if (entry.tokens !== undefined) historyTokens = entry.tokens;
       else if (entry.replaced || entry.added.length) historyTokens = undefined;
-      // Written for another model: what it was measured with is not what is sent now.
+      // 这条记录是为另一个模型写的：它当初的计量口径不是现在这套，所以也要置空。
       if (replayKey === undefined || entry.replayKey !== replayKey) historyTokens = undefined;
       turns = Math.max(turns, turnNumber(entry.turn));
       continue;
     }
     const { envelope } = entry;
     events.push(envelope);
-    // Folded from every recorded event, not only the turns shown again or committed.
+    // 从所有记录下来的事件里折出来算，不只是「重绘出来的」和「已提交的」那些轮次——
+    // 否则崩溃前那半轮的提示会被漏掉，恢复后可能重复弹。
     if (envelope.event.type === "notice" && envelope.event.code === NOTICE.capabilityUnavailable)
       nudged = true;
     seq = Math.max(seq, envelope.seq + 1);
@@ -794,10 +808,14 @@ function withoutReasoning(messages: Message[]): Message[] {
 }
 
 /**
- * The main agent's streamed text kept as one event per stretch of text, written just before the next
- * event of any run. What the main agent thought is not kept, only that it thought and when (one empty
- * reasoning event per stretch of thinking, so a resumed turn shows how long it thought); sub-agents'
- * reasoning and text are not kept (their reports and messages are).
+ * 主 agent 的流式文本按「一段一条事件」保存，写入时机是「下一次任何事件到来之前」。
+ *
+ * 为什么这样存：流式输出是逐字符来的，如果每个字符一条事件，文件会爆掉；
+ * 攒成一段再写，既保留时间顺序，又不至于产生海量记录。
+ *
+ * 什么不存：主 agent 的思考内容不存，只记「它想过、想了多久」（每段一个空的 reasoning 事件），
+ * 这样恢复出来的轮次还能显示思考耗时；子 agent 的推理与正文也不存，
+ * 它们的报告和消息已经在自己的记录里了。
  */
 export class TextCoalescer {
   private pending: EventEnvelope | undefined;
@@ -806,14 +824,15 @@ export class TextCoalescer {
     const { event } = envelope;
     if (event.type === "model.reasoning.delta") {
       if (envelope.parent !== undefined || this.pending?.event.type === "model.reasoning.delta") return [];
-      // Text streamed before it goes first; the thinking is marked from its first delta.
+      // 先把之前攒着的正文刷出去，再开始标记思考。
+      // 顺序理由：正文和思考在时间线上不能交错，否则界面会显示出「写了又倒回去想」的假象。
       const before = this.flush();
       this.pending = { ...envelope, event: { type: "model.reasoning.delta", text: "" } };
       return before;
     }
     if (event.type === "model.text.delta") {
       if (envelope.parent !== undefined) return [];
-      // Thinking marked before it ends here.
+      // 思考到这里结束：先把它对应的空事件刷出去，再开始攒正文。
       const before = this.pending?.event.type === "model.reasoning.delta" ? this.flush() : [];
       const text = this.pending?.event.type === "model.text.delta" ? this.pending.event.text : "";
       this.pending = {
@@ -822,7 +841,7 @@ export class TextCoalescer {
       };
       return before;
     }
-    // Anything else may add to the transcript, so the text streamed before it goes first.
+    // 其他任何事件都可能往时间线上加内容，所以先把手里的正文刷出去，保证顺序不乱。
     return [...this.flush(), envelope];
   }
 
