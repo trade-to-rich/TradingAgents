@@ -1,10 +1,23 @@
 // Copyright 2026 Tauric Research
 // SPDX-License-Identifier: Apache-2.0
 /**
- * The event protocol between the engine and every client (terminal UI, headless JSON, tests).
+ * 引擎与所有客户端之间的事件协议（终端界面、headless JSON、测试都读它）。
  *
- * Events are plain JSON. `v` changes only on a breaking change; clients ignore event types and
- * fields they do not know, so additive changes keep the version.
+ * ── 为什么要有协议，而不是让界面直接读内部对象 ──
+ * 界面、脚本、测试是三个完全不同的消费者，但它们看的是同一次运行。
+ * 如果各自去读引擎的内部状态，引擎一改内部结构，三处全崩。
+ * 定一层事件协议，内部怎么改都行，只要事件形状不变。
+ *
+ * ── 版本号的规则（这条很实用）──
+ * 事件是纯 JSON。`v` 只在「破坏性改动」时才会变。
+ * 什么叫破坏性：删字段、改字段含义、改枚举值。
+ * 反过来，加新的字段、加新的事件类型，都不算破坏——因为客户端被要求
+ * 「忽略自己不认识的事件类型和字段」。这样向后兼容是免费的。
+ *
+ * ── 为什么客户端要「忽略不认识的」而不是「报错」──
+ * 这决定了升级路径：新引擎 + 旧客户端能跑（忽略新事件），
+ * 旧引擎 + 新客户端也能跑（新客户端对老引擎不产生的新事件做默认处理）。
+ * 唯一危险的是反过来——老数据被新代码强行解读，所以版本号只为一个方向服务。
  */
 import { z } from "zod";
 import { sourceSchema } from "./citations.js";
@@ -14,14 +27,25 @@ export const EVENT_SCHEMA_VERSION = 1 as const;
 /** The main agent's tool that asks the person questions; its run ends with them (question.asked). */
 export const ASK_TOOL = "ask_user";
 
-/** What a tool is: data reads a source, compute derives, agent is an agent's report, control keeps the books. */
+/**
+ * 工具的四种类别。这不只是标签，它决定了运行时行为：
+ * - data：读数据源，结果会被记录成 evidence 并带 provenance。
+ * - compute：从给定值推导，参数里可以有引用（{"ref":"e7"}），结果记为「computed」。
+ * - agent：子 agent 的报告，也是 evidence，但来源写那个 agent 的名字。
+ * - control：记账类或流程类（保存、显示计划、问用户），不记录、不加头。
+ */
 const TOOL_KINDS = ["data", "compute", "agent", "control"] as const;
 export type ToolKind = (typeof TOOL_KINDS)[number];
 
 /**
- * Whether a call carries the research out (computes, or hands work to an agent), as against looking
- * something up or keeping the books. A plan-mode turn that made none proposed a plan: it can be run as it
- * stands.
+ * 这次调用算不算「真的推进了研究」。
+ *
+ * 判定：只有 compute 和 agent 算。为什么把 data 排除在外——
+ * 查数据只是把材料搬到桌上，真正产生结论的是计算和委派。
+ *
+ * 用途：计划模式（plan mode）下，如果一轮里没有任何「推进」型调用，
+ * 说明模型只做了调研、还没动手，那就认为它是在「提出计划」，
+ * 用户可以决定要不要按这个计划执行。
  */
 export function carriesOut(call: { kind?: ToolKind | undefined }): boolean {
   return call.kind === "compute" || call.kind === "agent";

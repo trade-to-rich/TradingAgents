@@ -1,8 +1,16 @@
 // Copyright 2026 Tauric Research
 // SPDX-License-Identifier: Apache-2.0
 /**
- * How the agent loop talks to a language model. One request is one model step: the loop, not the
- * model client, decides when to call tools and when to stop.
+ * agent 循环与语言模型之间的接口契约。
+ *
+ * ── 最重要的一条分工 ──
+ * 一次请求 = 一个模型步。「要不要继续调工具」「什么时候停」这些决定，
+ * 都归循环（loop.ts）管，不归模型客户端管。
+ *
+ * 为什么这么切：不同服务商的 SDK 各有各的「自动工具循环」封装，如果用了它们，
+ * 控制权就到了 SDK 手里——超时、取消、预算、事件流都没法统一插进去。
+ * 所以这里把客户端削得极薄：只负责「发一次请求、把流原样吐出来」。
+ * 换来的是全系统只有一条控制路径。
  */
 import type { MODEL_ERROR_KINDS, Usage } from "./events.js";
 
@@ -16,16 +24,30 @@ export type ToolSpec = {
 };
 
 /**
- * Opaque data a provider attaches to reasoning or a tool call and requires back on the next step
- * (thought signatures, for example). Kept as given; never read or edited.
+ * 服务商附在推理或工具调用上、并要求下一步原样带回的不透明数据
+ * （比如 Anthropic 的 thought signature）。
+ *
+ * ── 两个必须守住的约束 ──
+ * 1. 原样保存，一个字都不改。
+ * 2. 绝不解读——我们不知道里面是什么，改动或猜测都会让服务商拒绝。
+ *
+ * ── 为什么它很重要 ──
+ * 这类数据和「谁签的名」绑定：它签的是「模型看到的那段历史」。
+ * 一旦历史被改动（比如腾上下文），签名就失效，必须丢弃。
+ * 这就是 budget.ts 里腾完地方还要清掉后续 replay 的原因。
+ * 另一个约束是跨模型必须丢：A 模型签的名，B 模型不认。
  */
 export type Replay = { [provider: string]: { [key: string]: JsonValue } };
 
 export type ToolCall = { callId: string; name: string; args: JsonValue; replay?: Replay };
 
 /**
- * An assistant turn as the model produced it. Reasoning is kept so it can be sent back on the next
- * step: thinking models use more tool rounds and answer worse when their earlier reasoning is dropped.
+ * 模型产出的一轮助手消息，由三段拼成：正文、推理、工具调用。
+ *
+ * ── 为什么要保留推理 ──
+ * 思考型模型在同一次运行内，如果下一步看不到自己刚才的推理，会用更多轮工具调用、
+ * 答案质量也更差。所以推理必须留着、必须在本次运行内带回去。
+ * （跨轮就不带了，见 engine.ts 的 settled——那是另一回事。）
  */
 export type AssistantPart =
   | { type: "text"; text: string; replay?: Replay }
@@ -33,8 +55,12 @@ export type AssistantPart =
   | ({ type: "tool-call" } & ToolCall);
 
 /**
- * A tool's result as the model reads it. `evidence`: the recorded result it shows (`e7`), which stays
- * reachable by reference after `output` is cut to a pointer to fit the context (`elided`).
+ * 工具结果在模型眼里长什么样。
+ *
+ * `evidence` 是这条结果记录成的编号（e7）。注意它和 `output` 的关系：
+ * 即使 `output` 因为上下文不够被换成了一句指针（`elided` 为 true），
+ * `evidence` 编号仍然有效，模型依然可以用 {"ref":"e7"} 把完整数据取回来。
+ * 这是「裁剪不丢数据」这个承诺在类型层面的落点。
  */
 export type ToolOutcome = {
   callId: string;

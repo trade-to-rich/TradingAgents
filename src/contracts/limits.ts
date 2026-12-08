@@ -1,15 +1,37 @@
 // Copyright 2026 Tauric Research
 // SPDX-License-Identifier: Apache-2.0
 /**
- * The engineering bounds the modules share, in one place. User-facing limits (what a question or an agent
- * may use) are resolved from settings (config/limits.ts) and passed to their consumers; the bounds below
- * are engineering: defined once here, used where they apply, not set by users.
+ * 全系统共享的工程阈值，集中在这一个文件。
  *
- * A bound only one module's own work uses (how many questions the history keeps, how much of a table the
- * terminal shows) stays with that module, as do definitions of what is computed or shown (statistics
- * windows, the observation window, formats, layout).
+ * ── 为什么要集中，而不是各模块自己定义 ──
+ * 1. 调参时不用满仓库搜魔数。
+ * 2. 有些值被多处引用（比如结果字符预算同时影响工具输出和上下文估算），
+ *    各写一份必然漂移。
+ * 3. 面试或交接时，这一个文件就是「系统的物理参数表」。
+ *
+ * ── 什么放这里，什么不放 ──
+ * 放这里：跨模块共享的工程约束。
+ * 不放这里：
+ *   · 用户可调的限额（走 config/limits.ts 解析后传进来，比如问题最多几步）。
+ *   · 只有某个模块自己用的常量（历史保留多少条、终端显示多少行）。
+ *   · 「算什么」和「怎么显示」的定义（统计窗口、观察期、格式、布局）——
+ *     那些属于业务定义，跟着各自的模块走。
+ *
+ * ── 一个容易误解的点 ──
+ * 这里的数字不是「产品需求」，而是「工程上的安全边界」。
+ * 比如 resultChars 不是「用户想要这么长的结果」，而是「再长就会把上下文挤爆」。
+ * 所以它们不暴露给用户，也不该出现在配置文件里。
  */
-/** Requests to services: how long one may take. */
+/**
+ * 各个外部请求的超时。
+ *
+ * 每个值都不一样，原因各不相同：
+ * - tauric 30 秒：财报和公文接口本身较慢。
+ * - yahoo 30 秒：包含 cookie 握手 + 响应体读取，不只是首字节。
+ * - modelProbe 5 秒：只是问一次模型列表，很快。
+ * - updateCheck 3 秒：检查新版本是后台任务，不许拖慢启动。
+ * - updateDownload 10 分钟：下载一个可执行文件。
+ */
 export const REQUEST_MS = {
   tauric: 30_000,
   polymarket: 10_000,
@@ -31,7 +53,20 @@ export const REQUEST_MS = {
 /** Bytes of one answer read from Tauric or Polymarket; a longer answer is the source being unavailable. */
 export const ANSWER_BYTES = 16_777_216;
 
-/** Model steps and their output. */
+/**
+ * 模型步与输出相关的边界。
+ *
+ * 几个数字的取舍值得说明：
+ * - stepOutputTokens 32768：思考型模型的第一步里，推理会吃掉大部分额度，
+ *   给太小会导致「想完了没地方写答案」。
+ * - defaultOutputTokens 8192：估上下文占用时的默认输出假设，宁可估大。
+ * - finalGraceMs 120 秒：触顶后留给最终答案的时间。太短答案写不完，
+ *   太长则用户等得难受。两分钟是「足够写一份分析、又不至于让人以为卡死」的折中。
+ * - fallbackContextWindow 32768：服务端不报窗口时用的假设值。故意取小的，
+ *   因为估大了会被服务商拒，估小了只是多裁一点。
+ * - stallMs 10 分钟：完全收不到任何数据才算卡死。设得很宽松，
+ *   因为长思考的模型可能几十秒不吐字，那不算卡。
+ */
 export const MODEL = {
   /** Waits before retrying a step that failed before anything of it arrived. */
   retryMs: [1_000, 2_000],
@@ -51,7 +86,22 @@ export const MODEL = {
   stallMs: 600_000,
 } as const;
 
-/** Tool calls. */
+/**
+ * 工具调用相关的边界。
+ *
+ * 挑几个说明为什么要这么定：
+ * - atOnce 4：一步内并行执行的调用数。再高会打爆数据源的限频。
+ * - perStep 16：一步最多允许多少个调用。模型偶尔会一口气列二十个，
+ *   超过就答「没执行，再问一次你要什么」，防止一轮把预算烧光。
+ * - turnDataCalls 6：整轮所有 run 共享的数据请求并发数。这是「委派不能放大
+ *   对数据源压力」的具体落点。
+ * - resultChars 12000：单条结果给模型的字符上限。超出会截断并指向 evidence。
+ *   为什么不是更大：一条结果吃掉两万字符，两条就把窗口占了一大半。
+ * - briefChars 4000：给子 agent 的 brief 上限。brief 是子 agent 知道的一切，
+ *   写太短它不知道要干什么，写太长主 agent 会把整个上下文抄过去。
+ * - subagentsStopMs 10000：一轮结束时等子 agent 停下的时间。给十秒让它优雅收尾，
+ *   超时就不再等。
+ */
 export const CALLS = {
   /** Calls of one step run at most this many at once, and a step may ask for at most so many. */
   atOnce: 4,
@@ -89,7 +139,22 @@ export const CALLS = {
   referenceRates: 100,
 } as const;
 
-/** Fitting conversations into the context window. */
+/**
+ * 把对话塞进上下文窗口时用的参数。
+ *
+ * 最值得理解的是那两个「字符每 token」：
+ * - charsPerToken 2：估算「新增内容」时用。行情表和数字在 tokenizer 里切得碎，
+ *   按 2 估是保守的（宁可高估用量）。
+ * - savedCharsPerToken 4：估算「腾掉内容省了多少」时用。按 4 估意味着
+ *   假设原文是普通文本，省的更少——避免过度裁剪。
+ *   两个方向都往保守走，这是一个刻意的不对称。
+ *
+ * minElidedChars 400：短于这个长度的结果不值得腾——切了省不下空间，
+ * 反而多一句占位废话。
+ *
+ * retryWindowShare 0.8：服务商说「太长了」之后，重试时按窗口的八成估。
+ * 为什么打折：说明我们之前的估算偏乐观，直接砍掉两成留余量。
+ */
 export const CONTEXT = {
   /** Characters per token when estimating a request before the model has measured one. */
   charsPerToken: 2,
@@ -113,7 +178,14 @@ export const CONTEXT = {
   retryWindowShare: 0.8,
 } as const;
 
-/** Memory: notes, recall and decisions. */
+/**
+ * 记忆系统（笔记、决策、结算、召回）的参数。
+ *
+ * giveUpDays 45 / gapPatienceDays 30 这两个「放弃期限」值得说明：
+ * 一条决策记录之后，如果价格一直取不到，不能无限期挂着待结算——会让统计永远不完整。
+ * 但也不能立刻放弃，因为数据源可能只是暂时抽风。所以给一个宽限期。
+ * 45 天是「从写下决策算起」，30 天是「从退出交易日算起」，两者对应不同的卡住场景。
+ */
 export const MEMORY = {
   noteChars: 300,
   /** A recorded decision's fields. */
