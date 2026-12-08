@@ -1,29 +1,45 @@
 // Copyright 2026 Tauric Research
 // SPDX-License-Identifier: Apache-2.0
 /**
- * References in a tool's arguments, {"ref": "e7", "path": "closes"}: the value at that path of result e7,
- * put in place before the arguments are checked. A path is fields, [N] indexes and [a:b] slices
- * (closes[-1] counts from the end, closes[-20:] is the last 20, periods[0].lines); without one, the whole
- * result. A whole result may be named with a label, {"ref": "e7", "label": "NVDA"}, which the tool shows
- * it by; a label sets no data. A reference that misses says what is there; it never throws.
+ * 工具参数里的引用，形如 {"ref": "e7", "path": "closes"}：取结果 e7 在那个路径上的值。
+ *
+ * ── 为什么要在校验参数之前替换 ──
+ * 引用只是「指向数据」的写法，不是数据本身。先把真实值填进去，
+ * 后面的 schema 校验才有东西可校验；否则校验器只会看到一坨 {}。
+ *
+ * ── 路径的三段语法 ──
+ * - 字段：closes、periods[0].lines
+ * - [N] 下标：closes[0] 是第一条
+ * - [a:b] 切片：closes[-20:] 是最后 20 条（负数从末尾数）
+ * 不带 path 就是整条结果。
+ *
+ * ── label 是「起名」不是「取数」 ──
+ * {"ref":"e7","label":"NVDA"} 只是让工具在输出里管它叫 NVDA，不改变任何数据。
+ *
+ * ── 找不到时怎么办 ──
+ * 说明「那里实际有什么」，但绝不抛异常。为什么：模型写错路径很常见，
+ * 抛异常会让整个调用失败；告诉它实际结构，它下一步就能改对。
  */
 
-/** A recorded result's id: e7. */
+/** 已记录结果的编号：e7。 */
 export const ID = /^e[1-9]\d*$/;
 const STEP = String.raw`\[-?\d+\]|\[(?:-?\d+)?:(?:-?\d+)?\]`;
-/** A path into a result: fields, [N] indexes and [a:b] slices, such as closes[-20:] or periods[0].lines. */
+/** 结果内部的路径：字段、[N] 下标、[a:b] 切片，如 closes[-20:] 或 periods[0].lines。 */
 export const PATH = new RegExp(
   String.raw`^(?:[A-Za-z_][A-Za-z0-9_]*|${STEP})(?:\.[A-Za-z_][A-Za-z0-9_]*|${STEP})*$`,
 );
-/** The longest name a series, or a result referenced whole, may be given. */
+/** 给序列或整条引用起名时，名字最多多少字符（太长会挤占模型上下文）。 */
 export const NAME_CHARS = 40;
 
 /**
- * Where references read from: a result's payload, or that only its preview was kept (too large to keep with the session), with
- * the run and step that made it.
+ * 引用从哪里读数据。
+ *
+ * 两种情况：完整 payload 还在；或者它太大、只留了预览（localOnly），
+ * 这种情况下引用仍要能报出「数据在但取不到」而不是假装没有。
+ * 同时带上它是由哪个 run 的哪一步产生的——用来拒绝「引用同一步里的结果」。
  */
 export type ReferenceSource = {
-  /** Whether an id not published yet could still come from this step's calls. */
+  /** 某个还没发布的编号，是否仍可能出自本步的调用（用于提前给出更准确的报错）。 */
   pending?(id: string): boolean;
   payload(
     id: string,
@@ -31,14 +47,16 @@ export type ReferenceSource = {
 };
 
 /**
- * How a reference to result `id`'s data at `path` ("closes", "periods[0].lines", or none for all of it)
- * is written: the one place the syntax the model reads and writes is spelled.
+ * 把「指向 e7 的 closes」写成模型能读的字符串。
+ *
+ * 为什么集中在一个函数：这个语法同时出现在工具描述（告诉模型怎么写）和实际解析里，
+ * 两处各写一遍必然漂移。放这里，改语法只改一处。
  */
 export function referenceTo(id: string, path?: string): string {
   return JSON.stringify(path ? { ref: id, path } : { ref: id });
 }
 
-/** A reference in arguments: `ref` with an optional `path`, or a whole result's `ref` with a `label`. */
+/** 参数里的一个引用：带 path 的 ref，或整条结果的 ref 加一个 label。 */
 type Reference = { ref: string; path?: string; label?: string };
 
 function asReference(value: unknown): Reference | undefined {
@@ -86,8 +104,13 @@ type Resolved = { ok: true; value: unknown; inputs: string[] } | { ok: false; er
 const PART = /(?:^|\.)([A-Za-z_][A-Za-z0-9_]*)|\[(-?\d+)\]|\[((?:-?\d+)?):((?:-?\d+)?)\]/g;
 
 /**
- * `args` with every reference replaced, for a call of run `at.run`'s step `at.step`. A result of that
- * same run and step is refused: the model had not seen it when it made the call.
+ * 把 `args` 里所有引用都换成真实数据。
+ *
+ * ── 为什么拒绝「同一步里的结果」 ──
+ * 一步里模型可能同时发出「取数据」和「算数据」两个调用。它们并行执行，
+ * 算的那个根本看不到取的那个的结果——模型是在「还没看到结果时」写的这个引用。
+ * 允许它通过就等于让模型引用一个它从没见过的东西，结果必然是错的。
+ * 所以要拒绝，并提示它「下一步再引用」。
  */
 export function resolveReferences(
   args: unknown,
@@ -141,7 +164,7 @@ function lookUp(
 ): { value: unknown } | { error: string } {
   const fail = (why: string) => ({ error: `${JSON.stringify(reference)}: ${why}` });
   const id = reference.ref;
-  // A path written with a leading dot (.closes) is read as without it.
+  // 以点开头的路径（.closes）按不带点处理——模型偶尔会多打一个点，不该因此失败。
   const path = (reference.path ?? "").replace(/^\./, "");
   if (!ID.test(id) || (path && !PATH.test(path))) {
     return fail(
@@ -165,7 +188,7 @@ function lookUp(
   const where = () => (walked ? `${walked} in ${id}` : id);
   for (const [, field, index, from, to] of path.matchAll(PART)) {
     if (from !== undefined && to !== undefined) {
-      // A list by its values, a text by its characters.
+      // 切片语义跟着类型走：列表按元素切，文本按字符切。
       if (!Array.isArray(value) && typeof value !== "string")
         return fail(`${where()} is not a list or a text to slice`);
       const part = value.slice(from === "" ? undefined : Number(from), to === "" ? undefined : Number(to));
