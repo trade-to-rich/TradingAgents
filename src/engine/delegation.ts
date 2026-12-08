@@ -468,7 +468,8 @@ export class TurnRuntime {
   private capsFor(agentFile: AgentFile): Caps {
     const own = this.options.limits.agents[agentFile.name] ?? {};
     const ends = this.options.questionEnds;
-    // Done before the main agent stops gathering (a quarter of its reserve earlier), so its report reaches the main agent.
+    // 子 agent 的截止要比主 agent 停止采集再早四分之一个 reserve，
+    // 这样它写报告的时间在主 agent 收尾之前，报告才来得及被用上。
     const reserve = questionReserve(this.options.limits);
     const left =
       ends === undefined ? undefined : Math.max(0, Math.floor(ends - reserve - reserve / 4 - Date.now()));

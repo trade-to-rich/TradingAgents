@@ -90,8 +90,10 @@ export type RestoredState = {
   /** Whether the session has already shown the sign-up nudge. */
   nudged?: boolean;
   /**
-   * Whether the session has already started in this run, as when its engine is replaced between turns:
-   * it is not said again to have started or resumed.
+   * 这次运行里会话是否已经「开始」过了。
+   *
+   * 为什么需要它：一轮之间引擎可能被替换（比如换了模型），新引擎不该再说一次
+   * 「会话开始了」或「会话恢复了」——那会让界面重复出现开场提示。
    */
   started?: boolean;
 };
@@ -241,19 +243,23 @@ export class Engine {
     });
     const emitTurn = (event: Event) => queue.push(envelope(event));
     const usage: Usage = { inputTokens: 0, outputTokens: 0 };
-    // The question's limits run from here: its time (compaction and notes included) and the turn's tokens.
+    // 一个问题的时间从此刻起算（压缩与读笔记都算在内），token 也归这一轮。
+    // 顺序很关键：如果从提问之前起算，准备阶段花的时间就不受约束了。
     const limits = this.options.limits ?? DEFAULT_LIMITS;
     const askedAt = Date.now();
-    // The turn's length on a clock that a changed system time cannot move.
+    // 用单调时钟量这一轮耗时，不用墙钟：系统时间被校准时（NTP 回拨或前跳），
+    // 墙钟差可能变成负数或一下子跳几小时，判断超时就会出错。
     const started = performance.now();
     const elapsed = () => Math.round(performance.now() - started);
     const questionEnds = limits.question.timeMs === undefined ? undefined : askedAt + limits.question.timeMs;
-    // Adds one model call's usage to the turn's.
+    // 把一次模型调用的用量累加进这一轮的总账。
     const count = (step: Usage) => addUsage(usage, step);
-    // Every run of the turn, the main agent's and its sub-agents', emits here; usage is the turn's total.
+    // 这一轮里所有运行（主 agent 与每个子 agent）的事件都从这里出去；
+    // 用量记的是整轮合计，不只是主 agent 的。
     const emitFor = (run: string, parent: string | undefined, event: Event) => {
       queue.push(envelope(event, run, parent));
-      // The first call in the session for data no source here offers brings the sign-up nudge, once.
+      // 本次会话里第一次因为「某项能力没有数据源」失败时，提示一次注册引导。
+      // 只提示一次：反复提示会让界面变得嘈杂，而用户第一次已经看到了。
       if (
         event.type === "tool.failed" &&
         event.error.code === NOTICE.capabilityUnavailable &&
@@ -386,10 +392,12 @@ export class Engine {
           replaced = compacted.history;
           this.history = compacted.history;
           before = compacted.history.length;
-          // With no turn kept, the summary opens this turn's question.
+          // 所有历史轮次都被压掉时，纪要直接接在这次的问题前面，
+          // 保证 messages 仍然以 user 开头——少了这一条，第一个请求结构就不合法。
           if (compacted.prefix) asked = `${compacted.prefix}\n\n---\n\n${question}`;
         }
-        // The user's notes, read within the question's time; without them when it runs out first.
+        // 读用户笔记也受这个问题的时间约束；时间先到了就不要笔记，继续往下走。
+        // 笔记是锦上添花，不该让整个问题因为读它而超时。
         const notes = await untilAborted(
           this.options.memory?.notesContext().catch(() => "") ?? Promise.resolve(""),
           preparing,
@@ -603,7 +611,7 @@ export class Engine {
     emit({ type: "compaction.started", turns });
     const result = await compact(plan, window, this.options.client, this.options.summarySampling, signal);
     count({ type: "usage.updated", usage: result.usage });
-    // A cancelled turn says so itself.
+    // 被取消的轮次会自己上报取消，这里不必再补一句。
     if (cancelled.aborted) return undefined;
     if ("error" in result) {
       emit({ type: "compaction.failed", error: result.error });
