@@ -1,10 +1,17 @@
 // Copyright 2026 Tauric Research
 // SPDX-License-Identifier: Apache-2.0
 /**
- * The text the model reads for a tool's result, written from its payload: the
- * result's id and where the data came from, then the payload's fields, its lists, and the lists the
- * tool declares as a table, a column each. A table too long to show keeps its newest rows; every row
- * stays reachable by reference.
+ * 把工具的结果写成模型读的文本：先是结果编号和数据来源，然后是 payload 的各字段、
+ * 各列表，以及工具声明为表格的那些列表（每列一条）。
+ *
+ * ── 三种写入方式，由工具决定 ──
+ * 1. 工具自己写了 render：由它全权措辞（适合结构不规则的内容）。
+ * 2. 工具声明了 table：几个等长数组横过来排成表（适合行情、财报这种多列数据）。
+ * 3. 都没写：默认逐字段平铺（只适合字段少且自解释的结果）。
+ *
+ * ── 表格太长怎么办 ──
+ * 保留最新的那些行（金融数据看最近的最有用），但每一行都还能按编号取回，
+ * 所以「没显示」不等于「没有」。
  */
 import { message, withWeekday } from "../contracts/index.js";
 import { CALLS } from "../contracts/limits.js";
@@ -19,11 +26,11 @@ export function renderResult(result: {
   provenance: Provenance;
   payload: unknown;
   table?: readonly string[];
-  /** The tool's own wording of the payload, under the head. */
+  /** 工具自己对 payload 的措辞，写在标题下面。 */
   render?: (payload: never, at: { id?: string; room: number }) => string[];
-  /** The characters the text may take; the model's own budget unless set. */
+  /** 这段文本允许占多少字符；不指定则用模型自己的预算。 */
   room?: number;
-  /** The recorded result this one shows again (the evidence tool's), where the rest of a cut text is read. */
+  /** 这条是在重新展示某个已记录的结果（evidence 工具）；被截掉的剩余部分到哪里去读。 */
   of?: string;
 }): string {
   const room = result.room ?? CALLS.textChars;
@@ -54,10 +61,11 @@ export function renderResult(result: {
     if (Array.isArray(value) && value.every((item) => typeof item === "string")) {
       if (value.length) head.push(`${key}:`, ...value.map((item) => `- ${item}`));
     } else if (typeof value === "string" && at && key.length + 2 + value.length > left) {
-      // A text too long for the room is cut where it would overflow, and the note names the call that reads on.
+      // 文本超出空间时就在溢出处截断，并注明「剩下的用什么调用接着读」。
+      // 只说「截断了」是不够的——模型得知道下一步怎么做才能拿全。
       const note = (cut: number, path: string) =>
         `[cut: ${cut} of ${value.length} characters not shown; the rest: evidence with id ${at}, path ${path}]`;
-      // Room for the note at its longest: both of its numbers at their largest.
+      // 先按「注释最长的情况」预留空间（两个数字都取最大位数），避免注释本身超出去。
       const longest = note(value.length, restOf(key, value.length)).length;
       const shown = Math.max(0, left - key.length - 2 - longest - 1);
       head.push(`${key}: ${value.slice(0, shown)}`, note(value.length - shown, restOf(key, shown)));
@@ -78,14 +86,21 @@ export function renderResult(result: {
   return [...head, header, ...rows, ...(kept < count ? [note(kept)] : [])].join("\n");
 }
 
-/** A number as people write it: binary rounding noise (4.0000000000000036) left out of the text only. */
+/**
+ * 按人写数字的方式输出：去掉二进制舍入噪声（4.0000000000000036 → 4）。
+ * 注意「只影响文本」——内部的数值仍是完整的，后续计算用的是精确值，不是显示出来的这个。
+ */
 function number(value: number): string {
   return Number.isFinite(value) && !Number.isInteger(value)
     ? String(Number(value.toPrecision(15)))
     : String(value);
 }
 
-/** The path to a text's characters after the first `shown` of those at `path`: a range from its start moves on. */
+/**
+ * 给出「已显示前 shown 个字符之后，剩余部分在哪个路径上」。
+ * 如果原路径是个区间（如 closes[0:50]），剩余的路径要从它的起点往后挪。
+ * 这是分页读取能接上的基础。
+ */
 function restOf(path: string, shown: number): string {
   const from = /\[(\d+):\]$/.exec(path);
   return from ? `${path.slice(0, from.index)}[${Number(from[1]) + shown}:]` : `${path}[${shown}:]`;
