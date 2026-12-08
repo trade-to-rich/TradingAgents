@@ -1,10 +1,17 @@
 // Copyright 2026 Tauric Research
 // SPDX-License-Identifier: Apache-2.0
 /**
- * Compaction between turns: when the conversation so far would take more than half the context
- * window, its older turns are replaced by a summary the model writes from them, and the latest turn
- * is kept as it was if it fits in a quarter. The session file keeps everything; only what the next
- * turn starts from changes.
+ * 轮与轮之间的压缩：历史加本次问题超过窗口一半时，把较老的轮次换成一段由模型写的纪要，
+ * 最新一轮如果能装进窗口的四分之一就原样保留。
+ *
+ * ── 和 budget.ts 的轮内裁剪是两件事 ──
+ * 这里改的是「下一轮的起点」，损失是真实的：纪要写不进细节，原文就没了。
+ * budget.ts 改的是「这一次请求」，把结果换成指针，内容还能按编号取回。
+ * 所以压缩更保守：只在超过窗口一半时才动，且尽量保留最新一轮的完整性。
+ *
+ * ── 会话文件不受影响 ──
+ * 压缩只改变「下一轮从哪开始」，磁盘上的会话文件仍是完整原文。
+ * 回看历史时看到的是真相，不是纪要。
  */
 
 import { elideOldest } from "../agents/budget.js";
@@ -27,7 +34,12 @@ import { CONTEXT } from "../contracts/limits.js";
 
 const tokens = (value: unknown) => Math.ceil(JSON.stringify(value).length / CONTEXT.charsPerToken);
 
-/** The history split into turns, each starting at a user message. */
+/**
+ * 把历史切成一轮一轮，每条 user 消息开一轮。
+ *
+ * 为什么以 user 消息为界：一轮问答从用户提问开始，之后是模型的若干步和工具结果。
+ * 只有按这个边界切，压缩才不会把「问题」和「回答」拆到两个不同的纪要里。
+ */
 export function turnsOf(history: readonly Message[]): Message[][] {
   const turns: Message[][] = [];
   for (const message of history) {
@@ -38,9 +50,10 @@ export function turnsOf(history: readonly Message[]): Message[][] {
 }
 
 /**
- * Whether the history and the next question would take more than half of `window`, and if so which
- * turns to summarize and which to keep as they are. `measured` is the history's size as the model
- * last counted it, which is used over the estimate when known.
+ * 判断要不要压缩，要压的话压哪几轮、留哪几轮；返回 undefined 表示不用压。
+ *
+ * measured 是模型上一次实际数出来的历史大小。有它就优先用——
+ * 服务商的 tokenizer 比本地估算准得多，只有拿不到时才退回估算。
  */
 export function compactionPlan(
   history: readonly Message[],
@@ -58,16 +71,27 @@ export function compactionPlan(
   };
 }
 
-/** Output the summary may take in `window`: a quarter of it at most. */
+/**
+ * 纪要最多能占多少输出：不超过窗口的四分之一。
+ *
+ * 为什么设上限：纪要本身也要发出去、也要占窗口。
+ * 一份占掉半窗的纪要比它替代的原文还贵，不如不压。
+ */
 function summaryTokens(window: number): number {
   return Math.min(CONTEXT.summaryTokens, Math.floor(window / 4));
 }
 
 /**
- * The conversation as text for the summary request, at most what the window leaves after the
- * instructions and the summary. To fit, the oldest data results are set aside first, then the
- * longest texts are shortened in their middle, so every turn keeps its start and end; whatever is
- * still over is cut from the middle of the whole.
+ * 把对话写成一段文本，作为「请压缩这段历史」这次请求的输入。
+ *
+ * ── 三步降级，顺序不能换 ──
+ * 1. 先腾最老的数据结果（换成指针）——信息损失最小，因为还能按编号取回。
+ * 2. 再把最长的文本从中间截短，保留首尾——保住每一轮的开头和结尾，
+ *    模型据此仍能看出「这轮在问什么、结论是什么」。
+ * 3. 还超才掐整段对话的中间——最后的兜底，正常路径不该走到这里。
+ *
+ * 为什么第 2 步掐中间而不掐尾部：结尾通常是最新的、也是最重要的判断；
+ * 开头交代了问题是什么。中间的过程细节对写纪要帮助最小。
  */
 export function transcriptFor(messages: readonly Message[], window: number): string {
   const copy = structuredClone(messages) as Message[];
@@ -87,7 +111,13 @@ export function transcriptFor(messages: readonly Message[], window: number): str
   return `${text.slice(0, half)}${marker}${text.slice(text.length - half)}`;
 }
 
-/** Shorten the longest text of the messages by about `excess` characters (at most half of it); false if none is worth it. */
+/**
+ * 把最长的那段文本截掉大约 excess 个字符（最多截掉一半）。
+ * 返回 false 表示没有值得截的——所有文本都已经很短，再截也省不出空间。
+ *
+ * 为什么「最多一半」：一段文字被砍掉超过一半，剩下的往往已说不成话，
+ * 截出来反而误导。
+ */
 function shortenLongest(messages: Message[], excess: number): boolean {
   let longest: { get: () => string; set: (text: string) => void } | undefined;
   let size = 0;
@@ -124,7 +154,12 @@ function shortenLongest(messages: Message[], excess: number): boolean {
 
 type Line = { role: string; text?: string; tool?: string; args?: string };
 
-/** One JSON line per message part: what each says is quoted, so no text can pose as another role. */
+/**
+ * 每个消息片段写成一行 JSON。
+ *
+ * 为什么用 JSON 而不直接拼文本：这样内容里出现「user:」这类字样时，
+ * 它只会是某个字段的值，无法伪装成另一条消息的角色。这是防注入——数据不能冒充指令。
+ */
 function render(messages: readonly Message[]): string {
   return messages
     .flatMap((message): Line[] => {
@@ -149,10 +184,11 @@ function render(messages: readonly Message[]): string {
 }
 
 /**
- * Write the summary and return the history that replaces the old one, or why it could not be
- * written (the history is then left as it was). The summary opens the first kept user message; when
- * no turn is kept, it is returned as `prefix` for the next question, so user and assistant messages
- * still alternate.
+ * 写纪要，返回替换旧历史的新历史；写不成则返回原因（历史保持原样）。
+ *
+ * 纪要挂在哪很讲究：插在「第一个被保留的 user 消息」之前。
+ * 如果所有轮次都被压掉了，就以 prefix 的形式交给下一次提问，
+ * 保证 user 与 assistant 消息仍然交替出现——顺序一乱，服务商会拒收整个请求。
  */
 export async function compact(
   plan: { summarize: Message[]; keep: Message[] },
@@ -181,7 +217,8 @@ export async function compact(
   const summary = `${SUMMARY_LABEL}\n${text.trim()}`;
   const [first, ...rest] = plan.keep;
   if (first?.role !== "user") return { history: [], prefix: summary, usage };
-  // What follows the rewritten question was signed over the history as it was: its provider data goes.
+  // 重写问题之后的那部分，服务商的签名是对「改动前的历史」签的，已经对不上了，
+  // 所以后续消息里的 replay 数据必须清掉，否则整段请求会被拒。
   return {
     history: [
       { role: "user", text: `${summary}\n\n---\n\n${first.text}` },
