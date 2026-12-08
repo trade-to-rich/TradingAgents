@@ -60,34 +60,66 @@ export type EngineOptions = {
   version: string;
   session?: string;
   now?: () => Date;
-  /** Sub-agents the main agent may call, and skills it may load (none unless given). */
+  /**
+   * 主 agent 可以派的子 agent，和它可以载入的 skill。
+   * 不给就没有——这是「条件装配」：没有可派的专家，`run_agent` 工具根本不会出现在工具表里。
+   */
   agents?: readonly AgentFile[];
   skills?: readonly Skill[];
-  /** Where an earlier run of this session left off, when it is resumed. */
+  /**
+   * 恢复会话时，上一次跑到哪了。
+   * 只在「接着旧会话」时给；新会话是 undefined。
+   */
   restore?: RestoredState;
-  /** Sampling for writing a summary of earlier turns (no thinking needed). */
+  /**
+   * 写历史纪要用的采样参数。
+   * 和主 agent 不同，摘要不需要思考——那只会多花 token 和时间。
+   */
   summarySampling?: Sampling;
-  /** Notes, decisions and lessons kept across sessions; none unless given. */
+  /**
+   * 跨会话保存的笔记、决策、教训。
+   * 不给就完全不启用记忆——这时候系统只是「会查数据」，不会「记得上次判断得对不对」。
+   */
   memory?: Memory;
-  /** What a question and its agents may use; the defaults (step guards only) unless given. */
+  /**
+   * 一个问题及其 agent 能用多少资源。
+   * 不给就用默认值（只有步数护栏，不限 token 与时间）。
+   */
   limits?: Limits;
-  /** Tools every agent has besides its data tools (compute, the evidence tool); none unless given. */
+  /**
+   * 每个 agent 都有的「公共工具」，除了它自己的数据工具之外。
+   * 典型是计算类（calc、correlation）和 evidence 工具。
+   * 这些不给数据 agent 单独声明——它们对所有 agent 都一样，放这里一次装配。
+   */
   core?: readonly Tool[];
-  /** The session's recorded results; a store of this engine's own, kept in memory, unless given. */
+  /**
+   * 会话的结果记录（evidence）。
+   * 不给就用引擎自己的一份（只在内存里，不落盘）——适合测试，生产必须传入持久化的那一份。
+   */
   evidence?: EvidenceStore;
-  /** Whether a person is there to answer the main agent's questions (the terminal UI); not unless set. */
+  /**
+   * 有没有真人在等着回答主 agent 的问题。
+   * 终端界面是 true，无界面批量跑是 false。
+   * 这个值直接决定 `ask_user` 工具装不装——没人回答时装了就是死路。
+   */
   asks?: boolean;
 };
 
-/** What a resumed session continues from: its conversation and its counters. */
+/**
+ * 恢复会话时接着用的状态：对话本身，加上几个计数器。
+ *
+ * 为什么计数器也要恢复：
+ * - seq 不接着，事件序号会重复，客户端会以为丢包。
+ * - turns 不接着，轮次 id 会从 t1 重来，和旧轮次撞名。
+ */
 export type RestoredState = {
   history: Message[];
-  /** The next envelope's sequence number, and the number of turns asked so far. */
+  /** 下一个事件信封的序号，以及到目前为止问过几个问题。 */
   seq: number;
   turns: number;
-  /** The history's size in tokens as the model last counted it, when known. */
+  /** 历史有多少 token，按模型上次数的为准；不知道就留空（下一轮会重新数）。 */
   historyTokens?: number;
-  /** Whether the session has already shown the sign-up nudge. */
+  /** 这个会话是否已经提示过注册引导（提示过就不再提示）。 */
   nudged?: boolean;
   /**
    * 这次运行里会话是否已经「开始」过了。
@@ -106,11 +138,15 @@ export type RestoredState = {
  *
  * 为什么要把「替换」和「新增」分开：会话文件是 append-only 的，
  * 落盘时需要知道哪些是「覆盖前面的」、哪些是「接在后面的」，写法和恢复方式都不一样。
+ *
+ * 还有一个不明显的用途：「压缩白做了」的检测。
+ * 一轮开始前先存一份原始历史，如果这一轮最后失败了，压缩就等于白损，
+ * 于是 replaced 被清空、历史回滚到 earlier。成功才坐实。
  */
 type HistoryChange = {
   replaced?: Message[];
   added: Message[];
-  /** The size of the history after the turn, as the model counted it on the turn's last step. */
+  /** 这一轮结束时历史有多大（按模型最后一步实际数出来的），下一轮据此判断要不要压缩。 */
   tokens?: number;
 };
 
@@ -123,16 +159,16 @@ type HistoryChange = {
 export type TurnOutcome = Pick<AgentOutcome, "status" | "answer" | "usage" | "cap" | "error" | "messages"> & {
   runs: RunRecord[];
   history: HistoryChange;
-  /** The results the turn's runs recorded, in order. */
+  /** 这一轮各次运行记录下来的结果，按产生顺序。 */
   evidence: EvidenceRecord[];
-  /** Time from the question to the end of its turn. */
+  /** 从提问到这一轮结束的耗时（毫秒）。用单调时钟量，不受系统时间校准影响。 */
   durationMs: number;
 };
 
 export type Turn = {
-  /** The turn's id within its session ("t1", "t2", ...). */
+  /** 这一轮在会话里的 id（"t1"、"t2"……）。会话文件靠它把事件归到对应轮次。 */
   id: string;
-  /** The turn's events; leaving the loop early cancels the turn. */
+  /** 这一轮的事件流。读到一半退出等于取消这一轮（EventQueue 的 return 里会调 cancel）。 */
   events: AsyncIterable<EventEnvelope>;
   outcome: Promise<TurnOutcome>;
   cancel(): void;
@@ -219,18 +255,46 @@ export class Engine {
     return this.options.client.replayKey;
   }
 
+  /**
+   * 提一个问题，返回这一轮的三样东西：事件流、结果、取消开关。
+   *
+   * ── 为什么返回三样而不是一个 Promise ──
+   * 1. events：界面要边跑边显示，不能等全部结束。
+   * 2. outcome：脚本只关心最后答案，直接 await 它。
+   * 3. cancel：用户可以中途叫停。
+   * 三者都指向同一轮，只是消费方式不同。
+   *
+   * ── 这个方法本身是同步的 ──
+   * 它立刻返回，不等模型。真正的执行在 outcome 那条 Promise 链上跑。
+   * 这样调用方可以先拿到事件流开始显示，不必等第一次模型返回。
+   */
   ask(question: string, { signal, mode = "auto" }: AskOptions = {}): Turn {
+    // ── 并发锁 ──
+    // 同一个引擎同时只能跑一个问题。history 是共享的，两轮交错写会把对话顺序搞乱；
+    // 界面也只有一条时间线。要并发就开多个 Engine 实例。
     if (this.busy) throw new Error(message("run.busy"));
     this.busy = true;
+    // ── 命名 ──
+    // turn 是轮次 id（t1、t2……），run 是这一次运行的 id（t1.main）。
+    // 子 agent 的 run id 会是 t1.quant.1 这种形式，靠这两段构成层级。
     const turn = `t${++this.turns}`;
     const run = `${turn}.main`;
+    // ── 两级取消 ──
+    // controller 是这一轮自己的开关（cancel() 调它）。
+    // 外面的 signal 是上层给的（比如进程要退出），要转发进来。
+    // 先挂监听再查一次 aborted，是为了不丢「挂监听之前就已经取消」这种时序。
     const controller = new AbortController();
     const abort = () => controller.abort();
     signal?.addEventListener("abort", abort, { once: true });
     if (signal?.aborted) abort();
 
+    // 事件队列：读者走了就自动取消这一轮（见 EventQueue 的注释）。
     const queue = new EventQueue(abort);
     const { client, registry, main } = this.options;
+    // ── 信封 ──
+    // 引擎发的是「裸事件」，这里统一补上六样元信息：
+    // v（协议版本）、seq（全局序号）、ts（时间）、session、turn、run/parent（哪次运行、父运行是谁）。
+    // 客户端靠 seq 发现丢包，靠 run/parent 把子 agent 的事件挂到正确的位置。
     const envelope = (event: Event, run?: string, parent?: string): EventEnvelope => ({
       v: EVENT_SCHEMA_VERSION,
       seq: this.seq++,
@@ -241,6 +305,10 @@ export class Engine {
       ...(parent ? { parent } : {}),
       event,
     });
+    // 三种发事件的方式，区别只在「带不带 run 信息」：
+    // emitTurn —— 轮次级事件（turn.started、compaction.started），不属于任何一次运行。
+    // emitRun  —— 主 agent 运行的事件（见下）。
+    // emitFor  —— 任意运行的通用版本（子 agent 用）。
     const emitTurn = (event: Event) => queue.push(envelope(event));
     const usage: Usage = { inputTokens: 0, outputTokens: 0 };
     // 一个问题的时间从此刻起算（压缩与读笔记都算在内），token 也归这一轮。
@@ -254,8 +322,9 @@ export class Engine {
     const questionEnds = limits.question.timeMs === undefined ? undefined : askedAt + limits.question.timeMs;
     // 把一次模型调用的用量累加进这一轮的总账。
     const count = (step: Usage) => addUsage(usage, step);
-    // 这一轮里所有运行（主 agent 与每个子 agent）的事件都从这里出去；
-    // 用量记的是整轮合计，不只是主 agent 的。
+    // ── 所有运行的统一出口 ──
+    // 主 agent 和每个子 agent 的事件都从这里出去，用量记的是整轮合计。
+    // 顺带做两件「只在某个事件出现时才做」的事（见下面的注册引导与用量累加）。
     const emitFor = (run: string, parent: string | undefined, event: Event) => {
       queue.push(envelope(event, run, parent));
       // 本次会话里第一次因为「某项能力没有数据源」失败时，提示一次注册引导。
@@ -276,17 +345,25 @@ export class Engine {
           }),
         );
       }
+      // ── 用量累加为什么放在这里 ──
+      // 每完成一步模型调用就累加一次，然后立刻推一个 usage.updated。
+      // 这样界面上能实时看到「已经花了多少」，而不是等一轮结束才知道。
+      // setAside 也要算：那些是被放弃的重试尝试，钱已经花了。
       if (event.type === "model.step.completed") {
         count(event.usage);
         if (event.setAside) count(event.setAside);
         queue.push(envelope({ type: "usage.updated", usage: { ...usage } }));
       }
     };
-    // 用主 agent 最后一步的用量来估「历史的真实大小」。
-    // 为什么不用各步累加：每一步的 input 都包含整段历史，累加会重复计算。
-    // 为什么要减掉 reasoning：下一步请求不带推理，减掉才是下一轮实际要发的量。
+    // ── 为什么只留最后一次的用量 ──
+    // 每一步的 input 都包含完整的历史，累加会重复计算同一个历史 N 次。
+    // 所以只需要「最后一步的用量」——那一次的 input 就是当时完整的历史。
+    // reasoning 单独累加，是因为要把它从 final 的那一次里减掉（下一轮不带推理）。
     let lastStep: Usage | undefined;
     let reasoning = 0;
+    // 主 agent 这一路的出口：先记量，再转发给 emitFor。
+    // 为什么要在这里先过一手：只有主 agent 的步数才是「历史的见证者」，
+    // 子 agent 的 input 是它自己的上下文，不能拿来估主对话的大小。
     const emitRun = (event: Event) => {
       if (event.type === "model.step.completed") {
         reasoning += event.usage.reasoningTokens ?? 0;
@@ -297,8 +374,10 @@ export class Engine {
     // 主 agent 每次请求除了对话之外还要带的东西：系统提示 + 工具定义。
     // 压缩减不掉这部分，所以算历史大小时要把它剔除，否则会高估对话本身的大小。
     let overhead: { system: string; tools: ToolSpec[] } | undefined;
-    // 这一轮里「不属于任何 run」的模型调用（压缩摘要、写教训）把用量报成 usage.updated。
-    // 它要计入整轮花费，但不能算成主 agent 的一步——否则步数和上下文估计都会错。
+    // ── 为什么还要第三个出口 ──
+    // 压缩摘要、写教训这类调用不属于任何 run（没有 run id），但它们也花钱。
+    // 如果走 emitRun，会被当成主 agent 的一步，把步数和历史估算都搞乱。
+    // 所以它们走 emitAside：只把用量算进总账，不产生 run 级事件。
     const emitAside = (event: Event) => {
       if (event.type === "usage.updated") {
         count(event.usage);
@@ -355,6 +434,9 @@ export class Engine {
     // 主 agent 的系统提示是拼起来的：基础提示 + 有没有人可问 + 专家清单 + skill 清单 + 用户笔记 + 日期 + 模式说明。
     // 顺序有讲究：前面的部分每一轮都一样，放前面能让服务商的 prompt 缓存命中；
     // 会变的东西（用户笔记、日期）放后面，缓存失效的代价最小。
+    // ── specWith 是个闭包，为什么 ──
+    // 因为系统提示要等「用户笔记」读出来之后才能拼完，而 notes 是异步读的。
+    // 做成闭包，就能在读笔记之前先把其他部分定好，读完后调用它拼出最终 spec。
     const specWith = (notes: string) => ({
       ...main,
       system: [
@@ -378,6 +460,10 @@ export class Engine {
     let replaced: Message[] | undefined;
     // 准备阶段（压缩 + 读笔记）也受限：必须在「整轮时间 减去 留给答案的 reserve」之前完成。
     // 否则一个坏掉的压缩可以把所有时间吃掉，答案一个字都写不出来。
+    // ── 为什么准备阶段需要一个「更早的截止」 ──
+    // AbortSignal.any 把两个信号合成一个：用户取消 / 准备阶段超时，任一触发就停。
+    // 截止点 = 整轮截止 − 留给答案的时间（questionReserve）。
+    // 所以压缩和读笔记必须在这之前完成，剩下的时间才够主 agent 办事和写答案。
     const preparing =
       questionEnds === undefined
         ? controller.signal
@@ -385,6 +471,14 @@ export class Engine {
             controller.signal,
             AbortSignal.timeout(Math.max(0, questionEnds - questionReserve(limits) - Date.now())),
           ]);
+    // ── outcome 这条 Promise 链的三段 ──
+    // 第一段（prepare）：可能压缩历史、读笔记、拼提示、建工具表，然后调 runAgent。
+    // 第二段（收尾）：等子 agent 结束、关证据区、提交决策、发终止事件、更新历史。
+    // 第三段：组装 TurnOutcome 返回给调用方。
+    //
+    // 为什么用 .then 链而不是 async/await 写成一整块：
+    // 每一段的错误处理方式不同（第一段失败要转成 failed 而不是抛出），
+    // 分开写更清楚。中间的 .catch 兜住第一段的任何异常。
     const outcome = this.compactIfNeeded(question, preparing, controller.signal, emitTurn, emitAside)
       .then(async (compacted) => {
         let asked = question;
@@ -435,6 +529,9 @@ export class Engine {
           this.history,
         );
       })
+      // ── 为什么要 catch ──
+      // 准备阶段的任何异常（压缩代码有 bug、笔记读取出奇怪的错）都不该让整个进程崩。
+      // 转成一个「failed」的 AgentOutcome，后面的收尾逻辑照常跑，用户能收到一个明确的失败提示。
       .catch(
         (error: unknown): AgentOutcome => ({
           status: "failed",
@@ -449,6 +546,9 @@ export class Engine {
         // 有整轮时间限制时，等待也被限制住——不能因为它卡住就多等。
         const toWall =
           questionEnds === undefined ? undefined : Math.max(0, Math.floor(questionEnds - Date.now()));
+        // ── 等子 agent 的时限取两个里的小值 ──
+        // toWall：这一轮还剩多少时间（不能超过它，否则主答案已经写完了还在等）。
+        // subagentsStopMs：单次等待的硬上限（不被某个卡住的子 agent 无限拖住）。
         const runs = await runtime.close(
           toWall === undefined ? undefined : Math.min(toWall, CALLS.subagentsStopMs),
         );
@@ -526,8 +626,10 @@ export class Engine {
         // 只有答完或触顶的轮次才算进对话。
         // 失败和取消的轮次不继续用：半截的对话喂回去，模型会以为那些事已经做过了。
         const finished = result.status === "completed" || result.status === "capped";
-        // 算历史大小时，如果下一步不携带推理，就把本轮推理总量减掉。
-        // 不同服务商对推理的保留策略不同（见 client.keepsReasoning），这里按实际行为算。
+        // ── 为什么这里要重新算一次历史大小 ──
+        // 这一轮跑完，历史变了（多了本轮的消息）。下一轮要不要压缩，取决于「现在多大」。
+        // 拿最后一步的实际用量反推，比本地估算准。
+        // 如果下一步不携带推理（大多数服务商如此），就要把本轮推理总量减掉。
         const measured =
           lastStep && overhead
             ? historySize(
@@ -537,6 +639,10 @@ export class Engine {
                 overhead.tools,
               )
             : undefined;
+        // ── kept 与 settled 的对照 ──
+        // kept 是「这一轮开始时的历史」（可能因为 fitToWindow 被改过，比如旧结果变成指针）。
+        // settled(result.messages) 是「这一轮结束后的完整对话」，去掉推理之后的样子。
+        // 两者对比就能发现「这一轮有没有改动过更早的内容」。
         if (finished) {
           const kept = this.history;
           this.history = settled(result.messages, this.options.client);
@@ -547,10 +653,18 @@ export class Engine {
           if (result.messages.slice(0, before).some((message, index) => message !== kept[index])) {
             replaced = this.history.slice(0, before);
           }
+        // ── 失败或取消时回滚压缩 ──
+        // 这一轮没成，那次压缩就白损了。回滚到压缩前的原始历史，
+        // 下次提问重新判断要不要压——可能这次数据都不需要，压了反而丢信息。
         } else if (replaced) {
           this.history = earlier;
           replaced = undefined;
         }
+        // ── 交给会话层落盘的三个字段 ──
+        // replaced：被覆盖掉的那段（压缩，或旧结果变指针），要整段重写。
+        // added：新增的那段（从 before 切到末尾），追加即可。
+        // tokens：最新的历史大小，下次恢复时不必重新数。
+        // 注意失败/取消时 added 是空数组——半截对话不写进历史。
         const history = {
           ...(replaced ? { replaced } : {}),
           added: finished ? this.history.slice(before) : [],
@@ -665,6 +779,13 @@ export class EventQueue implements AsyncIterable<EventEnvelope> {
     this.wake?.();
   }
 
+  /**
+   * ── 这个 while 循环在等什么 ──
+   * 队列空、还没关、没人走：就挂起，等 push 或 close 来叫醒。
+   * 「挂起」的实现是把 resolve 存到 this.wake，push 时调用它。
+   * 这是最简的「事件通知」：不用回调列表，不用 EventEmitter，一个槽位够用——
+   * 因为同一时刻只可能有一个读者在等。
+   */
   [Symbol.asyncIterator](): AsyncIterator<EventEnvelope> {
     return {
       next: async () => {
@@ -676,6 +797,12 @@ export class EventQueue implements AsyncIterable<EventEnvelope> {
         const item = this.items.shift();
         return item ? { done: false, value: item } : { done: true, value: undefined };
       },
+      /**
+       * ── 读者提前退出时走这里 ──
+       * for await 循环里 break 或抛异常，都会调 return()。
+       * 此时：取消整轮（onDetach，也就是 ask 传进来的 abort）、清空剩余事件、叫醒可能挂起的 next。
+       * 为什么不等自然结束：读者都走了，跑下去的结果没人收，白花钱。
+       */
       return: async () => {
         if (!this.closed) this.onDetach();
         this.detached = true;
@@ -708,13 +835,19 @@ export function settled(
   messages: Message[],
   { keepsReasoning, settleReplay }: Pick<ModelClient, "keepsReasoning" | "settleReplay"> = {},
 ): Message[] {
+  // 服务商要求跨轮保留推理：原样返回，一个字不动（动了反而会被拒）。
   if (keepsReasoning === "conversation") return messages;
+  // 否则先把每段 replay 交给服务商自己的 settleReplay 决定去留。
+  // 为什么交给服务商而不是我们判断：replay 里是不透明数据，只有它知道哪些还能用。
   const settle = <T extends { replay?: Replay }>(item: T): T => {
     if (!item.replay || !settleReplay) return item;
     const { replay, ...rest } = item;
     const kept = settleReplay(replay);
     return (kept ? { ...rest, replay: kept } : rest) as T;
   };
+  // ── 为什么要 flatMap 而不是 map ──
+  // 因为某些 assistant 消息可能整条都是推理，去掉后什么都不剩。
+  // 那种消息要整条丢掉（返回空数组），不能留一条空消息——空消息会被服务商拒收。
   return messages.flatMap((message): Message[] => {
     if (message.role !== "assistant") return [message];
     const parts = message.parts.filter((part) => part.type !== "reasoning").map(settle);
@@ -747,11 +880,14 @@ function historySize(step: Usage, reasoning: number, system: string, tools: read
  * 不能因为它拖住整个问题。注意 work 本身不会被终止，只是不再等它。
  */
 function untilAborted<T>(work: Promise<T>, signal: AbortSignal, instead: T): Promise<T> {
+  // 已经中止就立刻返回兜底值，连 work 都不等。
   if (signal.aborted) return Promise.resolve(instead);
   let stop = () => {};
   const aborted = new Promise<T>((resolve) => {
     stop = () => resolve(instead);
     signal.addEventListener("abort", stop, { once: true });
   });
+  // finally 里摘监听器：不摘的话，每个问题都会在同一个 signal 上留下一个监听器，
+  // 长期运行会累积成内存泄漏。
   return Promise.race([work, aborted]).finally(() => signal.removeEventListener("abort", stop));
 }
