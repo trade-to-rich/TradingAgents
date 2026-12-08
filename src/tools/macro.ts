@@ -1,9 +1,15 @@
 // Copyright 2026 Tauric Research
 // SPDX-License-Identifier: Apache-2.0
 /**
- * Macro indicators and other reference series (CPI, unemployment, rates, GDP, ...), each value with when
- * it became known. A search picks a series only when the match is certain; otherwise it lists candidates
- * to choose from by key.
+ * 宏观指标与其他参照序列（CPI、失业率、利率、GDP 等），每个值都带「什么时候可知」。
+ *
+ * ── 「什么时候可知」为什么必须带 ──
+ * 宏观数据发布延迟且会被修订。CPI 说的是 8 月，但到 9 月中才公布；
+ * 少了这个时间，模型就会拿「9 月才发布的 8 月数据」去解释「8 月的行情」，那是前视偏差。
+ *
+ * ── 搜索为什么只认确定的匹配 ──
+ * 序列名相似度很容易误判（CPIAUCSL 与 CPILFESL 只差几个字母，一个是整体一个是核心）。
+ * 所以模糊命中时不猜，而是把候选列出来让模型按 key 选——猜错一个序列，整段分析都是错的。
  */
 import { z } from "zod";
 import { message } from "../contracts/index.js";
@@ -15,8 +21,12 @@ import { fieldNotes, isoDate, oneLine, provenanceOf, roomIn, shownOf } from "./t
 type Meta = SeriesMeta;
 type Observation = SeriesObservation;
 /**
- * How a change is written for each unit kind: a difference in percentage points for percents, a
- * difference in index points for index differences, and a percent change for levels.
+ * 不同单位种类下，变化量该怎么写。三种情况必须分开：
+ * - 本身是百分比的值（如失业率）：变化写百分点差（4.2% → 4.5% 是 +0.3 个百分点，不是 +7%）。
+ * - 指数类（如 PMI）：变化写点数差。
+ * - 水平值：变化写百分比。
+ *
+ * 混用会差出上百倍，而数字本身看着都像模像样——这是宏观分析里最容易出的错。
  */
 const DIFFERENCES: Record<string, string> = {
   percent: "percentage points",
@@ -103,7 +113,7 @@ export function macroSeriesTool(macro: MacroSeries) {
     }),
     output: z.union([OBSERVATIONS, CANDIDATES]),
     async run({ series, periods, end }, { signal }) {
-      // Resolve the series: a key is used as given; a search must give one certain match.
+        // 解析序列：给的如果是 key 就直接用；给的是名字就得搜，而且必须搜出确定的唯一匹配。
       let key: string;
       if (/^(series:)?[a-z0-9_]+(\.[a-z0-9_]+)+$/.test(series)) key = bare(series);
       else {
@@ -111,7 +121,8 @@ export function macroSeriesTool(macro: MacroSeries) {
         const found = search.data;
         const wanted = series.toLowerCase();
         const exact = found.filter((meta) => meta.name.toLowerCase() === wanted || bare(meta.key) === wanted);
-        // Only an exact name or key is certain; a lone fuzzy result is offered, not assumed.
+        // 只有名字或 key 完全一致才算确定。模糊搜索只搜出一条也不算数——
+        // 那可能只是「库里只有一个相似的」，不是同一个东西。
         const chosen = exact.length === 1 ? exact[0] : undefined;
         if (!found.length)
           throw new ToolRefusalError(`No series matched "${series}". Try another name or a broader term.`);
@@ -192,8 +203,8 @@ export function macroSeriesTool(macro: MacroSeries) {
       const rows = [...answer.periods].reverse().map((o) => {
         const known = o.known_from ? `, known from ${o.known_from.slice(0, 10)}` : "";
         const value = o.value !== null ? String(o.value) : `no value${o.status ? ` (${o.status})` : ""}`;
-        // A component's band goes after the value, not inside its name: each row then reads
-        // name / value / band in the same order, so the bands line up to scan.
+        // 分项的分档写在数值后面，不塞进名字里：这样每一行都是「名称/数值/分档」同一顺序，
+        // 分档那一列能对齐着一眼扫下来。
         const band = o.rating ? `  ${o.rating}` : "";
         return `${o.label}: ${value}${band}${known}${o.evidence ? ` (${o.evidence})` : ""}${o.notes && o.value === null ? `; ${o.notes}` : ""}`;
       });
@@ -213,12 +224,12 @@ export function macroSeriesTool(macro: MacroSeries) {
 }
 
 /**
- * The latest period against the one before it and the same period a year earlier, chosen by date first;
- * a period that is missing or has no value makes that comparison unavailable.
+ * 最新一期与前一期、以及去年同期的对比，先按日期选期次；缺期次或没有值的项，这个对比就标为不可用。
  *
- * Only dated periods count. A series may carry rows that are not periods of the series — a sentiment
- * index's components and reference points are rows too — and taking the last row as "the latest" would
- * compare a total against whichever component happened to be written last.
+ * ── 为什么只认带日期的期次 ──
+ * 一条序列里可能混着不是「期次」的行：比如情绪指数的各个分项、参考点，它们也是行。
+ * 如果简单取「最后一行」当最新，就会拿总数去和某个恰好最后写入的分项比，得出荒谬的结论。
+ * 所以先按「有没有日期」过滤，再按日期排序，而不是按行序。
  */
 function latestLine(observations: Observation[], kind: string): string {
   const dated = observations.filter((o) => o.period.kind === "day" || o.period.kind === "month" ||
