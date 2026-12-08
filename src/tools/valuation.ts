@@ -1,8 +1,16 @@
 // Copyright 2026 Tauric Research
 // SPDX-License-Identifier: Apache-2.0
 /**
- * Valuation: a discounted cash flow from a company's profile and cash flow statement (referenced whole)
- * or figures given directly, and its multiples against named peers.
+ * 估值：一是现金流折现（输入可以是引用的公司简介与现金流量表，也可以直接给数字），
+ * 二是与指定同业做倍数比较。
+ *
+ * ── 为什么现金流折现的输入要求「整份引用」 ──
+ * 只引用片段等于让模型自己从表里挑数、自己对齐口径。整份引用后，
+ * 工具能自己找到「经营现金流」和「资本支出」那两行，并按自己的规则算，不依赖模型挑得对不对。
+ *
+ * ── 为什么每个假设都要记下来 ──
+ * 折现结果完全由假设决定。同样的公司，永续增长率差 0.5 个点，估值能差三成。
+ * 所以 used 里逐条记「这个数从哪来」，读者才能判断这个估值信不信得过。
  */
 import { z } from "zod";
 import { round } from "../compute/series.js";
@@ -99,7 +107,8 @@ export function dcfTool() {
         throw new ToolRefusalError("profile must be a profile result, referenced whole");
       const facts = profile?.data.facts ?? {};
       const fact = (name: string) => (typeof facts[name] === "number" ? (facts[name] as number) : undefined);
-      // Market values and cash flows must be in one currency.
+      // 市值和现金流必须在同一币种。跨币种直接相除，等于假设汇率恒为 1，结果毫无意义。
+      // 遇到不一致时直接拒绝，并告诉模型「请用交易币种直接给我自由现金流和净负债」。
       const currency = profile?.data.currency ?? null;
       const reported = typeof facts.financial_currency === "string" ? facts.financial_currency : undefined;
       if (currency && reported && reported !== currency) {
@@ -108,7 +117,7 @@ export function dcfTool() {
         );
       }
 
-      // The base: given, or operating cash flow less capital expenditure from the statement.
+      // 基期自由现金流：优先用调用方直接给的；没给就从现金流量表里算「经营现金流 − 资本支出」。
       let base = input.base_fcf;
       let interest: number | undefined;
       if (base !== undefined) used.push({ name: "base free cash flow", value: base, from: "given" });
@@ -129,7 +138,8 @@ export function dcfTool() {
             `the statement lacks ${operating ? "capital expenditure" : "operating cash flow"}; give base_fcf instead`,
           );
         }
-        // Capital expenditure is a payment: whichever sign it is filed with, it reduces the flow.
+        // 资本支出是支出，无论报表里用什么符号记的，都要从现金流里减掉。
+        // 所以取绝对值再减——有的公司记成负数，有的记成正数，不能信任符号。
         base = (operating.value as number) - Math.abs(capex.value as number);
         used.push(
           { name: operating.line, value: operating.value as number, from },
@@ -149,7 +159,7 @@ export function dcfTool() {
           );
       }
 
-      // The discount rate: given, or the WACC of the inputs with the profile's market values as weights.
+      // 折现率：优先用直接给的；没给就按 WACC 算，权重取公司简介里的市值与债务。
       let wacc: Wacc | null = null;
       let discount: number;
       if ("rate_pct" in input.discount) discount = input.discount.rate_pct;
@@ -162,7 +172,9 @@ export function dcfTool() {
         if ("error" in derived) throw new ToolRefusalError(derived.error);
         wacc = derived;
         discount = derived.wacc_pct;
-        // Operating cash flow is after interest: adding back the after-tax interest makes it the flow to the firm.
+        // 经营现金流是「已扣利息」之后的数（属于股东口径）。
+        // 而 WACC 折现的是「企业整体」的现金流，所以要把税后利息加回去，两边口径才一致。
+        // 这一步容易被漏掉，漏了会把企业价值低估一截。
         if (base !== undefined && interest !== undefined) {
           const addBack = interest * (1 - input.discount.tax_rate_pct / 100);
           base += addBack;
@@ -325,7 +337,7 @@ export function compsTool(profiles: Profiles) {
       };
       const rows = (Object.keys(MULTIPLES) as Multiple[]).map((multiple) => {
         const own = multipleOf(first.value.data, multiple);
-        // A multiple at or below zero (a loss, negative book) says nothing about value.
+        // 倍数小于等于零（亏损、净资产为负）时不能用：那不是一个「便宜」的信号，而是分母没意义。
         const values = answers
           .slice(1)
           .map(({ name, answer }) => ({ name, value: multipleOf(answer.data, multiple) }))
