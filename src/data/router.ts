@@ -1,11 +1,24 @@
 // Copyright 2026 Tauric Research
 // SPDX-License-Identifier: Apache-2.0
 /**
- * Builds each capability from the routing table and the providers that implement it. A call goes to
- * the first provider in the chain; the next is asked only when one could not answer for reasons that
- * are not about the market (it does not cover the request, was unreachable, busy, out of quota, or
- * refused the key). An answer, even an empty or partial one, is returned as it came, and `no_data` or
- * `invalid` from any provider ends the call. Every answer names its provider and what failed before it.
+ * 按路由表把「能力」装配成「可调用的函数」，并在多个源之间做回退。
+ *
+ * ── 回退规则的核心：区分「源的问题」和「市场的问题」──
+ * 只有源的问题才往下试（不覆盖、连不上、忙、没配额、凭据被拒）。
+ * 一旦某个源给出答案——哪怕是空答案或部分答案——就原样返回，不再继续。
+ *
+ * 为什么这条线要划在这里：如果某个源明确说「这只票没有数据」，那是关于市场的事实，
+ * 换个源问一遍也是白问；更糟的是，不同源对「有没有数据」的判断可能不一致，
+ * 回退会让同一个问题两次得到不同答案。反过来，源自己挂了跟标的无关，
+ * 当然该换个源再试。
+ *
+ * 所以 no_data 和 invalid 直接终止整条链，其余六种错误继续往下。
+ *
+ * ── 每个答案都带两样东西 ──
+ * 1. 谁给的（source）。
+ * 2. 在它之前谁失败了（after + notes），作为一句提示进模型上下文。
+ *    为什么要留这个痕迹：用户看到「数据来自 Yahoo」，而实际上 Tauric 先失败过，
+ *    这件事在排查问题和评估数据质量时很重要，不能悄悄吞掉。
  */
 import { errorText, message, NOTICE } from "../contracts/index.js";
 import {
@@ -19,7 +32,10 @@ import {
 import { DataError, type DataErrorKind, LISTING_STATE_CODES } from "./errors.js";
 import { type ProviderName, ROUTES } from "./routes.js";
 
-/** Kinds after which the next provider is asked. */
+/**
+ * 这六类错误表示「问题出在源这一侧」，可以换下一个源再试。
+ * 故意不含 no_data 和 invalid：那两个是关于市场或请求本身的事实，换源也没用。
+ */
 const NEXT: ReadonlySet<DataErrorKind> = new Set([
   "unsupported",
   "unavailable",
@@ -30,12 +46,13 @@ const NEXT: ReadonlySet<DataErrorKind> = new Set([
 ]);
 
 /**
- * Methods that answer for several instruments at once: an instrument the source could not answer for,
- * for a reason that sends one call on, is asked of the sources after it.
+ * 批量方法（现在只有 quotes.many）：一次问多个标的，可能部分成功。
+ * 那些因为「源的问题」没答上来的标的，会单独挑出来去问后面的源。
+ * 为什么单独处理：整批回退会把已成功的那部分也重查一遍，浪费配额。
  */
 const BATCHES: ReadonlySet<string> = new Set(["quotes.many"]);
 
-/** Each capability's name as a sentence starts it. */
+/** 各能力的中文/英文显示名，用在「数据源未配置」「需要密钥」这类提示里。 */
 export const CAPABILITY_LABELS: { readonly [Name in Capability]: string } = {
   quotes: "Quotes",
   priceHistory: "Price history",
@@ -96,7 +113,7 @@ export function route(providers: Providers, { keyFix }: { keyFix?: KeyFix } = {}
   return { capabilities: capabilities as Capabilities, available };
 }
 
-/** The capability's methods, each tried along the chain. */
+/** 把一个能力的每个方法都包成「沿链尝试」的版本，调用方拿到的是普通函数。 */
 function chained(capability: Capability, chain: readonly Link[], keyFix: KeyFix | undefined): unknown {
   return Object.fromEntries(
     (METHODS[capability] as readonly string[]).map((method) => [
@@ -113,7 +130,8 @@ async function call(
   args: unknown[],
   keyFix: KeyFix | undefined,
 ): Promise<Sourced<unknown>> {
-  // The providers that serve this method: one may serve a capability's other methods only.
+  // 先筛出「实现过这个方法」的源。一个源可能只实现了某个能力的部分方法
+  // （比如能取日报价但不能取分钟线），不筛的话会在调用时崩在没定义的函数上。
   const serving = chain.filter((link) => link.implementation[method]);
   if (!serving.length) {
     throw new DataError(
@@ -127,6 +145,9 @@ async function call(
       },
     );
   }
+  // 取消信号从参数里取（约定是最后一个参数）。
+  // 为什么从这里抠而不是单独传：为了让能力方法的签名保持普通函数形状，
+  // 上层调用时不用关心「链」这回事。
   const signal = (args.at(-1) as { signal?: AbortSignal } | undefined)?.signal;
   const failed: { source: string; error: DataError }[] = [];
   for (const [index, { source, implementation, syncs }] of serving.entries()) {
@@ -135,7 +156,11 @@ async function call(
     try {
       data = await fn.apply(implementation, args);
     } catch (error) {
-      // A cancelled call goes no further down the chain.
+      // 三种情况不往下试：
+      // 1. 不是 DataError（说明是代码 bug，不该被回退掩盖）。
+      // 2. 错误类型不在「源的问题」这六类里（比如 no_data，换源也没用）。
+      // 3. 已经取消了（用户不想等了，再去试下一个源纯属浪费）。
+      // 抛出去时把前面失败的记录拼进去，保证信息不丢。
       if (!(error instanceof DataError) || !NEXT.has(error.kind) || signal?.aborted) {
         throw failed.length && error instanceof DataError ? after(failed, error) : error;
       }
@@ -157,7 +182,9 @@ async function call(
         )
       : answer;
   }
-  // Every provider failed for reasons of its own: all of them are said, the last one's kind decides.
+  // 全都失败了：把所有原因连起来说，错误类型以最后一个为准。
+  // 为什么取最后一个：链是按优先级排的，最后一个常常是「最通用」的那个源，
+  // 它的失败原因更能代表整体状况（前面的可能只是没配置或没覆盖）。
   const last = failed.at(-1) as { source: string; error: DataError };
   if (failed.length === 1) throw last.error;
   throw new DataError(last.error.kind, failed.map(attempt).join("; "), {
@@ -168,8 +195,10 @@ async function call(
 }
 
 /**
- * A batch with the instruments its source could not answer for asked of the sources after it. What
- * they answer joins the batch, named by its source; what none could answer keeps every reason.
+ * 批量答案的补问：把第一批源没答上来的标的，拿去问后面的源。
+ *
+ * 补上来的结果会标上它自己的来源（同一次调用里可能出现「一半来自长桥、一半来自雅虎」）。
+ * 都补不上的那些，保留两个源各自的原因，让人看得见失败是怎么一路下来的。
  */
 async function completed(
   answer: Sourced<QuoteBatch>,
