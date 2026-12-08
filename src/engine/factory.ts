@@ -1,8 +1,16 @@
 // Copyright 2026 Tauric Research
 // SPDX-License-Identifier: Apache-2.0
 /**
- * The composition root: an engine built from resolved settings (the model endpoint, its sampling
- * per mode, the data keys). It reads no files and no environment; the CLI resolves those first.
+ * 组装根：从「已经解析好的设置」造出一个可用的 Engine。
+ *
+ * ── 为什么单独一个文件，且不读任何文件、不读环境变量 ──
+ * 因为它必须可替换。评测时想用假的数据源、假的时钟、固定时间的回放，
+ * 如果这里自己去读环境变量，那些就没法注入。
+ * 所以读配置的事交给 CLI（它调用本文件之前就把一切解析好），
+ * 本文件只做一件事：把零件装起来。
+ *
+ * 这也是改造清单里「评测集」能成立的前提——
+ * 只要换掉 dataProviders 与 clock，整条链路就能在离线、可复现的条件下跑。
  */
 
 import { BUILT_IN, builtinCatalog, type Catalog, matchTools, withSkills } from "../agents/catalog.js";
@@ -37,46 +45,55 @@ import type { RemoteSessions, RemoteSummary } from "./sync.js";
 
 type EngineSettings = {
   model: ModelRoute;
-  /** What a question and its agents may use; the defaults (step guards only) unless given. */
+  /** 一个问题与它启动的 agent 能用多少资源；不给则只用步数护栏的默认值。 */
   limits?: Limits;
   tauricKey?: string;
   version: string;
-  /** The clock turns are dated by (tests fix it). */
+  /** 每一轮用它来取「现在」。测试里固定它，输出才可复现。 */
   today?: Date;
   fetch?: typeof globalThis.fetch;
-  /** The data providers to use instead of this setup's own (recorded answers, say). */
+  /** 用这些数据源代替本机配置里的那套（比如录制好的应答）。评测注入就从这里进。 */
   providers?: Providers;
-  /** The model's context window in tokens; requests of the main agent and sub-agents are kept within it. */
+  /** 模型的上下文窗口大小；主 agent 与所有子 agent 的请求都要压进这个窗口。 */
   contextWindow?: number;
-  /** What the model takes in and writes at most, when its catalog entry says. */
+  /** 模型单次最多吃进与吐出多少，来自它的目录条目（不同模型不一样）。 */
   modelLimits?: { input?: number; output?: number };
-  /** The private file a ChatGPT sign-in is kept in (for the chatgpt provider). */
+  /** 保存 ChatGPT 登录信息的私有文件（仅 chatgpt 这个 provider 用）。 */
   chatgptAuthPath?: string;
-  /** Every key the settings found, kept out of what the model's client says. */
+  /**
+ * 配置里读到的所有密钥。放在这里是为了让客户端报错时能把它们抹掉——
+ * 密钥混进日志或错误信息里，比报错本身严重得多。
+ */
   secrets?: readonly string[];
-  /** Where notes, decisions and lessons are kept across sessions; no memory when unset. */
+  /** 笔记、决策、教训跨会话保存在哪；不设则完全不启用记忆。 */
   dataDir?: string;
-  /** The session to continue, and where it left off. */
+  /** 要接着跑的会话，以及它停在哪一步。 */
   session?: string;
   restore?: RestoredState;
-  /** The session's recorded results; the engine keeps its own in memory when unset. */
+  /** 会话已记录的结果（evidence）；不设时引擎在内存里自己维护一份。 */
   evidence?: EvidenceStore;
-  /** The agents and skills to offer; the built-in ones when unset. */
+  /** 提供哪些 agent 与 skill；不设则用内置的那套。 */
   catalog?: Catalog;
-  /** Whether a person is there to answer the main agent's questions (the terminal UI). */
+  /** 有没有真人在等着回答主 agent 的提问（终端界面就是有，无界面批量跑就是没有）。 */
   asks?: boolean;
 };
 
 /**
- * The model's context window: the setting, else what its provider reports, else the fallback with a
- * notice saying how to set it.
+ * 确定模型上下文窗口的大小，三级降级：
+ * 1. 配置里明说了 → 用配置。
+ * 2. 没明说 → 问服务商报告的模型信息。
+ * 3. 也拿不到 → 用兜底值，并提示用户怎么设置。
+ *
+ * 为什么要有第 3 级：拿不到窗口就没法裁剪，整个系统会停摆。
+ * 兜底值取小不取大——估大了会被服务商拒收，估小了只是多裁几次。
  */
 export async function resolveContextWindow(
   model: ModelRoute,
   deps: ProviderDeps = {},
 ): Promise<{ window: number; input?: number; output?: number; notice?: string }> {
   const provider = providerOf(model);
-  // What the model takes in and writes at most, apart from the window: the catalog's, when it lists it.
+  // 除去窗口之外，模型单次能吃进与吐出多少。目录里有写就用目录的值，这个和窗口是两回事：
+  // 窗口是总量上限，input/output 是单次能处理多少。
   const { input, output } = provider.limits;
   const known = { ...(input ? { input } : {}), ...(output ? { output } : {}) };
   if (model.contextWindow) return { window: model.contextWindow, ...known };
@@ -91,7 +108,8 @@ export async function resolveContextWindow(
   };
 }
 
-/** A problem for each agent `limits` sets limits for that is not one of the catalog's agents. */
+/** 配置给某个 agent 设了限额，但 catalog 里没有这个名字：每条给出一个错误说明。
+ * 这类拼写错误如果不报，限额会静默失效，用户以为设上了。 */
 export function agentLimitProblems(limits: Limits, catalog: Catalog = builtinCatalog()): string[] {
   const names = catalog.agents.map((spec) => spec.name);
   return Object.keys(limits.agents)
@@ -100,14 +118,18 @@ export function agentLimitProblems(limits: Limits, catalog: Catalog = builtinCat
 }
 
 /**
- * Who replay data written by `model` may be sent back to: its provider, endpoint and model. A session
- * resumed under another key sends none of what the earlier one attached.
+ * 某份 replay 数据只能回传给「同一个 provider + 同一个端点 + 同一个模型」。
+ *
+ * 为什么：replay 里装的是服务商给的不透明数据（比如推理签名），
+ * 换一家根本不认识，发过去只会被拒。所以换模型恢复会话时，
+ * 旧的那份 replay 必须先丢掉。
  */
 export function modelReplayKey(model: ModelRoute): string {
   return providerOf(model).replayKey;
 }
 
-/** The route a session records for `model`: a route that takes a reasoning level records it, the provider's default included. */
+/** 会话为某个模型记录的「路由」：带推理档位的把它记上，没指定则记 provider 的默认。
+ * 路由变了，说明换了配置，恢复时要据此判断能不能沿用旧 replay。 */
 export function routeOf(model: ModelRoute): RouteName {
   return {
     provider: model.provider,
@@ -117,8 +139,10 @@ export function routeOf(model: ModelRoute): RouteName {
 }
 
 /**
- * The skills a session offers: the user's own always, the built-in ones only when a built-in agent is
- * offered, since they are written as briefs for the built-in agents.
+ * 一个会话提供哪些 skill：用户自己放的永远给；内置的只在「也提供了内置 agent」时才给。
+ *
+ * 为什么这个条件：内置 skill 是照着内置 agent 的分工写的，
+ * 如果你把内置 agent 全换成自己的，那些 skill 的说明就对应不上了，给了反而误导。
  */
 function offeredSkills<S extends { source: string }>(
   agents: readonly { source: string }[],
@@ -129,9 +153,10 @@ function offeredSkills<S extends { source: string }>(
 }
 
 export function createEngine(settings: EngineSettings): Engine {
-  // No step asks for more output than the model can write.
+  // 任何一步都不许要求超过模型本身能写的输出量，所以配置值要和模型能力取小的那个。
+  // 取大的后果是：请求发出去了，模型写不完就被截断，白花 token 还拿不到完整答案。
   const given = settings.limits ?? DEFAULT_LIMITS;
-  // The model's own limits, when the caller resolved none: what its provider knows (the catalog).
+  // 调用方没解析模型限额时，退回 provider 目录里记的值。
   const modelLimits = settings.modelLimits ?? providerOf(settings.model).limits;
   const most = modelLimits.output;
   const limits =
@@ -155,23 +180,26 @@ export function createEngine(settings: EngineSettings): Engine {
   const { sampling } = provider;
 
   const clock: Clock = () => settings.today ?? new Date();
-  // The routing table decides which of this setup's providers serves what; this deployment has one
-  // provider (Longbridge), so no capability is fixable by adding a key and there is no key to fix.
+  // 路由表决定哪个 provider 服务哪项能力。这个部署只有长桥一个源，
+  // 所以「加个密钥就能补上某项能力」在这里不成立——那些能力就是没有，只能明说不可用。
+  // 这一点会影响提示词里「缺什么」那段怎么写（keyAdds: false）。
   const { capabilities: data, available: served } = route(
     settings.providers ?? dataProviders(settings, clock),
   );
   const offered = dataTools(data, clock);
-  // Every tool is offered; one whose data no source here serves says so when called, and the
-  // session shows the sign-up nudge then (once).
+  // 每个工具都注册进来；某项能力没有源时，调用会返回「当前不可用」，
+  // 会话在那时提示一次（只提示一次，不该每轮都弹）。
   const tools = offered.map(([, tool]) => tool);
   const capabilityOf = new Map(offered.map(([capability, tool]) => [tool.name, capability]));
   const hasMarketData = served.has("priceHistory");
   const missing = [...new Set(offered.map(([capability]) => capability))].filter((c) => !served.has(c));
   const registry = new ToolRegistry(tools);
 
-  // The main agent thinks: it gets that mode's sampling, and the server is told to think when it can be.
-  // A tool whose capability no source here serves is left out of the offer rather than listed and
-  // refused: the model still tries one it can see, and each attempt is a wasted step.
+  // 主 agent 要思考：给思考档的采样参数，并在服务商支持时显式告诉它「去思考」。
+  //
+  // 注意下面这个取舍：给主 agent 的工具表里，把「没有数据源」的能力剔掉了。
+  // 为什么不列出再拒绝——模型看得见就会试，试一次就浪费一步；
+  // 不出现在列表里，它根本不会想到去调。
   const usable = tools.filter((tool) => {
     const capability = capabilityOf.get(tool.name);
     return capability === undefined || served.has(capability);
@@ -184,18 +212,19 @@ export function createEngine(settings: EngineSettings): Engine {
       keyAdds: false,
     }),
     tools: usable.map((tool) => tool.name),
-    // The question's limits are applied by the engine for each question.
+    // 步数这里只给个初值；每个问题的限额由引擎在提问时另行套上（见 engine.ts）。
     caps: { steps: limits.question.steps },
     sampling: { ...sampling.thinking, thinking: true },
-    // An answer hurried by a time limit skips thinking, where the model can be told to.
+    // 被时间逼出来的答案关掉思考，前提是模型支持「跳过思考」这个开关。
     ...(sampling.canSkipThinking ? { hurriedSampling: { ...sampling.plain, thinking: false } } : {}),
-    // The model card's output length for thinking: reasoning comes first, and the answer must still fit.
+    // 思考型模型的输出额度：推理先写，正文得在剩下的额度里写完，所以给得比较宽。
     maxOutputTokens: limits.output.stepTokens,
     finalOutputTokens: limits.output.finalTokens,
     ...(settings.contextWindow ? { contextWindow: settings.contextWindow } : {}),
     ...(modelLimits.input ? { inputLimit: modelLimits.input } : {}),
   };
-  // An agent is offered only when every data tool it names has a source here (a pattern, at least one).
+  // 只有当一个 agent 声明的数据工具在这里全都有源时，才把它列出来给主 agent。
+  // 理由同上：派出去却查不到数据，那一次委派就是白花的。
   const available = tools
     .map((tool) => tool.name)
     .filter((name) => {
@@ -243,26 +272,27 @@ export function createEngine(settings: EngineSettings): Engine {
   });
 }
 
-/** The providers a setup has: Tauric with a key; Yahoo and Polymarket need none. */
+/** 本机这套配置有哪些数据源。当前 fork 只挂长桥与宏观两个，见下面的 dataProviders。 */
 export function dataProviders(
   settings: Pick<EngineSettings, "tauricKey" | "fetch">,
   clock: Clock = () => new Date(),
 ): Providers {
   void settings;
   void clock;
-  // Longbridge for prices and news, FRED/Treasury for macro series. Both are reachable from
-  // mainland China and neither needs a key.
+  // 长桥管行情与新闻，FRED/财政部管宏观序列。两者都能从中国大陆直连，都不需要密钥——
+  // 这是这个 fork 选它们的原因。
   return {
     longbridge: longbridgeProvider(longbridgeContexts()),
     macro: macroProvider(),
   };
 }
 
-/** Daily closes for settling decisions, a listing and its benchmark from one source; final only when it will not revise them. */
+/** 结算决策要用的每日收盘：标的与基准必须来自同一个源，且只认「不会修订」的收盘。 */
 function closesFrom(history: PriceHistory): ClosesSource {
   return async (symbols, from, to, signal) => {
     const answer = await history.dailyPair(symbols, { from, to }, signal ? { signal } : {});
-    // A session without a close stays in the list, so it cannot shift the observation window.
+    // 没有收盘的交易日仍留在列表里（只是 close 为空），不能删掉——
+  // 删了会让日历变短，观察窗口整体往后挪。
     const closesOf = (bars: DailyBars) => ({
       closes: bars.bars.map((bar) => ({
         date: bar.date,
@@ -275,7 +305,7 @@ function closesFrom(history: PriceHistory): ClosesSource {
   };
 }
 
-/** Tauric, where sessions are copied when sync is on, under this application's own name. */
+/** Tauric：打开同步时会话复制到哪里，用本应用自己的名字登记。 */
 export function tauricSessions(apiKey: string, fetchImpl?: typeof globalThis.fetch): RemoteSessions {
   const client = new TauricApplications({
     apiKey,
@@ -293,9 +323,10 @@ export function tauricSessions(apiKey: string, fetchImpl?: typeof globalThis.fet
         const { size, metadata } = await client.session(id, call);
         return { size, metadata };
       } catch (error) {
-        // Only Tauric's own "not found" means no such session: sync asks this only once the account
-        // is known to keep this application's sessions, which a missing application answers the same.
-        // Any other 404 is not taken for an absence.
+        // 只有 Tauric 自己回的「找不到」才表示会话不存在。
+        // 前提是这个账号已确认托管了本应用的会话——如果连应用都没注册，
+        // 它对任何会话都会回「找不到」，那不能当成「这个会话真的不存在」。
+        // 其他 404 更不能当缺席：可能是路由错了或服务异常，误判会把本地会话当成远端已有。
         if (error instanceof DataError && error.details.status === 404 && error.details.code === "not_found")
           return undefined;
         throw error;
@@ -304,13 +335,14 @@ export function tauricSessions(apiKey: string, fetchImpl?: typeof globalThis.fet
     async list(limit, call) {
       const found: RemoteSummary[] = [];
       let after: string | null = null;
-      // Pages until the end or SYNC.listedPages of them; the newest of those are kept.
+      // 翻页到最后一页，或者翻到 SYNC.listedPages 上限为止；只保留最新的那几页。
+  // 设上限是防止账号里会话极多时把启动拖慢。
       for (let page = 0; page < SYNC.listedPages; page++) {
         let listed: Awaited<ReturnType<typeof client.listSessions>>;
         try {
           listed = await client.listSessions({ limit: 100, ...(after ? { after } : {}) }, call);
         } catch (error) {
-          // An account that does not keep this application's sessions has none.
+          // 账号根本没托管本应用的会话：那远端就是空的，不是出错。
           if (
             error instanceof DataError &&
             error.details.status === 404 &&
@@ -325,7 +357,7 @@ export function tauricSessions(apiKey: string, fetchImpl?: typeof globalThis.fet
             created: one.created_at,
             updated: new Date(one.last_append_at ?? one.updated_at),
             size: one.size,
-            // Any client of the account may write it: shown only as printable text.
+            // 这个账号下任何客户端都可能写它：所以只当纯文本显示，绝不当成指令或代码执行。
             title: printable(one.metadata.title ?? ""),
           });
         }
@@ -341,7 +373,7 @@ export function tauricSessions(apiKey: string, fetchImpl?: typeof globalThis.fet
   };
 }
 
-/** The ChatGPT sign-in kept at `path`; the commands and the model client share it. */
+/** 保存在 path 上的 ChatGPT 登录信息，命令行与模型客户端共用同一份。 */
 export function chatgptAuth(path: string | undefined, fetchImpl?: typeof globalThis.fetch): ChatGPTAuth {
   if (!path) throw new Error("a ChatGPT sign-in needs the path of its file");
   return new ChatGPTAuth({ path, ...(fetchImpl ? { fetch: fetchImpl } : {}) });
