@@ -1,0 +1,72 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="680" viewBox="0 0 680 470" role="img" aria-label="证据登记把一条数据拆成两份：完整 payload 存证据库并编号，模型只看到带编号的短文本">
+  <title>证据登记把一条数据拆成两份</title>
+  <desc>工具返回的完整 payload 连同出处、日期、口径存入证据库并分配编号 e7；模型只看到带 [e7] 的预览文本。计算按编号取完整数据，答案按编号生成来源清单。</desc>
+  <style>
+    :root {
+      --fg: #1f2328; --muted: #59636e; --border: #d0d7de; --panel: #f6f8fa;
+      --blue-bg: #ddf4ff; --blue-bd: #54aeff; --blue-fg: #0969da; --blue-sub: #0550ae;
+      --green-bg: #dafbe1; --green-bd: #4ac26b; --green-fg: #1a7f37; --green-sub: #116329;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --fg: #e6edf3; --muted: #9198a1; --border: #3d444d; --panel: #161b22;
+        --blue-bg: #122d44; --blue-bd: #388bfd; --blue-fg: #79c0ff; --blue-sub: #a5d6ff;
+        --green-bg: #12261a; --green-bd: #3fb950; --green-fg: #7ee787; --green-sub: #aff5b4;
+      }
+    }
+    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }
+    .th { font-size: 14px; font-weight: 500; }
+    .ts { font-size: 12px; font-weight: 400; }
+    .txt { fill: var(--fg); }
+    .sub { fill: var(--muted); }
+    .arr { fill: none; stroke: var(--muted); stroke-width: 1.5; marker-end: url(#arrowhead); }
+    .dash { fill: none; stroke: var(--muted); stroke-width: 1.2; stroke-dasharray: 4 4; }
+    .box { fill: var(--panel); stroke: var(--border); stroke-width: 1; }
+  </style>
+  <defs>
+    <marker id="arrowhead" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M2 1L8 5L2 9" fill="none" stroke="var(--muted)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+    </marker>
+  </defs>
+
+  <text class="th txt" x="40" y="28">证据登记：把一条数据拆成两份</text>
+  <text class="ts sub" x="640" y="28" text-anchor="end">完整数据留在程序里，模型只看到编号</text>
+
+  <rect x="140" y="48" width="400" height="56" rx="8" fill="var(--blue-bg)" stroke="var(--blue-bd)" stroke-width="0.5"/>
+  <text class="th" x="340" y="68" text-anchor="middle" fill="var(--blue-fg)">工具返回 payload</text>
+  <text class="ts" x="340" y="88" text-anchor="middle" fill="var(--blue-sub)">252 根日线 + 出处 / 口径 / 数据日期</text>
+
+  <line class="arr" x1="340" y1="104" x2="340" y2="120"/>
+  <text class="ts sub" x="352" y="120">publish() 登记</text>
+  <path class="arr" d="M300 124 L185 148"/>
+  <path class="arr" d="M380 124 L495 148"/>
+
+  <rect x="40" y="150" width="280" height="104" rx="8" fill="var(--blue-bg)" stroke="var(--blue-bd)" stroke-width="0.5"/>
+  <text class="th" x="180" y="176" text-anchor="middle" fill="var(--blue-fg)">证据库：e7</text>
+  <text class="ts" x="180" y="200" text-anchor="middle" fill="var(--blue-sub)">完整 payload + provenance</text>
+  <text class="ts" x="180" y="222" text-anchor="middle" fill="var(--blue-sub)">+ inputs（计算血缘）</text>
+  <text class="ts" x="180" y="242" text-anchor="middle" fill="var(--blue-sub)">程序持有，不进上下文</text>
+
+  <rect x="360" y="150" width="280" height="104" rx="8" fill="var(--green-bg)" stroke="var(--green-bd)" stroke-width="0.5"/>
+  <text class="th" x="500" y="176" text-anchor="middle" fill="var(--green-fg)">模型看到的文本</text>
+  <text class="ts" x="500" y="200" text-anchor="middle" fill="var(--green-sub)">头部带 [e7] 的 20 行预览</text>
+  <text class="ts" x="500" y="222" text-anchor="middle" fill="var(--green-sub)">rows 20 of 252 shown</text>
+  <text class="ts" x="500" y="242" text-anchor="middle" fill="var(--green-sub)">模型拿不到完整数组</text>
+
+  <line class="dash" x1="320" y1="202" x2="360" y2="202"/>
+  <text class="ts sub" x="340" y="278" text-anchor="middle">编号 e7 是两份副本之间唯一的连接点</text>
+
+  <rect class="box" x="40" y="296" width="280" height="76" rx="8"/>
+  <text class="th txt" x="180" y="320" text-anchor="middle">算数：calc {"ref":"e7"}</text>
+  <text class="ts sub" x="180" y="344" text-anchor="middle">程序按编号取完整 252 根算</text>
+  <text class="ts sub" x="180" y="362" text-anchor="middle">模型不抄数字、不做心算</text>
+
+  <rect class="box" x="360" y="296" width="280" height="76" rx="8"/>
+  <text class="th txt" x="500" y="320" text-anchor="middle">答案：[e7][e8]</text>
+  <text class="ts sub" x="500" y="344" text-anchor="middle">编号换成来源清单</text>
+  <text class="ts sub" x="500" y="362" text-anchor="middle">哪个源 / 哪天 / 什么口径</text>
+
+  <text class="ts sub" x="40" y="410">登记不验证数据真伪：保证「编号指向的记录存在且带出处」，不保证「记录支持那句话」。</text>
+  <text class="ts sub" x="40" y="432">所以可追溯 ≠ 已核实；提高的是可复核性与数字搬运的可靠性。</text>
+  <text class="ts sub" x="40" y="454">对应 3.1 的 R1；七次形态变换与 NVDA 全程走查见 3.5。</text>
+</svg>

@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="680" viewBox="0 0 680 322" role="img" aria-label="按执行路径是否真的需要变化，把任务分成三格：路径固定写 workflow，路径有少量分支用条件 workflow，路径取决于情况才用 agent">
+  <title>按路径不确定性划分三类任务</title>
+  <desc>路径固定的任务写 workflow；路径有少量可穷举分支的用带条件节点的 workflow；只有路径取决于具体情况、该看什么本身就是判断时，才用 agent。</desc>
+  <style>
+    :root {
+      --fg: #1f2328; --muted: #59636e; --border: #d0d7de; --panel: #f6f8fa;
+      --blue-bg: #ddf4ff; --blue-bd: #54aeff; --blue-fg: #0969da; --blue-sub: #0550ae;
+      --teal-bg: #d9f3ee; --teal-bd: #3fc6ab; --teal-fg: #0f766e; --teal-sub: #115e59;
+      --purple-bg: #f0e7ff; --purple-bd: #a371f7; --purple-fg: #6e40c9; --purple-sub: #4c2889;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --fg: #e6edf3; --muted: #9198a1; --border: #3d444d; --panel: #161b22;
+        --blue-bg: #122d44; --blue-bd: #388bfd; --blue-fg: #79c0ff; --blue-sub: #a5d6ff;
+        --teal-bg: #102a26; --teal-bd: #2ea043; --teal-fg: #7ee7d0; --teal-sub: #a8f0e2;
+        --purple-bg: #1d1a3a; --purple-bd: #8957e5; --purple-fg: #c297ff; --purple-sub: #d8bcff;
+      }
+    }
+    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }
+    .th { font-size: 14px; font-weight: 500; }
+    .ts { font-size: 12px; font-weight: 400; }
+    .ti { font-size: 11px; font-weight: 400; }
+    .sub { fill: var(--muted); }
+  </style>
+
+  <text class="th" x="40" y="28" fill="var(--fg)">判据只有一个：每次执行的路径是否真的需要不同</text>
+  <text class="ts sub" x="640" y="28" text-anchor="end">三格都能用 agent，但只有右格更好</text>
+
+  <rect x="40" y="46" width="190" height="150" rx="8" fill="var(--blue-bg)" stroke="var(--blue-bd)" stroke-width="0.5"/>
+  <text class="th" x="56" y="70" fill="var(--blue-fg)">路径固定</text>
+  <text class="ts" x="56" y="92" fill="var(--blue-sub)">写 workflow</text>
+  <text class="ti" x="56" y="116" fill="var(--blue-sub)">每日市场简报</text>
+  <text class="ti" x="56" y="136" fill="var(--blue-sub)">财务比率 · 估值区间</text>
+  <text class="ti" x="56" y="156" fill="var(--blue-sub)">批量筛股 · 组合再平衡</text>
+  <text class="ti" x="56" y="180" fill="var(--blue-sub)">更快更便宜，每次一样</text>
+
+  <rect x="245" y="46" width="190" height="150" rx="8" fill="var(--teal-bg)" stroke="var(--teal-bd)" stroke-width="0.5"/>
+  <text class="th" x="261" y="70" fill="var(--teal-fg)">路径有少量分支</text>
+  <text class="ts" x="261" y="92" fill="var(--teal-sub)">workflow + 条件节点</text>
+  <text class="ti" x="261" y="116" fill="var(--teal-sub)">财报季 / 非财报季</text>
+  <text class="ti" x="261" y="136" fill="var(--teal-sub)">有持仓 / 无持仓</text>
+  <text class="ti" x="261" y="156" fill="var(--teal-sub)">分支能穷举就够用</text>
+  <text class="ti" x="261" y="180" fill="var(--teal-sub)">最常被误判成要 agent</text>
+
+  <rect x="450" y="46" width="190" height="150" rx="8" fill="var(--purple-bg)" stroke="var(--purple-bd)" stroke-width="0.5"/>
+  <text class="th" x="466" y="70" fill="var(--purple-fg)">路径取决于情况</text>
+  <text class="ts" x="466" y="92" fill="var(--purple-sub)">才用 agent</text>
+  <text class="ti" x="466" y="116" fill="var(--purple-sub)">该看什么本身是判断</text>
+  <text class="ti" x="466" y="136" fill="var(--purple-sub)">材料反向改变问题</text>
+  <text class="ti" x="466" y="156" fill="var(--purple-sub)">要看多久没有事先定</text>
+  <text class="ti" x="466" y="180" fill="var(--purple-sub)">额度上限当安全网</text>
+
+  <text class="ts sub" x="40" y="222">左边那格交给代码流水线；本系统没有 workflow 引擎，天然只覆盖中间和右边。</text>
+  <text class="ts sub" x="40" y="244">中间那格的判据：分支能不能穷举完。穷举得完就是流程问题，不是判断问题。</text>
+
+  <path d="M40,266 H640" stroke="var(--border)" stroke-width="0.5" fill="none"/>
+  <text class="ts sub" x="40" y="288">它保证的是边界：数据从哪来、数字怎么算、结论可不可追溯、什么时候停。</text>
+  <text class="ts sub" x="40" y="310">它不保证的是路径与结论——这就是它不做回测、也不承诺「每次都对」的原因。</text>
+</svg>

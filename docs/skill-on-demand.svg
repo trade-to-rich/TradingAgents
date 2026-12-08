@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="680" viewBox="0 0 680 380" role="img" aria-label="skill 的按需加载：模型申请，代码照办">
+  <title>skill 的按需加载过程</title>
+  <desc>system 里常驻的只有清单；模型读清单自己判断，返回 use_skill 申请；本地执行后把正文作为 tool 结果回传，下一次请求模型才看到。</desc>
+  <style>
+    :root {
+      --fg: #1f2328; --muted: #59636e; --border: #d0d7de; --surface: #f6f8fa;
+      --blue-bg: #ddf4ff; --blue-bd: #54aeff; --blue-fg: #0969da; --blue-sub: #0550ae;
+      --green-bg: #dafbe1; --green-bd: #4ac26b; --green-fg: #1a7f37; --green-sub: #116329;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --fg: #e6edf3; --muted: #9198a1; --border: #3d444d; --surface: #151b23;
+        --blue-bg: #122d44; --blue-bd: #388bfd; --blue-fg: #79c0ff; --blue-sub: #a5d6ff;
+        --green-bg: #12261a; --green-bd: #3fb950; --green-fg: #7ee787; --green-sub: #aff5b4;
+      }
+    }
+    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }
+    .th { font-size: 14px; font-weight: 500; }
+    .ts { font-size: 12px; font-weight: 400; }
+    .txt { fill: var(--fg); }
+    .sub { fill: var(--muted); }
+    .box { fill: var(--surface); stroke: var(--border); stroke-width: 0.5; }
+    .arr { fill: none; stroke: var(--muted); stroke-width: 1.5; marker-end: url(#arrowhead); }
+  </style>
+  <defs>
+    <marker id="arrowhead" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M2 1L8 5L2 9" fill="none" stroke="var(--muted)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+    </marker>
+  </defs>
+
+  <text class="th txt" x="40" y="32">skill 的加载：模型申请，代码照办</text>
+
+  <rect class="box" x="40" y="44" width="600" height="56" rx="8"/>
+  <text class="th txt" x="60" y="64" dominant-baseline="central">① 每轮 system 里只有清单</text>
+  <text class="ts sub" x="60" y="84" dominant-baseline="central">名字 + 一句描述，没有正文</text>
+
+  <line class="arr" x1="340" y1="100" x2="340" y2="112"/>
+
+  <rect x="40" y="112" width="600" height="56" rx="8" fill="var(--blue-bg)" stroke="var(--blue-bd)" stroke-width="0.5"/>
+  <text class="th" x="60" y="132" dominant-baseline="central" fill="var(--blue-fg)">② 模型读清单，自己判断要用 → 返回申请</text>
+  <text class="ts" x="60" y="152" dominant-baseline="central" fill="var(--blue-sub)">tool_calls: use_skill(name="full-analysis")</text>
+
+  <line class="arr" x1="340" y1="168" x2="340" y2="180"/>
+
+  <rect x="40" y="180" width="600" height="56" rx="8" fill="var(--green-bg)" stroke="var(--green-bd)" stroke-width="0.5"/>
+  <text class="th" x="60" y="200" dominant-baseline="central" fill="var(--green-fg)">③ 本地执行：正文作为一条 role:tool 消息塞回上下文</text>
+  <text class="ts" x="60" y="220" dominant-baseline="central" fill="var(--green-sub)">长文分片，末尾附 continue: from=…；同轮已加载过的不重复给</text>
+
+  <line class="arr" x1="340" y1="236" x2="340" y2="248"/>
+
+  <rect class="box" x="40" y="248" width="600" height="56" rx="8"/>
+  <text class="th txt" x="60" y="268" dominant-baseline="central">④ 下一次请求，模型才看到正文</text>
+  <text class="ts sub" x="60" y="288" dominant-baseline="central">然后照着它做——和普通工具调用走的是同一条回路</text>
+
+  <text class="th txt" x="340" y="338" text-anchor="middle">谁决定用哪个？模型。代码只校验 name 在不在清单里（z.enum）</text>
+  <text class="ts sub" x="340" y="362" text-anchor="middle">专家例外：文件里的 skills 字段在启动时就把正文拼进它的 system</text>
+</svg>

@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="680" viewBox="0 0 680 386" role="img" aria-label="agent 超时两层处理">
+  <title>agent 超时的两层处理</title>
+  <desc>第一层让卡住的函数真停下来，有 SIGALRM、守护线程、子进程三种停法；第二层把超时回灌成模型可执行的指令并把取消信号贯穿各层。</desc>
+  <style>
+    :root {
+      --fg: #1f2328; --muted: #59636e; --border: #d0d7de; --surface: #f6f8fa;
+      --blue-bg: #ddf4ff; --blue-bd: #54aeff; --blue-fg: #0969da; --blue-sub: #0550ae;
+      --green-bg: #dafbe1; --green-bd: #4ac26b; --green-fg: #1a7f37; --green-sub: #116329;
+      --amber-bg: #fff8c5; --amber-bd: #d4a72c; --amber-fg: #9a6700; --amber-sub: #7d4e00;
+      --red-bg: #ffebe9; --red-bd: #ff8182; --red-fg: #cf222e; --red-sub: #a40e26;
+      --gray-bg: #f0f3f6; --gray-bd: #afb8c1; --gray-fg: #57606a; --gray-sub: #3d444d;
+      --teal-bg: #daf5f2; --teal-bd: #4ac7b8; --teal-fg: #0f766e; --teal-sub: #115e59;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --fg: #e6edf3; --muted: #9198a1; --border: #3d444d; --surface: #151b23;
+        --blue-bg: #122d44; --blue-bd: #388bfd; --blue-fg: #79c0ff; --blue-sub: #a5d6ff;
+        --green-bg: #12261a; --green-bd: #3fb950; --green-fg: #7ee787; --green-sub: #aff5b4;
+        --amber-bg: #2b200c; --amber-bd: #9e6a03; --amber-fg: #e3b341; --amber-sub: #f0cc7a;
+        --red-bg: #2d1315; --red-bd: #f85149; --red-fg: #ff7b72; --red-sub: #ffa198;
+        --gray-bg: #1c2128; --gray-bd: #484f58; --gray-fg: #8b949e; --gray-sub: #b1bac4;
+        --teal-bg: #0d2b28; --teal-bd: #2dd4bf; --teal-fg: #5eead4; --teal-sub: #99f6e4;
+      }
+    }
+    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }
+    .th { font-size: 14px; font-weight: 500; fill: var(--fg); }
+    .t { font-size: 13px; font-weight: 400; fill: var(--fg); }
+    .ts { font-size: 12px; font-weight: 400; fill: var(--muted); }
+    .box { fill: var(--surface); stroke: var(--border); stroke-width: 0.5; }
+    .arr { fill: none; stroke: var(--muted); stroke-width: 1.5; marker-end: url(#arrowhead); }
+  </style>
+  <defs>
+    <marker id="arrowhead" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M2 1L8 5L2 9" fill="none" stroke="var(--muted)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+    </marker>
+  </defs>
+
+  <rect x="40" y="40" width="600" height="38" rx="8" fill="var(--red-bg)" stroke="var(--red-bd)" stroke-width="0.5"/>
+  <text class="th" x="58" y="59" dominant-baseline="central" fill="var(--red-fg)">问题：一次 API 卡住 60 秒 → 180 秒总预算烧光 → 用户拿到零</text>
+  <text class="th" x="40" y="106">第一层 · 让卡住的函数真停</text>
+  <rect x="40" y="120" width="190" height="66" rx="8" fill="var(--green-bg)" stroke="var(--green-bd)" stroke-width="0.5"/>
+  <text class="th" x="135.0" y="145.0" text-anchor="middle" dominant-baseline="central" fill="var(--green-fg)">Unix 主线程</text>
+  <text class="ts" x="135.0" y="165.0" text-anchor="middle" dominant-baseline="central" fill="var(--green-sub)">SIGALRM 抛异常</text>
+  <rect x="245" y="120" width="190" height="66" rx="8" fill="var(--red-bg)" stroke="var(--red-bd)" stroke-width="0.5"/>
+  <text class="th" x="340.0" y="145.0" text-anchor="middle" dominant-baseline="central" fill="var(--red-fg)">非主线程</text>
+  <text class="ts" x="340.0" y="165.0" text-anchor="middle" dominant-baseline="central" fill="var(--red-sub)">只是不等，线程还在跑</text>
+  <rect x="450" y="120" width="190" height="66" rx="8" fill="var(--green-bg)" stroke="var(--green-bd)" stroke-width="0.5"/>
+  <text class="th" x="545.0" y="145.0" text-anchor="middle" dominant-baseline="central" fill="var(--green-fg)">子进程 / 容器</text>
+  <text class="ts" x="545.0" y="165.0" text-anchor="middle" dominant-baseline="central" fill="var(--green-sub)">超时 kill 进程</text>
+  <text class="ts" x="40" y="208">Python 没有安全强杀线程的 API——线程超时 ≠ 线程被杀</text>
+  <text class="th" x="40" y="244">第二层 · agent 比普通调用多两步</text>
+  <rect x="40" y="258" width="600" height="44" rx="8" fill="var(--blue-bg)" stroke="var(--blue-bd)" stroke-width="0.5"/>
+  <text class="t" x="58" y="280" dominant-baseline="central" fill="var(--blue-fg)">① 回灌成模型能执行的指令：RETRYABLE + 下一步怎么做</text>
+  <rect x="40" y="310" width="600" height="44" rx="8" fill="var(--blue-bg)" stroke="var(--blue-bd)" stroke-width="0.5"/>
+  <text class="t" x="58" y="332" dominant-baseline="central" fill="var(--blue-fg)">② 取消信号贯穿每层：AbortSignal.any + stallMs 看门狗</text>
+  <text class="ts" x="40" y="366">只做第一层 → 模型瞎重试；只做第二层 → 卡住的工具还在后台跑</text>
+</svg>

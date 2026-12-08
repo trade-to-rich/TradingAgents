@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="680" viewBox="0 0 680 230" role="img" aria-label="常见多 agent 拓扑">
+  <title>常见多 agent 拓扑</title><desc>按谁决定下一步划分的常见工程形态</desc>
+  <style>
+    :root { --fg:#1f2328; --muted:#59636e; --border:#d0d7de; --panel:#f6f8fa; --blue-bg:#ddf4ff; --blue-bd:#54aeff; --blue-fg:#0969da; --teal-bg:#dafbe1; --teal-bd:#4ac26b; --teal-fg:#1a7f37; --amber-bg:#fff8c5; --amber-bd:#d4a72c; --amber-fg:#9a6700; }
+    @media (prefers-color-scheme:dark){ :root{ --fg:#e6edf3; --muted:#9198a1; --border:#3d444d; --panel:#151b23; --blue-bg:#122d44; --blue-bd:#388bfd; --blue-fg:#79c0ff; --teal-bg:#0f2e1a; --teal-bd:#2ea043; --teal-fg:#56d364; --amber-bg:#2b200c; --amber-bd:#9e6a03; --amber-fg:#e3b341; } }
+    text{font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif}
+    .h{font-size:14px;font-weight:600;fill:var(--fg)} .t{font-size:13px;font-weight:600;fill:var(--fg)} .s{font-size:12px;fill:var(--muted)}
+  </style>
+  <defs><marker id="arrowhead" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M2 1L8 5L2 9" fill="none" stroke="context-stroke" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></marker></defs>
+  <text class="h" x="340" y="26" text-anchor="middle">判据：谁决定下一步</text>
+  <rect x="40" y="56" width="140" height="58" rx="10" fill="var(--blue-bg)" stroke="var(--blue-bd)" stroke-width="0.5"/>
+  <text class="t" x="110.0" y="76" text-anchor="middle" fill="var(--blue-fg)">固定流水线</text>
+  <text class="s" x="110.0" y="96" text-anchor="middle">代码决定</text>
+  <rect x="200" y="56" width="140" height="58" rx="10" fill="var(--blue-bg)" stroke="var(--blue-bd)" stroke-width="0.5"/>
+  <text class="t" x="270.0" y="76" text-anchor="middle" fill="var(--blue-fg)">角色辩论</text>
+  <text class="s" x="270.0" y="96" text-anchor="middle">代码轮次</text>
+  <rect x="360" y="56" width="140" height="58" rx="10" fill="var(--teal-bg)" stroke="var(--teal-bd)" stroke-width="0.5"/>
+  <text class="t" x="430.0" y="76" text-anchor="middle" fill="var(--teal-fg)">层级委派</text>
+  <text class="s" x="430.0" y="96" text-anchor="middle">模型派活</text>
+  <rect x="520" y="56" width="120" height="58" rx="10" fill="var(--amber-bg)" stroke="var(--amber-bd)" stroke-width="0.5"/>
+  <text class="t" x="580.0" y="76" text-anchor="middle" fill="var(--amber-fg)">群体编排</text>
+  <text class="s" x="580.0" y="96" text-anchor="middle">自由发言</text>
+  <text class="s" x="340" y="160" text-anchor="middle">不是官方标准四类；还有 blackboard / handoff / 多层 hierarchical 等形态</text>
+  <text class="s" x="340" y="192" text-anchor="middle">本文按「谁决定下一步」压缩成四类，便于记忆与选型</text>
+
+</svg>

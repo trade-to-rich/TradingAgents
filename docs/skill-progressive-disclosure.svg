@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="680" viewBox="0 0 680 312" role="img" aria-label="三级渐进披露：元数据常驻，正文触发时加载，资源按需取">
+  <title>三级渐进披露</title>
+  <desc>Level 1 元数据启动时进 system；Level 2 正文在模型判断触发时读取；Level 3 资源与脚本用到才读或执行，只有脚本输出进入上下文。</desc>
+  <style>
+    :root {
+      --fg: #1f2328; --muted: #59636e; --border: #d0d7de; --surface: #f6f8fa;
+      --blue-bg: #ddf4ff; --blue-bd: #54aeff; --blue-fg: #0969da; --blue-sub: #0550ae;
+      --green-bg: #dafbe1; --green-bd: #4ac26b; --green-fg: #1a7f37; --green-sub: #116329;
+      --amber-bg: #fff8c5; --amber-bd: #d4a72c; --amber-fg: #7d4e00; --amber-sub: #633c01;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --fg: #e6edf3; --muted: #9198a1; --border: #3d444d; --surface: #151b23;
+        --blue-bg: #122d44; --blue-bd: #388bfd; --blue-fg: #79c0ff; --blue-sub: #a5d6ff;
+        --green-bg: #12261a; --green-bd: #3fb950; --green-fg: #7ee787; --green-sub: #aff5b4;
+        --amber-bg: #2b2412; --amber-bd: #9e6a03; --amber-fg: #e3b341; --amber-sub: #f2cc60;
+      }
+    }
+    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }
+    .th { font-size: 14px; font-weight: 500; }
+    .ts { font-size: 12px; font-weight: 400; }
+    .txt { fill: var(--fg); }
+    .sub { fill: var(--muted); }
+    .arr { fill: none; stroke: var(--muted); stroke-width: 1.5; marker-end: url(#arrowhead); }
+  </style>
+  <defs>
+    <marker id="arrowhead" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M2 1L8 5L2 9" fill="none" stroke="var(--muted)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+    </marker>
+  </defs>
+
+  <text class="th txt" x="40" y="30">业界通用做法：三级渐进披露</text>
+  <text class="ts sub" x="640" y="30" text-anchor="end">用到哪层，取哪层</text>
+
+  <rect x="40" y="44" width="600" height="58" rx="8" fill="var(--blue-bg)" stroke="var(--blue-bd)" stroke-width="0.5"/>
+  <text class="th" x="60" y="66" dominant-baseline="central" fill="var(--blue-fg)">Level 1 · 元数据 —— 启动时常驻 system</text>
+  <text class="ts" x="60" y="86" dominant-baseline="central" fill="var(--blue-sub)">name + description（做什么 + 什么时候用） · 约 100 tokens / skill</text>
+
+  <line class="arr" x1="340" y1="102" x2="340" y2="114"/>
+
+  <rect x="40" y="114" width="600" height="58" rx="8" fill="var(--green-bg)" stroke="var(--green-bd)" stroke-width="0.5"/>
+  <text class="th" x="60" y="136" dominant-baseline="central" fill="var(--green-fg)">Level 2 · 正文 —— 模型判断触发时，读 SKILL.md</text>
+  <text class="ts" x="60" y="156" dominant-baseline="central" fill="var(--green-sub)">操作步骤 · 通常 &lt; 5k tokens</text>
+
+  <line class="arr" x1="340" y1="172" x2="340" y2="184"/>
+
+  <rect x="40" y="184" width="600" height="58" rx="8" fill="var(--amber-bg)" stroke="var(--amber-bd)" stroke-width="0.5"/>
+  <text class="th" x="60" y="206" dominant-baseline="central" fill="var(--amber-fg)">Level 3 · 资源 / 脚本 —— 用到才读或执行</text>
+  <text class="ts" x="60" y="226" dominant-baseline="central" fill="var(--amber-sub)">references / assets / scripts · 脚本只有输出进上下文，脚本本身不进</text>
+
+  <text class="th txt" x="340" y="276" text-anchor="middle">触发靠 description 写清 what + when；取内容靠环境（文件系统 + bash），不靠模型凭空生成</text>
+  <text class="ts sub" x="340" y="298" text-anchor="middle">这是 Anthropic Agent Skills 的做法，代表当前较有代表性的范式，不是所有框架的唯一标准</text>
+</svg>

@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="680" viewBox="0 0 680 490" role="img" aria-label="记忆量增长时，全量扫描耗时、索引检索耗时、召回噪声与上下文预算四条曲线的示意对比">
+  <title>记忆量变大，哪几件事会变难</title>
+  <desc>示意曲线：无索引的全量扫描耗时随记忆量陡升；有索引的查询耗时近乎持平；召回噪声与事实冲突概率明显上升；上下文预算是恒定的硬上限。</desc>
+  <style>
+    :root {
+      --fg: #1f2328; --muted: #59636e; --border: #d0d7de;
+      --blue: #0969da; --green: #1a7f37; --amber: #9a6700; --gray: #6e7781;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --fg: #e6edf3; --muted: #9198a1; --border: #3d444d;
+        --blue: #79c0ff; --green: #7ee787; --amber: #e3b341; --gray: #9198a1;
+      }
+    }
+    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }
+    .th { font-size: 14px; font-weight: 500; }
+    .ts { font-size: 12px; font-weight: 400; }
+    .txt { fill: var(--fg); }
+    .sub { fill: var(--muted); }
+    .axis { stroke: var(--border); stroke-width: 1; fill: none; }
+    .curve { fill: none; stroke-width: 2.2; stroke-linecap: round; }
+  </style>
+
+  <text class="th txt" x="40" y="28">记忆量变大，哪几件事会变难</text>
+  <text class="ts sub" x="640" y="28" text-anchor="end">示意曲线，非实测</text>
+
+  <text class="ts sub" x="80" y="52">相对成本 / 风险</text>
+  <path class="axis" d="M80 62 L80 300 L620 300"/>
+  <line x1="80" y1="140" x2="620" y2="140" stroke="var(--border)" stroke-width="0.5" stroke-dasharray="3 5"/>
+  <line x1="80" y1="210" x2="620" y2="210" stroke="var(--border)" stroke-width="0.5" stroke-dasharray="3 5"/>
+
+  <path class="curve" stroke="var(--blue)" d="M80 292 C 220 270, 390 185, 620 78"/>
+  <path class="curve" stroke="var(--amber)" d="M80 290 C 220 276, 400 222, 620 150"/>
+  <path class="curve" stroke="var(--green)" d="M80 284 C 300 282, 460 278, 620 272"/>
+  <line x1="80" y1="238" x2="620" y2="238" stroke="var(--gray)" stroke-width="1.6" stroke-dasharray="6 5"/>
+
+  <text class="ts sub" x="620" y="320" text-anchor="end">记忆条数：少 → 多</text>
+
+  <rect x="80" y="340" width="16" height="4" rx="2" fill="var(--blue)"/>
+  <text class="ts txt" x="104" y="346">全量扫描耗时（无索引）</text>
+  <rect x="360" y="340" width="16" height="4" rx="2" fill="var(--green)"/>
+  <text class="ts txt" x="384" y="346">索引检索耗时</text>
+  <rect x="80" y="366" width="16" height="4" rx="2" fill="var(--amber)"/>
+  <text class="ts txt" x="104" y="372">召回噪声 / 事实冲突</text>
+  <rect x="360" y="366" width="16" height="4" rx="2" fill="var(--gray)"/>
+  <text class="ts txt" x="384" y="372">上下文预算（恒定上限）</text>
+
+  <text class="ts sub" x="40" y="410">有索引时，量变大并不会让查询慢多少；真正恶化的是召回里混进互相矛盾的旧事实。</text>
+  <text class="ts sub" x="40" y="432">上下文窗口是恒定硬上限，取回多少由预算砍，不由记忆总量决定。</text>
+  <text class="ts sub" x="40" y="454">本系统没有索引：每次 recall 都全文件读入再折叠，耗时确实随量线性涨（3.8）。</text>
+</svg>

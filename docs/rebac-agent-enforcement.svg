@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="680" viewBox="0 0 680 236" role="img" aria-label="ReBAC 在 agent 中的落地链路">
+  <title>ReBAC 在 agent 中的四段落地链路</title>
+  <desc>模型只提供资源 id，租户和用户身份来自服务端上下文；服务端用关系库做 check，数据访问层仍执行行级归属校验，最后写审计。</desc>
+  <style>
+    :root {
+      --fg: #1f2328; --muted: #59636e; --border: #d0d7de;
+      --blue-bg: #ddf4ff; --blue-bd: #54aeff; --blue-fg: #0969da;
+      --teal-bg: #dafbe1; --teal-bd: #4ac26b; --teal-fg: #1a7f37;
+      --panel: #f6f8fa;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --fg: #e6edf3; --muted: #9198a1; --border: #3d444d;
+        --blue-bg: #122d44; --blue-bd: #388bfd; --blue-fg: #79c0ff;
+        --teal-bg: #0f2e1a; --teal-bd: #2ea043; --teal-fg: #56d364;
+        --panel: #151b23;
+      }
+    }
+    text { font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif; }
+    .h { font-size: 14px; font-weight: 600; fill: var(--fg); }
+    .s { font-size: 12px; fill: var(--muted); }
+    .t { font-size: 13px; font-weight: 600; }
+    .st { font-size: 12px; fill: var(--muted); }
+  </style>
+  <defs>
+    <marker id="arrowhead" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M2 1L8 5L2 9" fill="none" stroke="context-stroke" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+    </marker>
+  </defs>
+
+  <text class="h" x="340" y="30" text-anchor="middle">agent 里的 ReBAC：身份不进参数，关系不进 prompt</text>
+
+  <rect x="40" y="58" width="140" height="70" rx="10" fill="var(--panel)" stroke="var(--border)" stroke-width="0.5"/>
+  <text class="t" x="110" y="82" text-anchor="middle">模型输出</text>
+  <text class="st" x="110" y="104" text-anchor="middle">只有 ticket_id</text>
+
+  <rect x="200" y="58" width="140" height="70" rx="10" fill="var(--blue-bg)" stroke="var(--blue-bd)" stroke-width="0.5"/>
+  <text class="t" x="270" y="82" text-anchor="middle" fill="var(--blue-fg)">服务端 ctx</text>
+  <text class="st" x="270" y="104" text-anchor="middle">tenant / user</text>
+
+  <rect x="360" y="58" width="140" height="70" rx="10" fill="var(--blue-bg)" stroke="var(--blue-bd)" stroke-width="0.5"/>
+  <text class="t" x="430" y="82" text-anchor="middle" fill="var(--blue-fg)">关系库 check</text>
+  <text class="st" x="430" y="104" text-anchor="middle">viewer / owner</text>
+
+  <rect x="520" y="58" width="120" height="70" rx="10" fill="var(--teal-bg)" stroke="var(--teal-bd)" stroke-width="0.5"/>
+  <text class="t" x="580" y="82" text-anchor="middle" fill="var(--teal-fg)">数据层执行</text>
+  <text class="st" x="580" y="104" text-anchor="middle">WHERE + 审计</text>
+
+  <line x1="180" y1="93" x2="196" y2="93" stroke="var(--border)" stroke-width="1.5" fill="none" marker-end="url(#arrowhead)"/>
+  <line x1="340" y1="93" x2="356" y2="93" stroke="var(--border)" stroke-width="1.5" fill="none" marker-end="url(#arrowhead)"/>
+  <line x1="500" y1="93" x2="516" y2="93" stroke="var(--border)" stroke-width="1.5" fill="none" marker-end="url(#arrowhead)"/>
+
+  <text class="s" x="340" y="158" text-anchor="middle">tenant_id / user_id 来自 token，模型传了也不信（见 10.0）</text>
+  <text class="s" x="340" y="180" text-anchor="middle">check 只回答「有没有关系」，行级归属仍由数据层 SQL 兜底</text>
+  <text class="h" x="340" y="214" text-anchor="middle">每一层都可能出错，所以每一层都要独立校验</text>
+</svg>

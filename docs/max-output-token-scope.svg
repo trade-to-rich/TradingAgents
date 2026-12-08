@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="680" viewBox="0 0 680 300" role="img" aria-label="maxOutputTokens 的计算范围：一次模型调用的输出，不含输入和工具结果">
+  <title>maxOutputTokens 的计算范围：一次模型调用的输出，不含输入和工具结果</title>
+  <desc>模型生成时，reasoning、正文和工具调用参数计入 maxOutputTokens；输入和工具执行结果不计入，工具结果会成为下一次请求的输入</desc>
+  <style>
+    :root { --fg:#1f2328; --muted:#59636e; --border:#d0d7de; --panel:#f6f8fa; --blue-bg:#ddf4ff; --blue-bd:#54aeff; --blue-fg:#0969da; --teal-bg:#dafbe1; --teal-bd:#4ac26b; --teal-fg:#1a7f37; --amber-bg:#fff8c5; --amber-bd:#d4a72c; --amber-fg:#9a6700; }
+    @media (prefers-color-scheme:dark){ :root{ --fg:#e6edf3; --muted:#9198a1; --border:#3d444d; --panel:#151b23; --blue-bg:#122d44; --blue-bd:#388bfd; --blue-fg:#79c0ff; --teal-bg:#0f2e1a; --teal-bd:#2ea043; --teal-fg:#56d364; --amber-bg:#2b200c; --amber-bd:#9e6a03; --amber-fg:#e3b341; } }
+    text{font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif}
+    .h{font-size:14px;font-weight:600;fill:var(--fg)} .t{font-size:13px;font-weight:600;fill:var(--fg)} .s{font-size:12px;fill:var(--muted)}
+  </style>
+  <defs><marker id="arrowhead" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M2 1L8 5L2 9" fill="none" stroke="context-stroke" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></marker></defs>
+  <text class="h" x="340" y="28" text-anchor="middle">maxOutputTokens 数的是"模型这一侧写出来的东西"</text>
+  <rect x="40" y="52" width="170" height="92" rx="10" fill="var(--blue-bg)" stroke="var(--blue-bd)" stroke-width="0.5"/>
+  <text class="t" x="125" y="76" text-anchor="middle" fill="var(--blue-fg)">输入 · 不算</text>
+  <text class="s" x="125" y="99" text-anchor="middle">system</text>
+  <text class="s" x="125" y="120" text-anchor="middle">messages + tools</text>
+  <rect x="255" y="52" width="170" height="92" rx="10" fill="var(--teal-bg)" stroke="var(--teal-bd)" stroke-width="0.5"/>
+  <text class="t" x="340" y="76" text-anchor="middle" fill="var(--teal-fg)">本步模型输出 · 算</text>
+  <text class="s" x="340" y="99" text-anchor="middle">reasoning + text</text>
+  <text class="s" x="340" y="120" text-anchor="middle">tool-call 参数</text>
+  <rect x="470" y="52" width="170" height="92" rx="10" fill="var(--amber-bg)" stroke="var(--amber-bd)" stroke-width="0.5"/>
+  <text class="t" x="555" y="76" text-anchor="middle" fill="var(--amber-fg)">工具结果 · 不算</text>
+  <text class="s" x="555" y="99" text-anchor="middle">tool output</text>
+  <text class="s" x="555" y="120" text-anchor="middle">下一次请求的 input</text>
+  <line x1="210" y1="98" x2="255" y2="98" stroke="var(--border)" stroke-width="1.5" fill="none" marker-end="url(#arrowhead)"/>
+  <line x1="425" y1="98" x2="470" y2="98" stroke="var(--border)" stroke-width="1.5" fill="none" marker-end="url(#arrowhead)"/>
+  <rect x="40" y="172" width="600" height="106" rx="12" fill="var(--panel)" stroke="var(--border)" stroke-width="0.5"/>
+  <text class="t" x="340" y="198" text-anchor="middle">一次模型调用 = 一个上限；每步重新设置</text>
+  <text class="s" x="340" y="224" text-anchor="middle">中间步：reasoning / 正文 / 工具调用参数一起占额度</text>
+  <text class="s" x="340" y="248" text-anchor="middle">工具结果不占本次 output，但会撑大下一次 input</text>
+  <text class="s" x="340" y="268" text-anchor="middle">最终回答步另设 finalOutputTokens，且不让调工具</text>
+</svg>

@@ -1,0 +1,67 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="680" viewBox="0 0 680 436" role="img" aria-label="一次请求报文里 skill 清单与正文各自的位置">
+  <title>一次请求报文里 skill 的两部分</title>
+  <desc>清单在 system 字段，每次请求都带；正文在 messages 里的一条 role:tool 消息，调用 use_skill 之后才有。两者都随同一个请求发给模型。</desc>
+  <style>
+    :root {
+      --fg: #1f2328; --muted: #59636e; --border: #d0d7de; --surface: #f6f8fa;
+      --blue-bg: #ddf4ff; --blue-bd: #54aeff; --blue-fg: #0969da; --blue-sub: #0550ae;
+      --green-bg: #dafbe1; --green-bd: #4ac26b; --green-fg: #1a7f37; --green-sub: #116329;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --fg: #e6edf3; --muted: #9198a1; --border: #3d444d; --surface: #151b23;
+        --blue-bg: #122d44; --blue-bd: #388bfd; --blue-fg: #79c0ff; --blue-sub: #a5d6ff;
+        --green-bg: #12261a; --green-bd: #3fb950; --green-fg: #7ee787; --green-sub: #aff5b4;
+      }
+    }
+    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }
+    .code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+    .th { font-size: 14px; font-weight: 500; }
+    .ts { font-size: 12px; font-weight: 400; }
+    .txs { font-size: 11px; font-weight: 400; }
+    .txt { fill: var(--fg); }
+    .sub { fill: var(--muted); }
+    .box { fill: var(--surface); stroke: var(--border); stroke-width: 0.5; }
+  </style>
+
+  <text class="th txt" x="40" y="30">一次请求发出去的报文：skill 的两部分各在哪个位置</text>
+
+  <rect class="box" x="40" y="44" width="392" height="340" rx="8"/>
+  <text class="txs code sub" x="54" y="68" dominant-baseline="central">{</text>
+  <text class="txs code sub" x="66" y="83" dominant-baseline="central">"model": "claude-...",</text>
+  <text class="txs code txt" x="66" y="98" dominant-baseline="central">"system": "主 prompt ...</text>
+  <text class="txs code txt" x="66" y="113" dominant-baseline="central"> </text>
+  <text class="txs code" x="66" y="128" dominant-baseline="central" fill="var(--blue-fg)">Skills you can load with</text>
+  <text class="txs code" x="66" y="143" dominant-baseline="central" fill="var(--blue-fg)">use_skill when a request</text>
+  <text class="txs code" x="66" y="158" dominant-baseline="central" fill="var(--blue-fg)">calls for one:</text>
+  <text class="txs code" x="66" y="173" dominant-baseline="central" fill="var(--blue-sub)">- full-analysis: ... Use it</text>
+  <text class="txs code" x="66" y="188" dominant-baseline="central" fill="var(--blue-sub)">  when the user asks ..."</text>
+  <text class="txs code txt" x="66" y="203" dominant-baseline="central">",</text>
+  <text class="txs code txt" x="66" y="218" dominant-baseline="central">"messages": [</text>
+  <text class="txs code sub" x="78" y="233" dominant-baseline="central">{ "role": "user",</text>
+  <text class="txs code sub" x="78" y="248" dominant-baseline="central">  "content": "分析一下腾讯" },</text>
+  <text class="txs code" x="78" y="263" dominant-baseline="central" fill="var(--green-fg)">{ "role": "tool",</text>
+  <text class="txs code" x="78" y="278" dominant-baseline="central" fill="var(--green-fg)">  "content": "&lt;skill_content&gt;</text>
+  <text class="txs code" x="78" y="293" dominant-baseline="central" fill="var(--green-fg)">    正文 ... &lt;/skill_content&gt;" }</text>
+  <text class="txs code sub" x="66" y="308" dominant-baseline="central">],</text>
+  <text class="txs code sub" x="66" y="323" dominant-baseline="central">"tools": [ use_skill, ... ]</text>
+  <text class="txs code sub" x="54" y="338" dominant-baseline="central">}</text>
+  <text class="txs sub" x="54" y="364" dominant-baseline="central">字段形状取自 ModelRequest（contracts/model.ts:164-182）</text>
+
+  <rect x="446" y="120" width="194" height="76" rx="8" fill="var(--blue-bg)" stroke="var(--blue-bd)" stroke-width="0.5"/>
+  <text class="ts" x="460" y="140" dominant-baseline="central" fill="var(--blue-fg)">① 清单在 system</text>
+  <text class="txs" x="460" y="160" dominant-baseline="central" fill="var(--blue-sub)">名字 + 一句描述</text>
+  <text class="txs" x="460" y="177" dominant-baseline="central" fill="var(--blue-sub)">每次请求都带，常驻</text>
+
+  <rect x="446" y="254" width="194" height="76" rx="8" fill="var(--green-bg)" stroke="var(--green-bd)" stroke-width="0.5"/>
+  <text class="ts" x="460" y="274" dominant-baseline="central" fill="var(--green-fg)">② 正文在 messages</text>
+  <text class="txs" x="460" y="294" dominant-baseline="central" fill="var(--green-sub)">一条 role:tool 消息</text>
+  <text class="txs" x="460" y="311" dominant-baseline="central" fill="var(--green-sub)">调用 use_skill 后才有</text>
+
+  <rect class="box" x="446" y="330" width="194" height="54" rx="8"/>
+  <text class="ts txt" x="460" y="350" dominant-baseline="central">③ tools 里放 use_skill</text>
+  <text class="txs sub" x="460" y="369" dominant-baseline="central">告诉模型它可以申请</text>
+
+  <text class="th txt" x="340" y="406" text-anchor="middle">模型读的是整个请求，不是某个「skill 目录」</text>
+  <text class="ts sub" x="340" y="428" text-anchor="middle">system 和 messages 都是它看到的输入文本 —— 拼进去就发过去，不拼就看不到</text>
+</svg>

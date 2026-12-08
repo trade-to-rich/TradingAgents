@@ -1,0 +1,69 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="680" viewBox="0 0 680 528" role="img" aria-label="编排逻辑分两层：Engine 准备与收尾，runAgent 负责循环">
+  <title>编排逻辑的两层结构</title>
+  <desc>Engine.ask 负责准备和收尾，中间的 runAgent 是一个循环：检查额度、裁剪上下文、请求模型、有工具申请就执行并塞回再问。伪代码把两层压成一段，所以难读。</desc>
+  <style>
+    :root {
+      --fg: #1f2328; --muted: #59636e; --border: #d0d7de; --surface: #f6f8fa;
+      --blue-bg: #ddf4ff; --blue-bd: #54aeff; --blue-fg: #0969da; --blue-sub: #0550ae;
+      --amber-bg: #fff8c5; --amber-bd: #d4a72c; --amber-fg: #7d4e00; --amber-sub: #633c01;
+      --green-bg: #dafbe1; --green-bd: #4ac26b; --green-fg: #1a7f37; --green-sub: #116329;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --fg: #e6edf3; --muted: #9198a1; --border: #3d444d; --surface: #151b23;
+        --blue-bg: #122d44; --blue-bd: #388bfd; --blue-fg: #79c0ff; --blue-sub: #a5d6ff;
+        --amber-bg: #2b2412; --amber-bd: #9e6a03; --amber-fg: #e3b341; --amber-sub: #f2cc60;
+        --green-bg: #12261a; --green-bd: #3fb950; --green-fg: #7ee787; --green-sub: #aff5b4;
+      }
+    }
+    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }
+    .code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+    .th { font-size: 14px; font-weight: 500; }
+    .ts { font-size: 12px; font-weight: 400; }
+    .txs { font-size: 11px; font-weight: 400; }
+    .txt { fill: var(--fg); }
+    .sub { fill: var(--muted); }
+    .arr { fill: none; stroke: var(--muted); stroke-width: 1.5; marker-end: url(#arrowhead); }
+    .box { fill: var(--surface); stroke: var(--border); stroke-width: 0.5; }
+  </style>
+  <defs>
+    <marker id="arrowhead" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M2 1L8 5L2 9" fill="none" stroke="var(--muted)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+    </marker>
+  </defs>
+
+  <text class="th txt" x="40" y="28">编排逻辑分两层：外层准备与收尾，内层只是循环</text>
+
+  <rect x="40" y="42" width="600" height="60" rx="8" fill="var(--blue-bg)" stroke="var(--blue-bd)" stroke-width="0.5"/>
+  <text class="th" x="56" y="62" dominant-baseline="central" fill="var(--blue-fg)">① 外层 Engine.ask — 准备（只做一次）</text>
+  <text class="txs" x="56" y="84" dominant-baseline="central" fill="var(--blue-sub)">压缩历史、读笔记、拼 system、备好工具清单 → 调 runAgent（engine.ts:316-386）</text>
+
+  <line class="arr" x1="340" y1="102" x2="340" y2="120"/>
+
+  <rect x="40" y="122" width="600" height="252" rx="12" fill="var(--amber-bg)" stroke="var(--amber-bd)" stroke-width="0.5"/>
+  <text class="th" x="56" y="144" dominant-baseline="central" fill="var(--amber-fg)">② 内层 runAgent — 循环体（loop.ts:191）</text>
+  <text class="txs" x="56" y="164" dominant-baseline="central" fill="var(--amber-sub)">for (let step = 0; ; step++)</text>
+
+  <rect class="box" x="60" y="178" width="560" height="34" rx="6"/>
+  <text class="ts" x="76" y="195" dominant-baseline="central">a 检查额度：到上限就把本步标为 final（不许再调工具）</text>
+
+  <rect class="box" x="60" y="218" width="560" height="34" rx="6"/>
+  <text class="ts" x="76" y="235" dominant-baseline="central">b 裁剪上下文：装不下时把长结果换成编号，编号仍能引用原数据</text>
+
+  <rect class="box" x="60" y="258" width="560" height="34" rx="6"/>
+  <text class="ts" x="76" y="275" dominant-baseline="central">c 请求模型：model(ctx, tools, no_tools=final)</text>
+
+  <rect class="box" x="60" y="298" width="560" height="34" rx="6"/>
+  <text class="ts" x="76" y="315" dominant-baseline="central">d 有申请 → 并行执行、结果登记 eN、塞回 ctx、回到 a</text>
+
+  <text class="txs" x="76" y="352" dominant-baseline="central" fill="var(--amber-sub)">没有申请 / 是 final → 写出答案，退出循环</text>
+
+  <line class="arr" x1="340" y1="374" x2="340" y2="392"/>
+
+  <rect x="40" y="394" width="600" height="60" rx="8" fill="var(--green-bg)" stroke="var(--green-bd)" stroke-width="0.5"/>
+  <text class="th" x="56" y="414" dominant-baseline="central" fill="var(--green-fg)">③ 外层 Engine.ask — 收尾（只做一次）</text>
+  <text class="txs" x="56" y="436" dominant-baseline="central" fill="var(--green-sub)">答案成功才写入暂存的评级 → 把 [eN] 换成 [n] 并附来源清单（engine.ts:405-431）</text>
+
+  <text class="th txt" x="340" y="482" text-anchor="middle">5.4 的伪代码把 ①②③ 压成一段，所以读起来会跳</text>
+  <text class="ts sub" x="340" y="504" text-anchor="middle">先记住「外层各一次、内层反复跑」，再逐行对照就不难了</text>
+</svg>

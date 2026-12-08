@@ -1,0 +1,76 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="680" viewBox="0 0 680 620" role="img" aria-label="RAG 在线查询流程">
+  <title>RAG 在线查询流程</title>
+  <desc>用户问题分别经过向量检索和 BM25 检索得到两路 top 50，RRF 融合后 rerank 到 top 5，再按元数据过滤并按 parent_id 扩回父块，最后拼进 prompt 生成带引用的答案。</desc>
+  <style>
+    :root {
+      --fg: #1f2328; --muted: #59636e; --border: #d0d7de; --surface: #f6f8fa;
+      --blue-bg: #ddf4ff; --blue-bd: #54aeff; --blue-fg: #0969da; --blue-sub: #0550ae;
+      --amber-bg: #fff8c5; --amber-bd: #d4a72c; --amber-fg: #9a6700; --amber-sub: #7d4e00;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --fg: #e6edf3; --muted: #9198a1; --border: #3d444d; --surface: #151b23;
+        --blue-bg: #122d44; --blue-bd: #388bfd; --blue-fg: #79c0ff; --blue-sub: #a5d6ff;
+        --amber-bg: #2b200c; --amber-bd: #9e6a03; --amber-fg: #e3b341; --amber-sub: #f0cc7a;
+      }
+    }
+    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }
+    .th { font-size: 14px; font-weight: 500; fill: var(--fg); }
+    .ts { font-size: 12px; font-weight: 400; fill: var(--muted); }
+    .arr { fill: none; stroke: var(--muted); stroke-width: 1.5; marker-end: url(#arrowhead); }
+  </style>
+  <defs>
+    <marker id="arrowhead" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M2 1L8 5L2 9" fill="none" stroke="var(--muted)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+    </marker>
+  </defs>
+
+  <text class="th" x="40" y="32">在线查询流程：从问题到带引用答案</text>
+  <text class="ts" x="40" y="54">两路召回先求全，融合和 rerank 再求准；元数据过滤必须在生成前</text>
+
+  <rect x="40" y="86" width="140" height="64" rx="10" fill="var(--surface)" stroke="var(--border)" stroke-width="0.5"/>
+  <text class="th" x="110" y="108" text-anchor="middle" dominant-baseline="central">用户问题</text>
+  <text class="ts" x="110" y="132" text-anchor="middle" dominant-baseline="central">query</text>
+
+  <line class="arr" x1="180" y1="118" x2="220" y2="118"/>
+  <line class="arr" x1="180" y1="118" x2="460" y2="118"/>
+
+  <rect x="220" y="76" width="180" height="84" rx="12" fill="var(--blue-bg)" stroke="var(--blue-bd)" stroke-width="0.5"/>
+  <text class="th" x="310" y="100" text-anchor="middle" dominant-baseline="central" fill="var(--blue-fg)">向量路</text>
+  <text class="ts" x="310" y="124" text-anchor="middle" dominant-baseline="central" fill="var(--blue-sub)">embed(query)</text>
+  <text class="ts" x="310" y="146" text-anchor="middle" dominant-baseline="central" fill="var(--blue-sub)">向量检索 top 50</text>
+
+  <rect x="460" y="76" width="180" height="84" rx="12" fill="var(--amber-bg)" stroke="var(--amber-bd)" stroke-width="0.5"/>
+  <text class="th" x="550" y="100" text-anchor="middle" dominant-baseline="central" fill="var(--amber-fg)">BM25 路</text>
+  <text class="ts" x="550" y="124" text-anchor="middle" dominant-baseline="central" fill="var(--amber-sub)">tokenize(query)</text>
+  <text class="ts" x="550" y="146" text-anchor="middle" dominant-baseline="central" fill="var(--amber-sub)">字面命中 top 50</text>
+
+  <line class="arr" x1="310" y1="160" x2="340" y2="198"/>
+  <line class="arr" x1="550" y1="160" x2="340" y2="198"/>
+
+  <rect x="190" y="198" width="300" height="58" rx="10" fill="var(--surface)" stroke="var(--border)" stroke-width="0.5"/>
+  <text class="th" x="340" y="218" text-anchor="middle" dominant-baseline="central">RRF 融合</text>
+  <text class="ts" x="340" y="240" text-anchor="middle" dominant-baseline="central">只按名次合并，得到 top 20</text>
+
+  <line class="arr" x1="340" y1="256" x2="340" y2="286"/>
+  <rect x="190" y="286" width="300" height="58" rx="10" fill="var(--blue-bg)" stroke="var(--blue-bd)" stroke-width="0.5"/>
+  <text class="th" x="340" y="306" text-anchor="middle" dominant-baseline="central" fill="var(--blue-fg)">rerank 精排</text>
+  <text class="ts" x="340" y="328" text-anchor="middle" dominant-baseline="central" fill="var(--blue-sub)">(query, chunk) 成对打分 → top 5</text>
+
+  <line class="arr" x1="340" y1="344" x2="340" y2="374"/>
+  <rect x="190" y="374" width="300" height="58" rx="10" fill="var(--surface)" stroke="var(--border)" stroke-width="0.5"/>
+  <text class="th" x="340" y="394" text-anchor="middle" dominant-baseline="central">元数据过滤</text>
+  <text class="ts" x="340" y="416" text-anchor="middle" dominant-baseline="central">as_of / tenant_id / deleted_at</text>
+
+  <line class="arr" x1="340" y1="432" x2="340" y2="462"/>
+  <rect x="190" y="462" width="300" height="58" rx="10" fill="var(--amber-bg)" stroke="var(--amber-bd)" stroke-width="0.5"/>
+  <text class="th" x="340" y="482" text-anchor="middle" dominant-baseline="central" fill="var(--amber-fg)">扩回父块</text>
+  <text class="ts" x="340" y="504" text-anchor="middle" dominant-baseline="central" fill="var(--amber-sub)">按 parent_id 取原文并去重</text>
+
+  <line class="arr" x1="340" y1="520" x2="340" y2="550"/>
+  <rect x="190" y="550" width="300" height="52" rx="10" fill="var(--surface)" stroke="var(--border)" stroke-width="0.5"/>
+  <text class="th" x="340" y="566" text-anchor="middle" dominant-baseline="central">拼 prompt → 生成回答</text>
+  <text class="ts" x="340" y="588" text-anchor="middle" dominant-baseline="central">3~5 个父块 + 引用出处</text>
+
+  <text class="ts" x="40" y="610">建索引时不算最终得分：没有 query，就没有 cosine(q,d) 或 BM25(query, doc)</text>
+</svg>

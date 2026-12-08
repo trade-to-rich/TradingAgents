@@ -1,0 +1,79 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="680" viewBox="0 0 680 486" role="img" aria-label="主 agent 和专家调用同一个 runAgent 循环，差异全在四个参数">
+  <title>一份循环，两个调用点</title>
+  <desc>主 agent 在 engine.ts 调用 runAgent，专家在 delegation.ts 调用同一个 runAgent。spec、brief、deps、history 四个参数各不相同，但循环体只有一份，不区分调用者身份。</desc>
+  <style>
+    :root {
+      --fg: #1f2328; --muted: #59636e; --border: #d0d7de; --surface: #f6f8fa;
+      --blue-bg: #ddf4ff; --blue-bd: #54aeff; --blue-fg: #0969da; --blue-sub: #0550ae;
+      --green-bg: #dafbe1; --green-bd: #4ac26b; --green-fg: #1a7f37; --green-sub: #116329;
+      --amber-bg: #fff8c5; --amber-bd: #d4a72c; --amber-fg: #7d4e00; --amber-sub: #633c01;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --fg: #e6edf3; --muted: #9198a1; --border: #3d444d; --surface: #151b23;
+        --blue-bg: #122d44; --blue-bd: #388bfd; --blue-fg: #79c0ff; --blue-sub: #a5d6ff;
+        --green-bg: #12261a; --green-bd: #3fb950; --green-fg: #7ee787; --green-sub: #aff5b4;
+        --amber-bg: #2b2412; --amber-bd: #9e6a03; --amber-fg: #e3b341; --amber-sub: #f2cc60;
+      }
+    }
+    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }
+    .code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+    .th { font-size: 14px; font-weight: 500; }
+    .ts { font-size: 12px; font-weight: 400; }
+    .txs { font-size: 11px; font-weight: 400; }
+    .txt { fill: var(--fg); }
+    .sub { fill: var(--muted); }
+    .arr { fill: none; stroke: var(--muted); stroke-width: 1.5; marker-end: url(#arrowhead); }
+    .box { fill: var(--surface); stroke: var(--border); stroke-width: 0.5; }
+  </style>
+  <defs>
+    <marker id="arrowhead" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M2 1L8 5L2 9" fill="none" stroke="var(--muted)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+    </marker>
+  </defs>
+
+  <text class="th txt" x="40" y="30">一份循环，两个调用点</text>
+  <text class="ts sub" x="640" y="30" text-anchor="end">runAgent 不认身份，只读参数</text>
+
+  <rect x="40" y="44" width="286" height="56" rx="8" fill="var(--blue-bg)" stroke="var(--blue-bd)" stroke-width="0.5"/>
+  <text class="th" x="56" y="64" dominant-baseline="central" fill="var(--blue-fg)">主 agent</text>
+  <text class="txs code" x="56" y="84" dominant-baseline="central" fill="var(--blue-sub)">engine.ts:372 — runAgent(mainSpec, ...)</text>
+
+  <rect x="354" y="44" width="286" height="56" rx="8" fill="var(--green-bg)" stroke="var(--green-bd)" stroke-width="0.5"/>
+  <text class="th" x="370" y="64" dominant-baseline="central" fill="var(--green-fg)">专家</text>
+  <text class="txs code" x="370" y="84" dominant-baseline="central" fill="var(--green-sub)">delegation.ts:225 — runAgent(child, ...)</text>
+
+  <line class="arr" x1="183" y1="100" x2="300" y2="124"/>
+  <line class="arr" x1="497" y1="100" x2="380" y2="124"/>
+
+  <rect class="box" x="40" y="126" width="600" height="150" rx="8"/>
+  <text class="th txt" x="56" y="146" dominant-baseline="central">四个参数承载全部差异</text>
+
+  <text class="txs code" x="56" y="174" dominant-baseline="central" fill="var(--blue-fg)">spec</text>
+  <text class="txs" x="130" y="174" dominant-baseline="central">主提示 + 全部工具 + 30 步</text>
+  <text class="txs" x="380" y="174" dominant-baseline="central">专家 md 正文 + 白名单 + 12/15 步</text>
+
+  <text class="txs code" x="56" y="200" dominant-baseline="central" fill="var(--blue-fg)">brief</text>
+  <text class="txs" x="130" y="200" dominant-baseline="central">用户的问题</text>
+  <text class="txs" x="380" y="200" dominant-baseline="central">主 agent 写的任务说明</text>
+
+  <text class="txs code" x="56" y="226" dominant-baseline="central" fill="var(--blue-fg)">deps</text>
+  <text class="txs" x="130" y="226" dominant-baseline="central">同一 client；各自的 registry / 事件 / cacheKey</text>
+  <text class="txs" x="380" y="226" dominant-baseline="central">专家有自己的证据域</text>
+
+  <text class="txs code" x="56" y="252" dominant-baseline="central" fill="var(--blue-fg)">history</text>
+  <text class="txs" x="130" y="252" dominant-baseline="central">跨轮历史</text>
+  <text class="txs" x="380" y="252" dominant-baseline="central">默认 []，从零开始</text>
+
+  <line class="arr" x1="340" y1="276" x2="340" y2="296"/>
+
+  <rect x="40" y="298" width="600" height="126" rx="8" fill="var(--amber-bg)" stroke="var(--amber-bd)" stroke-width="0.5"/>
+  <text class="th" x="56" y="318" dominant-baseline="central" fill="var(--amber-fg)">runAgent 循环体 · 只有一份（loop.ts:191）</text>
+  <text class="ts code" x="56" y="344" dominant-baseline="central" fill="var(--amber-sub)">for (let step = 0; ; step++) {</text>
+  <text class="ts code" x="76" y="366" dominant-baseline="central" fill="var(--amber-sub)">请求模型 → 有 tool_calls 就执行、回传 role:tool → 再请求</text>
+  <text class="ts code" x="76" y="388" dominant-baseline="central" fill="var(--amber-sub)">　　　　　 → 没有 tool_calls 就收尾作答、结束</text>
+  <text class="ts code" x="56" y="410" dominant-baseline="central" fill="var(--amber-sub)">}</text>
+
+  <text class="th txt" x="340" y="452" text-anchor="middle">变化的放进参数，不变的放进函数体</text>
+  <text class="ts sub" x="340" y="474" text-anchor="middle">加一个专家 = 写一份 md 传进 spec，循环代码一行不改</text>
+</svg>

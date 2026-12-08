@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="680" viewBox="0 0 680 418" role="img" aria-label="LangGraph 通用性的两层与三个边界">
+  <title>LangGraph 是不是通用框架</title>
+  <desc>LangChain 1.0 的 create_agent 跑在 LangGraph 上，两者是同一套栈的上下两层；LangGraph 在复杂有状态编排上是主流，但受语言生态、场景复杂度、更轻 SDK 三个边界限制。</desc>
+  <style>
+    :root {
+      --fg: #1f2328; --muted: #59636e; --border: #d0d7de; --surface: #f6f8fa;
+      --blue-bg: #ddf4ff; --blue-bd: #54aeff; --blue-fg: #0969da; --blue-sub: #0550ae;
+      --green-bg: #dafbe1; --green-bd: #4ac26b; --green-fg: #1a7f37; --green-sub: #116329;
+      --amber-bg: #fff8c5; --amber-bd: #d4a72c; --amber-fg: #9a6700; --amber-sub: #7d4e00;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --fg: #e6edf3; --muted: #9198a1; --border: #3d444d; --surface: #151b23;
+        --blue-bg: #122d44; --blue-bd: #388bfd; --blue-fg: #79c0ff; --blue-sub: #a5d6ff;
+        --green-bg: #12261a; --green-bd: #3fb950; --green-fg: #7ee787; --green-sub: #aff5b4;
+        --amber-bg: #2b200c; --amber-bd: #9e6a03; --amber-fg: #e3b341; --amber-sub: #f0cc7a;
+      }
+    }
+    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }
+    .th { font-size: 14px; font-weight: 500; fill: var(--fg); }
+    .t { font-size: 13px; font-weight: 400; fill: var(--fg); }
+    .ts { font-size: 12px; font-weight: 400; fill: var(--muted); }
+    .arr { fill: none; stroke: var(--muted); stroke-width: 1.5; marker-end: url(#arrowhead); }
+  </style>
+  <defs>
+    <marker id="arrowhead" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M2 1L8 5L2 9" fill="none" stroke="var(--muted)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+    </marker>
+  </defs>
+
+  <text class="th" x="40" y="36">通用要分两层看</text>
+  <rect x="40" y="52" width="600" height="52" rx="8" fill="var(--blue-bg)" stroke="var(--blue-bd)" stroke-width="0.5"/>
+  <text class="th" x="58" y="72" dominant-baseline="central" fill="var(--blue-fg)">表层：LangChain 1.0 的 create_agent</text>
+  <text class="ts" x="58" y="92" dominant-baseline="central" fill="var(--blue-sub)">上手快，预置工具循环 + middleware</text>
+  <line class="arr" x1="340" y1="108" x2="340" y2="126"/>
+  <rect x="40" y="130" width="600" height="52" rx="8" fill="var(--green-bg)" stroke="var(--green-bd)" stroke-width="0.5"/>
+  <text class="th" x="58" y="150" dominant-baseline="central" fill="var(--green-fg)">底层：LangGraph 运行时</text>
+  <text class="ts" x="58" y="170" dominant-baseline="central" fill="var(--green-sub)">图 / 状态 / checkpoint / HITL / time-travel</text>
+  <text class="ts" x="40" y="206">这不是二选一，是同一套栈的上下两层；LangGraph 也可独立用，节点里直接调各家 SDK</text>
+  <text class="th" x="40" y="244">三个边界：不是所有场景都通吃</text>
+  <rect x="40" y="258" width="600" height="34" rx="8" fill="var(--amber-bg)" stroke="var(--amber-bd)" stroke-width="0.5"/>
+  <text class="t" x="58" y="275" dominant-baseline="central" fill="var(--amber-fg)">① Python 生态：TS 看 Mastra / Vercel，.NET 看 MS Agent Framework</text>
+  <rect x="40" y="298" width="600" height="34" rx="8" fill="var(--amber-bg)" stroke="var(--amber-bd)" stroke-width="0.5"/>
+  <text class="t" x="58" y="315" dominant-baseline="central" fill="var(--amber-fg)">② 学习曲线陡：简单任务用它是过度工程化</text>
+  <rect x="40" y="338" width="600" height="34" rx="8" fill="var(--amber-bg)" stroke="var(--amber-bd)" stroke-width="0.5"/>
+  <text class="t" x="58" y="355" dominant-baseline="central" fill="var(--amber-fg)">③ 单 agent 有更轻的 SDK；低代码平台是另一条赛道</text>
+  <text class="ts" x="40" y="398">判断：复杂、有状态、要审计和可恢复 → 主流选择；简单任务别为了「通用」上它</text>
+</svg>

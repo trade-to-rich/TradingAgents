@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="680" viewBox="0 0 680 372" role="img" aria-label="RAG 向量化的对象粒度">
+  <title>RAG 向量化的对象粒度</title>
+  <desc>向量化对象是一个子块，而不是整篇文章或父块；父块用于扩回上下文，父块和子块通过 parent_id 关联。</desc>
+  <style>
+    :root {
+      --fg: #1f2328; --muted: #59636e; --border: #d0d7de; --surface: #f6f8fa;
+      --blue-bg: #ddf4ff; --blue-bd: #54aeff; --blue-fg: #0969da; --blue-sub: #0550ae;
+      --amber-bg: #fff8c5; --amber-bd: #d4a72c; --amber-fg: #9a6700; --amber-sub: #7d4e00;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --fg: #e6edf3; --muted: #9198a1; --border: #3d444d; --surface: #151b23;
+        --blue-bg: #122d44; --blue-bd: #388bfd; --blue-fg: #79c0ff; --blue-sub: #a5d6ff;
+        --amber-bg: #2b200c; --amber-bd: #9e6a03; --amber-fg: #e3b341; --amber-sub: #f0cc7a;
+      }
+    }
+    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }
+    .th { font-size: 14px; font-weight: 500; fill: var(--fg); }
+    .ts { font-size: 12px; font-weight: 400; fill: var(--muted); }
+    .arr { fill: none; stroke: var(--muted); stroke-width: 1.5; marker-end: url(#arrowhead); }
+  </style>
+  <defs>
+    <marker id="arrowhead" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M2 1L8 5L2 9" fill="none" stroke="var(--muted)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+    </marker>
+  </defs>
+
+  <text class="th" x="40" y="32">向量化的单位：一个子块</text>
+  <text class="ts" x="40" y="54">不是整篇文章，通常也不是父块</text>
+
+  <rect x="40" y="76" width="180" height="60" rx="10" fill="var(--surface)" stroke="var(--border)" stroke-width="0.5"/>
+  <text class="th" x="130" y="98" text-anchor="middle" dominant-baseline="central">整篇文章</text>
+  <text class="ts" x="130" y="120" text-anchor="middle" dominant-baseline="central">太长，语义混在一起</text>
+  <line class="arr" x1="220" y1="106" x2="250" y2="106"/>
+  <rect x="250" y="76" width="180" height="60" rx="10" fill="var(--surface)" stroke="var(--border)" stroke-width="0.5"/>
+  <text class="th" x="340" y="98" text-anchor="middle" dominant-baseline="central">父块 p1</text>
+  <text class="ts" x="340" y="120" text-anchor="middle" dominant-baseline="central">保留上下文，不进索引</text>
+  <line class="arr" x1="430" y1="106" x2="460" y2="106"/>
+  <rect x="460" y="76" width="180" height="60" rx="10" fill="var(--surface)" stroke="var(--border)" stroke-width="0.5"/>
+  <text class="th" x="550" y="98" text-anchor="middle" dominant-baseline="central">子块 c1 / c2 / c3</text>
+  <text class="ts" x="550" y="120" text-anchor="middle" dominant-baseline="central">检索与向量化单位</text>
+
+  <line class="arr" x1="550" y1="136" x2="550" y2="170"/>
+  <rect x="420" y="170" width="220" height="76" rx="12" fill="var(--blue-bg)" stroke="var(--blue-bd)" stroke-width="0.5"/>
+  <text class="th" x="530" y="194" text-anchor="middle" dominant-baseline="central" fill="var(--blue-fg)">逐个子块向量化</text>
+  <text class="ts" x="530" y="218" text-anchor="middle" dominant-baseline="central" fill="var(--blue-sub)">c1 → vec1</text>
+  <text class="ts" x="530" y="236" text-anchor="middle" dominant-baseline="central" fill="var(--blue-sub)">c2 → vec2　c3 → vec3</text>
+
+  <line class="arr" x1="420" y1="208" x2="340" y2="208"/>
+  <rect x="100" y="170" width="220" height="76" rx="12" fill="var(--amber-bg)" stroke="var(--amber-bd)" stroke-width="0.5"/>
+  <text class="th" x="210" y="194" text-anchor="middle" dominant-baseline="central" fill="var(--amber-fg)">父块原文单独存</text>
+  <text class="ts" x="210" y="218" text-anchor="middle" dominant-baseline="central" fill="var(--amber-sub)">p1 = 完整上下文</text>
+  <text class="ts" x="210" y="236" text-anchor="middle" dominant-baseline="central" fill="var(--amber-sub)">命中子块后按 parent_id 扩回</text>
+
+  <rect x="40" y="274" width="600" height="66" rx="12" fill="var(--surface)" stroke="var(--border)" stroke-width="0.5"/>
+  <text class="th" x="60" y="296" dominant-baseline="central">“批量向量化”不是“合成一个向量”</text>
+  <text class="ts" x="60" y="320" dominant-baseline="central">一次 API 请求可以送很多子块，但返回的是每个子块各自的向量</text>
+  <text class="ts" x="40" y="360">为什么不用整篇：太长、主题混杂、细节被压没；为什么不用父块：粒度太粗，命中位置不精确</text>
+</svg>

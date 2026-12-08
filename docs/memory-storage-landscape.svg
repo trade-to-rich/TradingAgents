@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="680" viewBox="0 0 680 408" role="img" aria-label="本系统的文件栈与主流多库分层存储的对比">
+  <title>记忆存储：这套系统的文件栈 vs 主流分层多库</title>
+  <desc>本系统用内存 messages、sessions 与 memory 两个 append-only JSONL 目录，检索靠全文件读入加精确过滤；主流做法按短期与长期分层，用 Redis、PostgreSQL、向量库、图数据库组合，检索靠索引与混合召回。</desc>
+  <style>
+    :root {
+      --fg: #1f2328; --muted: #59636e; --border: #d0d7de; --panel: #f6f8fa;
+      --blue-bg: #ddf4ff; --blue-bd: #54aeff; --blue-fg: #0969da; --blue-sub: #0550ae;
+      --green-bg: #dafbe1; --green-bd: #4ac26b; --green-fg: #1a7f37; --green-sub: #116329;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --fg: #e6edf3; --muted: #9198a1; --border: #3d444d; --panel: #161b22;
+        --blue-bg: #122d44; --blue-bd: #388bfd; --blue-fg: #79c0ff; --blue-sub: #a5d6ff;
+        --green-bg: #12261a; --green-bd: #3fb950; --green-fg: #7ee787; --green-sub: #aff5b4;
+      }
+    }
+    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }
+    .th { font-size: 14px; font-weight: 500; }
+    .ts { font-size: 12px; font-weight: 400; }
+    .txt { fill: var(--fg); }
+    .sub { fill: var(--muted); }
+    .slot { fill: var(--panel); stroke: var(--border); stroke-width: 0.8; }
+  </style>
+
+  <text class="th txt" x="40" y="28">记忆存储：文件栈 vs 分层多库</text>
+  <text class="ts sub" x="640" y="28" text-anchor="end">难度不在存，在管理</text>
+
+  <rect x="40" y="46" width="280" height="252" rx="10" fill="var(--blue-bg)" stroke="var(--blue-bd)" stroke-width="0.5"/>
+  <text class="th" x="56" y="72" fill="var(--blue-fg)">这套系统：文件栈</text>
+  <text class="ts" x="56" y="92" fill="var(--blue-sub)">单用户 · 单机 · 无依赖</text>
+
+  <rect class="slot" x="56" y="106" width="248" height="34" rx="6"/>
+  <text class="ts txt" x="68" y="127">messages（内存，只活一轮）</text>
+  <rect class="slot" x="56" y="146" width="248" height="34" rx="6"/>
+  <text class="ts txt" x="68" y="167">sessions/*.jsonl（会话日志）</text>
+  <rect class="slot" x="56" y="186" width="248" height="34" rx="6"/>
+  <text class="ts txt" x="68" y="207">memory/notes.jsonl</text>
+  <rect class="slot" x="56" y="226" width="248" height="34" rx="6"/>
+  <text class="ts txt" x="68" y="247">memory/decisions.jsonl</text>
+  <text class="ts" x="56" y="282" fill="var(--blue-sub)">检索 = 全文件读入 + 精确过滤</text>
+
+  <rect x="360" y="46" width="280" height="252" rx="10" fill="var(--green-bg)" stroke="var(--green-bd)" stroke-width="0.5"/>
+  <text class="th" x="376" y="72" fill="var(--green-fg)">主流做法：分层 + 多库</text>
+  <text class="ts" x="376" y="92" fill="var(--green-sub)">多用户 · 服务化 · 有治理</text>
+
+  <rect class="slot" x="376" y="106" width="248" height="34" rx="6"/>
+  <text class="ts txt" x="388" y="127">Redis（热状态 / 会话缓存）</text>
+  <rect class="slot" x="376" y="146" width="248" height="34" rx="6"/>
+  <text class="ts txt" x="388" y="167">PostgreSQL（元数据 / RLS）</text>
+  <rect class="slot" x="376" y="186" width="248" height="34" rx="6"/>
+  <text class="ts txt" x="388" y="207">pgvector / Qdrant（语义）</text>
+  <rect class="slot" x="376" y="226" width="248" height="34" rx="6"/>
+  <text class="ts txt" x="388" y="247">Neo4j / Graphiti（时序关系）</text>
+  <text class="ts" x="376" y="282" fill="var(--green-sub)">检索 = 索引 + 混合召回</text>
+
+  <text class="ts sub" x="40" y="330">两层的分界：短期 thread state（本线程）vs 长期跨会话事实（按用户隔离）。</text>
+  <text class="ts sub" x="40" y="352">管理五件事：抽取、冲突去重、过期遗忘、租户隔离、时间语义。</text>
+  <text class="ts sub" x="40" y="374">本系统只硬做了后两项，所以文件够用；要多人共用或语义召回，就必须换库。</text>
+  <text class="ts sub" x="40" y="396">对应主文档 3.8；本系统细节见 3.7.10，主流路线按 2026 年公开资料整理。</text>
+</svg>

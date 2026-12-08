@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="680" viewBox="0 0 680 210" role="img" aria-label="消息角色由内容来源决定">
+  <title>消息角色按内容来源分配</title>
+  <desc>user 是提问的人写的，assistant 是模型写的（包括工具申请），tool 是你的程序执行后写的。角色按内容来源分配。</desc>
+  <style>
+    :root {
+      --fg: #1f2328; --muted: #59636e; --border: #d0d7de; --surface: #f6f8fa;
+      --blue-bg: #ddf4ff; --blue-bd: #54aeff; --blue-fg: #0969da; --blue-sub: #0550ae;
+      --green-bg: #dafbe1; --green-bd: #4ac26b; --green-fg: #1a7f37; --green-sub: #116329;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --fg: #e6edf3; --muted: #9198a1; --border: #3d444d; --surface: #151b23;
+        --blue-bg: #122d44; --blue-bd: #388bfd; --blue-fg: #79c0ff; --blue-sub: #a5d6ff;
+        --green-bg: #12261a; --green-bd: #3fb950; --green-fg: #7ee787; --green-sub: #aff5b4;
+      }
+    }
+    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }
+    .th { font-size: 14px; font-weight: 500; }
+    .ts { font-size: 12px; font-weight: 400; }
+    .txt { fill: var(--fg); }
+    .sub { fill: var(--muted); }
+    .box { fill: var(--surface); stroke: var(--border); stroke-width: 0.5; }
+  </style>
+
+  <text class="th txt" x="40" y="32">角色 = 这段内容是谁写的</text>
+
+  <rect class="box" x="40" y="50" width="180" height="76" rx="8"/>
+  <text class="th txt" x="130" y="76" text-anchor="middle" dominant-baseline="central">user</text>
+  <text class="ts sub" x="130" y="102" text-anchor="middle" dominant-baseline="central">提问的人写的</text>
+
+  <rect x="250" y="50" width="180" height="76" rx="8" fill="var(--blue-bg)" stroke="var(--blue-bd)" stroke-width="0.5"/>
+  <text class="th" x="340" y="76" text-anchor="middle" dominant-baseline="central" fill="var(--blue-fg)">assistant</text>
+  <text class="ts" x="340" y="102" text-anchor="middle" dominant-baseline="central" fill="var(--blue-sub)">模型写的 · 申请也在这</text>
+
+  <rect x="460" y="50" width="180" height="76" rx="8" fill="var(--green-bg)" stroke="var(--green-bd)" stroke-width="0.5"/>
+  <text class="th" x="550" y="76" text-anchor="middle" dominant-baseline="central" fill="var(--green-fg)">tool</text>
+  <text class="ts" x="550" y="102" text-anchor="middle" dominant-baseline="central" fill="var(--green-sub)">你的程序写的</text>
+
+  <text class="th txt" x="340" y="166" text-anchor="middle">申请是模型填的 → assistant；执行是你的代码做的 → tool</text>
+  <text class="ts sub" x="340" y="190" text-anchor="middle">标成 user 就等于冒充用户说话，模型下次会把它读成人的输入</text>
+</svg>

@@ -1,0 +1,62 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="680" viewBox="0 0 680 424" role="img" aria-label="事件参照系：记录事件，数字只作强度刻度">
+  <title>事件参照系：记录事件，数字只作强度刻度</title>
+  <desc>参照系的主键是事件：加息周期、流动性冲击、战争、盈利叙事证伪等。每个事件卡记录当时叙事、已实现路径、后续验证；数字只描述烈度，不单独成条目。RAG 用于检索同类事件的当场叙述。</desc>
+  <style>
+    :root {
+      --fg: #1f2328; --muted: #59636e; --border: #d0d7de; --surface: #f6f8fa;
+      --blue-bg: #ddf4ff; --blue-bd: #54aeff; --blue-fg: #0969da; --blue-sub: #0550ae;
+      --green-bg: #dafbe1; --green-bd: #4ac26b; --green-fg: #1a7f37; --green-sub: #116329;
+      --gray-bg: #f6f8fa; --gray-bd: #d0d7de; --gray-fg: #59636e; --gray-sub: #59636e;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --fg: #e6edf3; --muted: #9198a1; --border: #3d444d; --surface: #151b23;
+        --blue-bg: #122d44; --blue-bd: #388bfd; --blue-fg: #79c0ff; --blue-sub: #a5d6ff;
+        --green-bg: #0f2a1a; --green-bd: #2ea043; --green-fg: #56d364; --green-sub: #7ee787;
+        --gray-bg: #151b23; --gray-bd: #3d444d; --gray-fg: #9198a1; --gray-sub: #9198a1;
+      }
+    }
+    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }
+    .th { font-size: 14px; font-weight: 500; fill: var(--fg); }
+    .ts { font-size: 12px; font-weight: 400; fill: var(--muted); }
+    .arr { fill: none; stroke: var(--muted); stroke-width: 1.5; marker-end: url(#arrowhead); }
+  </style>
+  <defs>
+    <marker id="arrowhead" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M2 1L8 5L2 9" fill="none" stroke="var(--muted)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+    </marker>
+  </defs>
+
+  <text class="th" x="40" y="32">参照系的主键是「事件」，不是「指标」</text>
+  <text class="ts" x="40" y="54">同样 VIX 35，在加息周期见顶 vs 战争突发，含义完全不同</text>
+
+  <rect x="40" y="72" width="600" height="76" rx="12" fill="var(--blue-bg)" stroke="var(--blue-bd)" stroke-width="0.5"/>
+  <text class="th" x="60" y="94" dominant-baseline="central" fill="var(--blue-fg)">事件类型（这张表的行）</text>
+  <text class="ts" x="60" y="116" dominant-baseline="central" fill="var(--blue-sub)">货币政策转向 / 加息周期 · 流动性冲击 · 信用事件 · 战争与地缘 · 盈利叙事证伪 · 监管政策</text>
+  <text class="ts" x="60" y="136" dominant-baseline="central" fill="var(--blue-sub)">一条事件可多标签；主因标注，允许并列与「无法判断」</text>
+
+  <line class="arr" x1="340" y1="148" x2="340" y2="176"/>
+
+  <rect x="40" y="176" width="290" height="132" rx="12" fill="var(--surface)" stroke="var(--border)" stroke-width="0.5"/>
+  <text class="th" x="60" y="198" dominant-baseline="central">一张事件卡记什么</text>
+  <text class="ts" x="60" y="220" dominant-baseline="central">当时叙事：媒体与卖方怎么说</text>
+  <text class="ts" x="60" y="240" dominant-baseline="central">当时已知：信息截止日之前的事实</text>
+  <text class="ts" x="60" y="260" dominant-baseline="central">已实现路径：跌多深、几天见底、修多久</text>
+  <text class="ts" x="60" y="280" dominant-baseline="central">后续验证：后来被证实还是证伪</text>
+  <text class="ts" x="60" y="298" dominant-baseline="central">同类第几次出现</text>
+
+  <rect x="350" y="176" width="290" height="132" rx="12" fill="var(--gray-bg)" stroke="var(--gray-bd)" stroke-width="0.5"/>
+  <text class="th" x="370" y="198" dominant-baseline="central">数字在这里的位置</text>
+  <text class="ts" x="370" y="220" dominant-baseline="central">是那张卡的字段，不是卡本身</text>
+  <text class="ts" x="370" y="240" dominant-baseline="central">回撤、VIX 峰值、修复天数</text>
+  <text class="ts" x="370" y="260" dominant-baseline="central">用来比「这次和上次哪个更重」</text>
+  <text class="ts" x="370" y="280" dominant-baseline="central">脱离事件，数字不构成知识</text>
+  <text class="ts" x="370" y="298" dominant-baseline="central">代码算得出，也编不出来</text>
+
+  <line class="arr" x1="340" y1="308" x2="340" y2="336"/>
+
+  <rect x="40" y="336" width="600" height="68" rx="12" fill="var(--green-bg)" stroke="var(--green-bd)" stroke-width="0.5"/>
+  <text class="th" x="60" y="358" dominant-baseline="central" fill="var(--green-fg)">RAG 在事件层做什么</text>
+  <text class="ts" x="60" y="380" dominant-baseline="central" fill="var(--green-sub)">检索同类事件的当场叙述与后续复盘，带日期与来源；只作解释，不当证据</text>
+  <text class="ts" x="60" y="396" dominant-baseline="central" fill="var(--green-sub)">事件识别无法自动完成——「这是哪一类」必须人先拍板，否则检索方向就错了</text>
+</svg>

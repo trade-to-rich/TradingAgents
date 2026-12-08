@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="680" viewBox="0 0 680 324" role="img" aria-label="特定交易研究的 agent 边界">
+  <title>特定交易研究的 agent 边界</title>
+  <desc>特定交易研究中，触发、权限和预算由 workflow 固定；研究段由 agent 决定查什么和继续查什么；事件确认和仓位提交回到 workflow 与人工审批。</desc>
+  <style>
+    :root {
+      --fg: #1f2328; --muted: #59636e; --border: #d0d7de; --surface: #f6f8fa;
+      --blue-bg: #ddf4ff; --blue-bd: #54aeff; --blue-fg: #0969da; --blue-sub: #0550ae;
+      --amber-bg: #fff8c5; --amber-bd: #d4a72c; --amber-fg: #9a6700; --amber-sub: #7d4e00;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --fg: #e6edf3; --muted: #9198a1; --border: #3d444d; --surface: #151b23;
+        --blue-bg: #122d44; --blue-bd: #388bfd; --blue-fg: #79c0ff; --blue-sub: #a5d6ff;
+        --amber-bg: #2b200c; --amber-bd: #9e6a03; --amber-fg: #e3b341; --amber-sub: #f0cc7a;
+      }
+    }
+    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }
+    .th { font-size: 14px; font-weight: 500; fill: var(--fg); }
+    .ts { font-size: 12px; font-weight: 400; fill: var(--muted); }
+    .arr { fill: none; stroke: var(--muted); stroke-width: 1.5; marker-end: url(#arrowhead); }
+  </style>
+  <defs>
+    <marker id="arrowhead" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M2 1L8 5L2 9" fill="none" stroke="var(--muted)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+    </marker>
+  </defs>
+
+  <text class="th" x="40" y="32">特定 trade 研究：agent 在研究段，不在提交段</text>
+  <text class="ts" x="40" y="54">固定的是输入和边界，不是研究路径</text>
+
+  <rect x="40" y="80" width="170" height="190" rx="12" fill="var(--blue-bg)" stroke="var(--blue-bd)" stroke-width="0.5"/>
+  <text class="th" x="125" y="104" text-anchor="middle" dominant-baseline="central" fill="var(--blue-fg)">固定边界</text>
+  <text class="ts" x="60" y="136" dominant-baseline="central" fill="var(--blue-sub)">触发 / 标的 / 日期</text>
+  <text class="ts" x="60" y="164" dominant-baseline="central" fill="var(--blue-sub)">数据权限 / 预算</text>
+  <text class="ts" x="60" y="192" dominant-baseline="central" fill="var(--blue-sub)">输出契约 / 步数上限</text>
+  <text class="ts" x="60" y="236" dominant-baseline="central" fill="var(--blue-sub)">workflow 决定</text>
+
+  <line class="arr" x1="210" y1="175" x2="250" y2="175"/>
+  <rect x="250" y="80" width="180" height="190" rx="12" fill="var(--amber-bg)" stroke="var(--amber-bd)" stroke-width="0.5"/>
+  <text class="th" x="340" y="104" text-anchor="middle" dominant-baseline="central" fill="var(--amber-fg)">研究段：agent</text>
+  <text class="ts" x="270" y="136" dominant-baseline="central" fill="var(--amber-sub)">查什么、先查哪条线</text>
+  <text class="ts" x="270" y="164" dominant-baseline="central" fill="var(--amber-sub)">证据不够继续追</text>
+  <text class="ts" x="270" y="192" dominant-baseline="central" fill="var(--amber-sub)">何时停止、怎么收尾</text>
+  <text class="ts" x="270" y="236" dominant-baseline="central" fill="var(--amber-sub)">模型现场决定</text>
+
+  <line class="arr" x1="430" y1="175" x2="470" y2="175"/>
+  <rect x="470" y="80" width="170" height="190" rx="12" fill="var(--blue-bg)" stroke="var(--blue-bd)" stroke-width="0.5"/>
+  <text class="th" x="555" y="104" text-anchor="middle" dominant-baseline="central" fill="var(--blue-fg)">提交边界</text>
+  <text class="ts" x="490" y="136" dominant-baseline="central" fill="var(--blue-sub)">事件类型人确认</text>
+  <text class="ts" x="490" y="164" dominant-baseline="central" fill="var(--blue-sub)">仓位建议按规则</text>
+  <text class="ts" x="490" y="192" dominant-baseline="central" fill="var(--blue-sub)">下单另走审批</text>
+  <text class="ts" x="490" y="236" dominant-baseline="central" fill="var(--blue-sub)">workflow / 人工</text>
+
+  <text class="ts" x="40" y="300">同一标的 QQQ：问“生成日报”是 workflow，问“这次为什么跌、要不要减仓”才是 agent</text>
+</svg>

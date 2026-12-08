@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="680" viewBox="0 0 680 320" role="img" aria-label="maxOutputTokens 的两种截断位置：provider 生成时截断，或 agent 的适配层在流式输出中截断">
+  <title>maxOutputTokens 的两种截断位置</title>
+  <desc>默认路径把上限交给 provider；不支持上限的路由由 agent 的 model adapter 在流式输出到达上限时取消请求并合成 length 结束事件</desc>
+  <style>
+    :root { --fg:#1f2328; --muted:#59636e; --border:#d0d7de; --panel:#f6f8fa; --blue-bg:#ddf4ff; --blue-bd:#54aeff; --blue-fg:#0969da; --amber-bg:#fff8c5; --amber-bd:#d4a72c; --amber-fg:#9a6700; }
+    @media (prefers-color-scheme:dark){ :root{ --fg:#e6edf3; --muted:#9198a1; --border:#3d444d; --panel:#151b23; --blue-bg:#122d44; --blue-bd:#388bfd; --blue-fg:#79c0ff; --amber-bg:#2b200c; --amber-bd:#9e6a03; --amber-fg:#e3b341; } }
+    text{font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif}
+    .h{font-size:14px;font-weight:600;fill:var(--fg)} .t{font-size:13px;font-weight:600;fill:var(--fg)} .s{font-size:12px;fill:var(--muted)}
+  </style>
+  <defs><marker id="arrowhead" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M2 1L8 5L2 9" fill="none" stroke="context-stroke" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></marker></defs>
+  <text class="h" x="340" y="28" text-anchor="middle">maxOutputTokens 在哪里生效</text>
+  <rect x="40" y="48" width="600" height="104" rx="12" fill="var(--blue-bg)" stroke="var(--blue-bd)" stroke-width="0.5"/>
+  <text class="t" x="60" y="72" fill="var(--blue-fg)">路径 A · provider 接受上限（默认）</text>
+  <rect x="60" y="86" width="150" height="46" rx="8" fill="var(--panel)" stroke="var(--border)" stroke-width="0.5"/>
+  <text class="s" x="135" y="114" text-anchor="middle">sendOutputCap=true</text>
+  <rect x="255" y="86" width="170" height="46" rx="8" fill="var(--panel)" stroke="var(--border)" stroke-width="0.5"/>
+  <text class="s" x="340" y="114" text-anchor="middle">传给 streamText</text>
+  <rect x="470" y="86" width="150" height="46" rx="8" fill="var(--panel)" stroke="var(--border)" stroke-width="0.5"/>
+  <text class="s" x="545" y="114" text-anchor="middle">provider 生成到顶</text>
+  <line x1="210" y1="109" x2="255" y2="109" stroke="var(--border)" stroke-width="1.5" fill="none" marker-end="url(#arrowhead)"/>
+  <line x1="425" y1="109" x2="470" y2="109" stroke="var(--border)" stroke-width="1.5" fill="none" marker-end="url(#arrowhead)"/>
+  <rect x="40" y="170" width="600" height="112" rx="12" fill="var(--amber-bg)" stroke="var(--amber-bd)" stroke-width="0.5"/>
+  <text class="t" x="60" y="194" fill="var(--amber-fg)">路径 B · provider 不接受上限（ChatGPT 路由）</text>
+  <rect x="60" y="208" width="150" height="50" rx="8" fill="var(--panel)" stroke="var(--border)" stroke-width="0.5"/>
+  <text class="s" x="135" y="237" text-anchor="middle">sendOutputCap=false</text>
+  <rect x="255" y="208" width="170" height="50" rx="8" fill="var(--panel)" stroke="var(--border)" stroke-width="0.5"/>
+  <text class="s" x="340" y="228" text-anchor="middle">适配层数字符</text>
+  <text class="s" x="340" y="247" text-anchor="middle">到顶就 cut.abort()</text>
+  <rect x="470" y="208" width="150" height="50" rx="8" fill="var(--panel)" stroke="var(--border)" stroke-width="0.5"/>
+  <text class="s" x="545" y="228" text-anchor="middle">合成 lengthFinish</text>
+  <text class="s" x="545" y="247" text-anchor="middle">usage 也是估的</text>
+  <line x1="210" y1="233" x2="255" y2="233" stroke="var(--border)" stroke-width="1.5" fill="none" marker-end="url(#arrowhead)"/>
+  <line x1="425" y1="233" x2="470" y2="233" stroke="var(--border)" stroke-width="1.5" fill="none" marker-end="url(#arrowhead)"/>
+  <text class="s" x="340" y="306" text-anchor="middle">两条路径都不是"收完整段答案再截断"：是生成/流式阶段就停，循环只看到 finish="length"</text>
+</svg>
