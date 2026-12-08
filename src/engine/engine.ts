@@ -1,10 +1,20 @@
 // Copyright 2026 Tauric Research
 // SPDX-License-Identifier: Apache-2.0
 /**
- * The engine: one session of questions and answers. It runs the main agent for each question and
- * turns everything the run emits into enveloped events, in order, with exactly one terminal event
- * per agent run and per turn. Clients read the events; callers that only need the result await
- * `outcome`.
+ * 引擎：一个会话，承载多轮问答。
+ *
+ * 每来一个问题，它跑一次主 agent，并把这次运行发出的所有「裸事件」包装成带信封的事件
+ * （补上 seq、ts、session、turn、run、parent），按顺序推给客户端。
+ *
+ * ── 两条消费路径，为什么同时存在 ──
+ * 1. 事件流（events）：界面用。模型边写边显示，用户能看见进展。
+ * 2. 结果（outcome）：脚本用。只关心最后答案，不关心中间过程，等它就行。
+ * 同一个轮次同时提供两者，是因为一段逻辑既能被真人看着跑，也能被程序批量跑，
+ * 不必写两份实现。
+ *
+ * ── 「每轮恰好一个终止事件」是硬约束 ──
+ * 界面靠终止事件来决定什么时候停止转圈。少一个就永远卡在运行中，
+ * 多一个就会出现两次结尾。所以下面每个返回点都严格对应一个终止事件。
  */
 
 import { v7 } from "uuid";
@@ -87,8 +97,13 @@ export type RestoredState = {
 };
 
 /**
- * How a turn changed the conversation the next turn starts from: the history that replaced the earlier
- * one when it was summarized, and the messages it added (none unless it finished).
+ * 这一轮对「下一轮起点」的改动。三个字段各管一件事：
+ * - replaced：历史被压缩替换成了什么（没压缩就没有）。
+ * - added：这一轮新加进去的消息（失败或取消的轮次为空——半截对话不继续用）。
+ * - tokens：这一轮之后历史的 token 数，供下一轮判断要不要压缩。
+ *
+ * 为什么要把「替换」和「新增」分开：会话文件是 append-only 的，
+ * 落盘时需要知道哪些是「覆盖前面的」、哪些是「接在后面的」，写法和恢复方式都不一样。
  */
 type HistoryChange = {
   replaced?: Message[];
@@ -98,8 +113,10 @@ type HistoryChange = {
 };
 
 /**
- * How a turn ended. `messages` is the main agent's conversation for the turn and `runs` its sub-agents'
- * (tool results included), for review; `usage` counts every run.
+ * 一轮的结局。除了状态和答案，还带几样东西供上层使用：
+ * - messages / runs：主 agent 与各子 agent 的完整对话，供审阅和落盘。
+ * - usage：包含所有 run，不只是主 agent 的。
+ * - evidence：这一轮记录下来的所有结果，按顺序。
  */
 export type TurnOutcome = Pick<AgentOutcome, "status" | "answer" | "usage" | "cap" | "error" | "messages"> & {
   runs: RunRecord[];
@@ -119,19 +136,33 @@ export type Turn = {
   cancel(): void;
 };
 
-/** `mode`: how the user wants the question worked (`auto` unless given). */
+/** mode 表示用户希望怎么处理这个问题（默认 auto，即让模型自己决定要不要先给计划）。 */
 export type AskOptions = { signal?: AbortSignal; mode?: Mode };
 
 export class Engine {
   readonly session: string;
+  /** 事件信封的全局序号，跨轮单调递增，客户端靠它发现丢包。 */
   private seq = 0;
+  /** 已经问过几个问题，用来生成 t1、t2 这样的轮次 id。 */
   private turns = 0;
+  /** 是否已经发过 session.started。引擎可能在一轮之间被替换，替换后不该再说「会话开始了」。 */
   private started = false;
-  /** The sign-up nudge shows at most once a session. */
+  /** 引导注册的提示一条会话只出现一次。 */
   private nudged = false;
+  /**
+   * 是否有一轮正在跑。
+   *
+   * 为什么必须有这个锁：同一个引擎不允许两个问题同时跑——history 是共享的，
+   * 两轮交错写会把对话顺序搞乱，而且 UI 也只有一条时间线。
+   * 并发需求靠上层开多个引擎实例解决。
+   */
   private busy = false;
+  /** 对话历史。每一轮的起点，也是压缩的对象。 */
   private history: Message[] = [];
-  /** The history's own size as the model last counted it (see historySize); unknown after it was cut or replaced. */
+  /**
+   * 模型上次数出来的历史大小（token）。被裁剪或替换后变回未知（undefined），
+   * 因为那之后的大小已经和模型数过的不一样了，继续用旧数会低估。
+   */
   private historyTokens: number | undefined;
 
   private readonly evidence: EvidenceStore;
@@ -245,8 +276,9 @@ export class Engine {
         queue.push(envelope({ type: "usage.updated", usage: { ...usage } }));
       }
     };
-    // The main agent's last step measures the conversation it was sent and what it wrote; that includes
-    // the reasoning of every step of the turn, which the next turn does not carry.
+    // 用主 agent 最后一步的用量来估「历史的真实大小」。
+    // 为什么不用各步累加：每一步的 input 都包含整段历史，累加会重复计算。
+    // 为什么要减掉 reasoning：下一步请求不带推理，减掉才是下一轮实际要发的量。
     let lastStep: Usage | undefined;
     let reasoning = 0;
     const emitRun = (event: Event) => {
@@ -256,10 +288,11 @@ export class Engine {
       }
       emitFor(run, undefined, event);
     };
-    // What the main agent's requests send besides the conversation: its system prompt and tool specs.
+    // 主 agent 每次请求除了对话之外还要带的东西：系统提示 + 工具定义。
+    // 压缩减不掉这部分，所以算历史大小时要把它剔除，否则会高估对话本身的大小。
     let overhead: { system: string; tools: ToolSpec[] } | undefined;
-    // A model call made for the turn outside its runs (a summary, a lesson) reports its usage as
-    // usage.updated: it counts toward the turn, not as a step of the main agent.
+    // 这一轮里「不属于任何 run」的模型调用（压缩摘要、写教训）把用量报成 usage.updated。
+    // 它要计入整轮花费，但不能算成主 agent 的一步——否则步数和上下文估计都会错。
     const emitAside = (event: Event) => {
       if (event.type === "usage.updated") {
         count(event.usage);
@@ -279,7 +312,8 @@ export class Engine {
     emitTurn({ type: "turn.started", question, mode });
     emitRun({ type: "agent.started", agent: main.name, tier: "deep", model: client.model });
 
-    // The main agent reads the turn's dates from its context rather than working out weekdays itself.
+    // 把今天的日期（带星期）写进提示词，而不是让模型自己推算。
+    // 模型算星期几很容易错，而「今天是几号」会影响「这份数据算不算最新」的判断。
     const calendar = calendarContext(this.options.now?.() ?? new Date());
     const runtime = new TurnRuntime({
       session: this.session,
@@ -312,7 +346,9 @@ export class Engine {
     });
     const tools = [...runtime.tools(), ...(memory?.tools ?? [])];
     const data = new Set(registry.list().map((tool) => tool.name));
-    // The main agent's context: its prompt, the skills it may load, the user's saved notes and the turn's dates.
+    // 主 agent 的系统提示是拼起来的：基础提示 + 有没有人可问 + 专家清单 + skill 清单 + 用户笔记 + 日期 + 模式说明。
+    // 顺序有讲究：前面的部分每一轮都一样，放前面能让服务商的 prompt 缓存命中；
+    // 会变的东西（用户笔记、日期）放后面，缓存失效的代价最小。
     const specWith = (notes: string) => ({
       ...main,
       system: [
@@ -328,11 +364,14 @@ export class Engine {
         .join("\n\n"),
       tools: [...main.tools, ...tools.map((tool) => tool.name).filter((name) => !data.has(name))],
     });
+    // before 记下「本轮开始前历史有多长」，用于事后切出本轮新增的部分。
     let before = this.history.length;
-    // A summary replaces the history only if the turn that needed it finishes.
+    // 压缩是有损的（老轮次变成纪要）。如果这一轮最后失败了，这次压缩就白损了，
+    // 所以先存一份原始历史，必要时回滚。这一轮成功才坐实压缩结果。
     const earlier = this.history;
     let replaced: Message[] | undefined;
-    // Preparing the question (compaction, notes) ends with gathering, leaving the answer its reserve.
+    // 准备阶段（压缩 + 读笔记）也受限：必须在「整轮时间 减去 留给答案的 reserve」之前完成。
+    // 否则一个坏掉的压缩可以把所有时间吃掉，答案一个字都写不出来。
     const preparing =
       questionEnds === undefined
         ? controller.signal
@@ -356,6 +395,8 @@ export class Engine {
           preparing,
           "",
         );
+        // 主 agent 的预算：步数来自配置，token 与时间来自整轮的限制。
+        // 时间这里传的是「还剩下多少」，不是原始值——准备阶段已经花掉了一部分。
         const mainCaps = {
           steps: limits.question.steps,
           ...(limits.question.tokens !== undefined ? { turnTokens: limits.question.tokens } : {}),
@@ -368,6 +409,7 @@ export class Engine {
         };
         const mainSpec = { ...specWith(notes), caps: mainCaps };
         const mainTools = new ToolRegistry(tools);
+        // 记下系统提示与工具定义的大小，事后算 historySize 时要减掉它们。
         overhead = { system: mainSpec.system, tools: mainTools.specs(mainSpec.tools) };
         return runAgent(
           mainSpec,
@@ -395,16 +437,19 @@ export class Engine {
         }),
       )
       .then(async (result) => {
-        // Every sub-agent ends, with its own terminal event, before the turn does; by the question's
-        // time limit when it has one.
+        // 等所有子 agent 收尾（各自发出终止事件），之后才算这一轮结束。
+        // 有整轮时间限制时，等待也被限制住——不能因为它卡住就多等。
         const toWall =
           questionEnds === undefined ? undefined : Math.max(0, Math.floor(questionEnds - Date.now()));
         const runs = await runtime.close(
           toWall === undefined ? undefined : Math.min(toWall, CALLS.subagentsStopMs),
         );
-        // Nothing still running records into a turn whose outcome is being written.
+        // 关掉证据区：之后再有工具想往里写会失败。因为这一轮的结局正在写，
+        // 迟到的结果不该再混进来，否则 evidence 列表会和事件流对不上。
         this.evidence.closeTurn(turn);
-        // A decision the main agent recorded is kept only with an answer (and, with a time limit, within it).
+        // 模型记录的决策，只在「这一轮真的给出了答案」时才落盘。
+        // 为什么：决策是拿来事后结算的。一轮失败了却留下一条决策，
+        // 之后会被当成有效判断去统计，污染校准数据。没有答案就不算决策。
         if (memory && (result.status === "completed" || result.status === "capped") && result.answer.trim()) {
           const left =
             questionEnds === undefined ? undefined : Math.max(0, Math.floor(questionEnds - Date.now()));
@@ -421,7 +466,9 @@ export class Engine {
               }),
             );
         }
-        // The answer's citations, numbered for people; ids that name no record are kept apart.
+        // 把答案里的 [e7] 编号整理成人能读的来源清单。
+        // 没有对应记录的编号单独拎出来（missingCitations）——
+        // 这等于在告诉用户「模型引用了不存在的东西」，是可信度问题，不能悄悄丢掉。
         const cited = (answer: string) => {
           const { sources, missing } = citationsOf(answer, (id) => this.evidence.get(id));
           return {
@@ -468,9 +515,11 @@ export class Engine {
             });
             break;
         }
-        // A finished turn is part of the conversation; a cancelled or failed one is not carried on.
+        // 只有答完或触顶的轮次才算进对话。
+        // 失败和取消的轮次不继续用：半截的对话喂回去，模型会以为那些事已经做过了。
         const finished = result.status === "completed" || result.status === "capped";
-        // Reasoning counts only while the next turn does not carry it.
+        // 算历史大小时，如果下一步不携带推理，就把本轮推理总量减掉。
+        // 不同服务商对推理的保留策略不同（见 client.keepsReasoning），这里按实际行为算。
         const measured =
           lastStep && overhead
             ? historySize(
@@ -484,8 +533,9 @@ export class Engine {
           const kept = this.history;
           this.history = settled(result.messages, this.options.client);
           this.historyTokens = measured;
-          // The turn changed what came before it (a result set aside to fit): all of it is written again.
-          // After a summary too: what was written for it is replaced by what the turn made of it.
+          // 如果这一轮改动过「它之前的历史」（比如为了装进窗口把旧结果换成了指针），
+          // 那一整段都要重新落盘——本地文件里存的是改之前的版本。
+          // 压缩之后同理：为压缩写下的内容，要用这一轮实际产生的结果替换掉。
           if (result.messages.slice(0, before).some((message, index) => message !== kept[index])) {
             replaced = this.history.slice(0, before);
           }
@@ -520,11 +570,23 @@ export class Engine {
   }
 
   /**
-   * The history summarized when it and the question would take more than half the context window;
-   * undefined when nothing was summarized. A summary that fails leaves the history as it was, and
-   * the loop sets old results aside as it needs to. `signal` ends the summary (the turn cancelled, or
-   * its time for preparing over) and `cancelled` says which. `emit` reports it for the turn; the summary's
-   * usage goes to `count`.
+   * 按需压缩历史：当「历史 + 本次问题」超过窗口一半时，把老轮次写成纪要。
+   *
+   * ── 为什么阈值是「一半」而不是「快到顶」──
+   * 压缩本身要花一次模型调用，而且必须在主请求发出之前完成。等到接近窗口上限才压，
+   * 剩下的空间已经不够主 agent 正常工作——刚压完又要压。提前到一半，留够余量。
+   *
+   * ── 压缩失败为什么不当作错误 ──
+   * 压不了还有兜底：loop 里的 fitToWindow 会把旧结果换成指针。两条路都能腾空间，
+   * 前者保信息、后者保结构。所以压缩失败只是「没用上更好的办法」，不是灾难。
+   *
+   * ── 两个信号参数为什么分开 ──
+   * signal 负责「停下来」（用户取消，或准备阶段时间用完）；
+   * cancelled 用来区分「用户取消」还是「时间到了」——用户取消要沉默退出，
+   * 时间到了则要如实上报压缩没做成。
+   *
+   * 返回值：压缩成功给出新的历史与可能的 prefix（只有整段历史都被压掉时才有时），
+   * 什么都没压则返回 undefined。
    */
   private async compactIfNeeded(
     question: string,
@@ -565,7 +627,17 @@ export function newSessionId(): string {
 /** The shape of a session id: a UUID v7, lowercase, as newSessionId makes it. */
 export const SESSION_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 
-/** Events from the run to one reader, in order. Leaving the reading loop early cancels the turn. */
+/**
+ * 从运行到「一个读者」的事件队列，保证顺序。
+ *
+ * ── 为什么用异步迭代器而不是回调 ──
+ * 回调要处理「上游发得比下游读得快」的缓冲问题；异步迭代器天然带背压：
+ * 没被 next() 取走的事件就排在队列里，一目了然。
+ *
+ * ── 为什么读到一半退出会取消整轮 ──
+ * 读者走了就没人要结果了，继续跑纯属浪费。所以 return() 里调 onDetach 取消。
+ * 这是「headless 输出管道断了就停止」的实现基础。
+ */
 export class EventQueue implements AsyncIterable<EventEnvelope> {
   private readonly items: EventEnvelope[] = [];
   private closed = false;
@@ -608,10 +680,21 @@ export class EventQueue implements AsyncIterable<EventEnvelope> {
 }
 
 /**
- * A finished turn as the next one sees it: what was said and done, without the reasoning, and without
- * what a provider attached that carries it (its `settleReplay` says). Most providers need reasoning back
- * only within the turn that produced it, and thinking models' cards ask for multi-turn history to hold
- * only the final output; a provider that requires earlier turns' reasoning keeps it.
+ * 把「刚结束的这一轮」整理成「下一轮看到的样子」。
+ *
+ * 做三件事：
+ * 1. 去掉推理内容（reasoning part）。
+ * 2. 去掉服务商附带的、承载推理的不透明数据（由 settleReplay 决定去留）。
+ * 3. 丢掉整理后变空的消息（只有推理没有正文的那种）。
+ *
+ * ── 为什么可以去掉推理 ──
+ * 绝大多数服务商只要求「同一次运行内」把推理带回去；跨轮对话里，模型卡明确说
+ * 多轮历史只需要保留最终输出。把上一轮的推理留着，既占窗口，还可能让模型以为自己
+ * 还在上一轮的思路里。
+ *
+ * ── 什么情况下不去 ──
+ * 有的服务商要求每一轮的推理都得带回去（keepsReasoning === "conversation"），
+ * 那就原样返回，一个字都不动。
  */
 export function settled(
   messages: Message[],
@@ -632,17 +715,29 @@ export function settled(
 }
 
 /**
- * The conversation's own size from the main agent's last step: what it was sent and wrote, less the
- * `reasoning` of the turn's steps, which that includes and the next turn does not carry, and less the
- * system prompt and tool specs, which compaction cannot reduce. The overhead counts at prose's rate,
- * so it is never overstated.
+ * 从主 agent 最后一步的实际用量，反推「对话本身」有多大。
+ *
+ * 公式：输入 + 输出 − 推理 − 系统提示与工具的折算
+ *
+ * 每一项为什么要减：
+ * - 推理：最后一步的 input 含本轮所有推理，但下一轮不带，不减会高估。
+ * - 系统提示与工具：压缩减不掉这部分，不减会以为对话很大、压得过狠。
+ *
+ * overhead 按「散文的密度」折算（4 字符/token），而不是按代码或数字的密度。
+ * 这样折出来的 token 数偏小，于是「对话大小」偏大——宁可高估对话，也不要低估，
+ * 因为低估会导致压缩不及时、请求发不出去。
  */
 function historySize(step: Usage, reasoning: number, system: string, tools: readonly ToolSpec[]): number {
   const overhead = Math.floor(requestChars(system, [], tools) / CONTEXT.savedCharsPerToken);
   return Math.max(0, step.inputTokens + step.outputTokens - reasoning - overhead);
 }
 
-/** `work`'s result, or `instead` once `signal` is aborted first. */
+/**
+ * 跑 `work`，但一旦 signal 中止就立刻返回 `instead`。
+ *
+ * 典型用途是「读用户笔记」这种可选步骤：有结果就用，时间到了就不要了，
+ * 不能因为它拖住整个问题。注意 work 本身不会被终止，只是不再等它。
+ */
 function untilAborted<T>(work: Promise<T>, signal: AbortSignal, instead: T): Promise<T> {
   if (signal.aborted) return Promise.resolve(instead);
   let stop = () => {};
