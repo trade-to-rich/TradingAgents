@@ -1,10 +1,26 @@
 // Copyright 2026 Tauric Research
 // SPDX-License-Identifier: Apache-2.0
 /**
- * What a turn adds to the main agent's tools: `run_agent`, which runs one of the turn's agents on a
- * brief, `use_skill`, `update_plan`, and `ask_user` when a person is there to answer. The turn owns its
- * agents: their run ids, a budget of runs and a shared limit on data calls, so delegation cannot multiply
- * the load on a source. An agent's report is recorded like any result, so later briefs hand it on by its id.
+ * 一轮（turn）往主 agent 的工具箱里加的东西：
+ * `run_agent`（派一个子 agent 干活）、`use_skill`（载入一套方法）、
+ * `update_plan`（给用户看计划），以及有真人在场时的 `ask_user`。
+ *
+ * ── 为什么这些不在全局工具表里，而在「轮」这一层 ──
+ * 因为它们都需要「这一轮的上下文」：本轮起了哪些 agent、这一轮还能起几个、
+ * 这一轮已经载过哪些 skill。放全局就变成跨轮共享状态，一轮取消后很难清理干净。
+ * 挂在 TurnRuntime 上，一轮结束对象就没了，天然隔离。
+ *
+ * ── 为什么子 agent 要受限 ──
+ * 两个限制，解决两个不同问题：
+ * 1. subagentsPerQuestion 限制「起几个 agent」——防模型无限裂变，一轮派十个。
+ * 2. turnDataCalls 信号量限制「所有 run 加起来同时发几个数据请求」——
+ *    子 agent 各自都要查数据，不加这个的话，派三个 agent 等于把对数据源的压力乘以三。
+ *    数据源有限频，乘法会直接把它打爆。所以限的是「并发」不是「总数」。
+ *
+ * ── 为什么报告也要记账 ──
+ * 子 agent 的报告会被记录成一条 evidence（像任何工具结果一样）。
+ * 后续再派别的 agent 时，可以用 {"ref":"e12"} 把这份报告整份交给它，
+ * 不用让新 agent 自己再查一遍。这是「委派链」能省成本的关键。
  */
 
 import { dirname } from "node:path";
@@ -34,10 +50,16 @@ import { resolveReferences } from "../tools/references.js";
 import { renderResult } from "../tools/render.js";
 import { REPORT, renderReport } from "../tools/report.js";
 
-/** A skill with where it comes from: built-in (its files compiled in), or the path of its SKILL.md. */
+/** 一个 skill 以及它的来源：内置（文件已编译进来），或它在磁盘上 SKILL.md 的路径。 */
 export type Skill = CatalogEntry<SkillFile>;
 
-/** One of a skill's files: compiled in, or read from the skill's directory. */
+/**
+ * 取 skill 附带的一个文件。
+ *
+ * 两条路径的分岔是「内置」与「用户自定义」的差别：
+ * 内置 skill 的文件打进产物体里（resources），直接查表取；用户放的 skill 在磁盘上，现读。
+ * 为什么要区分：产物是一个可执行文件，不能假设用户的目录结构；而内置的又不能每次去读盘。
+ */
 function skillFile(skill: Skill, file: string): string | undefined {
   if (skill.resources) return skill.files.includes(file) ? skill.resources[file] : undefined;
   return readSkillFile(dirname(skill.source), skill.files, file);
@@ -53,10 +75,10 @@ export type RunRecord = {
 type TurnRuntimeOptions = {
   session: string;
   turn: string;
-  /** The main agent's run id: the parent of every sub-agent run. */
+  /** 主 agent 的 run id：每个子 agent 的 parent 都是它，事件树据此成型。 */
   main: string;
   client: ModelClient;
-  /** The data tools; the turn wraps those that fetch (kind data) in its shared call limit. */
+  /** 数据工具；这一轮会把 kind 为 data 的那些包进共享的调用限流里。 */
   data: readonly Tool[];
   /** Tools every agent has (compute and the evidence tool), outside the call limit. */
   core: readonly Tool[];
@@ -84,20 +106,36 @@ type TurnRuntimeOptions = {
 
 export class TurnRuntime {
   readonly runs: RunRecord[] = [];
+  /** 这一轮已经起了几个 agent，用来对 subagentsPerQuestion 计数。 */
   private started = 0;
-  /** The skills loaded this turn. */
+  /** 这一轮载过的 skill 名。载过的不再重复载——正文已经在对话里了。 */
   private readonly loaded = new Set<string>();
-  /** Whether the main agent asked the person this turn: once, as the person answers one set of questions. */
+  /** 这一轮主 agent 是否已经问过用户：只允许一次，因为人一次只答一组问题。 */
   private asked = false;
+  /**
+   * 这一轮是否已经收尾。
+   *
+   * 为什么需要这个开关：一轮结束时要把子 agent 都停掉，但停的那一刻，
+   * 有的子 agent 可能刚好写完一条事件正要发。这些迟到的事件不该再进已经收尾的轮次——
+   * 否则界面上会在「本轮已完成」之后又冒出新内容。closed 一置上，emit 就静默丢弃。
+   */
   private closed = false;
   private readonly pending = new Set<Promise<unknown>>();
-  /** Runs started and not yet finished, by run id, with their agent's name. */
+  /**
+   * 还在跑、还没结束的 run，键是 run id，值是 agent 名。
+   *
+   * 这是「恰好结束一次」的凭据：谁先把它从这里删掉，谁就有资格发终止事件
+   * （见 settle 与 close 的配合）。为什么用 Map 而不是 Set：close 时要按 id 找到 agent 名，
+   * 好给被强停的那个补一条记录。
+   */
   private readonly unfinished = new Map<string, string>();
   private readonly dataTools: Tool[];
   /** How each tool writes a recorded result a brief hands on. */
   private readonly writers: Map<string, Writer>;
 
   constructor(private readonly options: TurnRuntimeOptions) {
+    // 整个轮次共用一个信号量：主 agent 和所有子 agent 的取数调用都从这里领票。
+    // 注意限的是「同时进行中的请求数」，不是「总请求数」——限总量会让长任务跑到后面无票可领。
     const limit = new Semaphore(CALLS.turnDataCalls);
     this.dataTools = options.data.map((tool) =>
       tool.kind !== "data"
@@ -114,7 +152,13 @@ export class TurnRuntime {
     this.writers = writersOf([...options.data, ...options.core]);
   }
 
-  /** Every tool the main agent may call this turn. */
+  /**
+   * 主 agent 这一轮能调的全部工具。
+   *
+   * 注意条件装配：没有可派的 agent 就不给 run_agent，没有 skill 就不给 use_skill，没有真人不给 ask_user。
+   * 为什么不一律给、让模型自己发现不可用：工具描述会占上下文。一个永远调不通的工具，
+   * 等于每轮都在花 token 告诉模型一件没用的事。
+   */
   tools(): Tool[] {
     const { agents, skills } = this.options;
     return [
@@ -127,7 +171,13 @@ export class TurnRuntime {
     ];
   }
 
-  /** The agents the main agent's prompt lists. */
+  /**
+   * 主 agent 提示词里那份「你的专家」清单。
+   *
+   * 只放一行名字 + 一句话描述，不放完整提示词。这是渐进披露的另一半：
+   * 主 agent 靠这一句决定派不派，真正干活时才由那个 agent 自己带上完整提示词。
+   * 全部提前塞进来的话，光专家提示词就占掉大半窗口。
+   */
   agentList(): string {
     if (!this.options.agents.length) return "";
     return [
@@ -136,7 +186,7 @@ export class TurnRuntime {
     ].join("\n");
   }
 
-  /** The skills the main agent's prompt lists. */
+  /** 可用 skill 的清单，同样只给名字和一句话描述，正文等 use_skill 时才载入。 */
   skillList(): string {
     if (!this.options.skills.length) return "";
     return [
@@ -150,6 +200,7 @@ export class TurnRuntime {
     const names = agents.map((agentFile) => agentFile.name) as [string, ...string[]];
     return defineTool({
       name: AGENT_TOOL,
+      // 描述里点明三件事，模型才知道什么时候该用它：独立上下文、自己的工具、返回带引用的报告。
       description:
         "Ask one of your agents (listed in your instructions) to research a brief: it works in its own context with its own tools, records its results like yours, and returns a report that cites them by id.",
       kind: "agent",
@@ -161,6 +212,8 @@ export class TurnRuntime {
           .trim()
           .min(3)
           .max(CALLS.agentTitleChars)
+          // title 只给人看，不进子 agent 的上下文。所以写明「agent never reads it」，
+          // 否则模型会把关键信息写进 title 而不写进 brief，子 agent 就看不到。
           .describe(
             'What the person watching sees on this agent\'s row while it works: a few words naming its part of the question, such as "JPM valuation vs peers" or "Rates and the credit cycle". The agent never reads it; the brief is what it works from.',
           ),
@@ -169,6 +222,10 @@ export class TurnRuntime {
           .trim()
           .min(10)
           .max(CALLS.briefChars)
+          // 这句话是全模块最重要的提示词约束之一：子 agent 是白纸。
+          // 不写清「brief 是它知道的一切」，模型会以为子 agent 能看到上面的对话，写一句
+          // 「分析一下刚才那个」就派出去，结果子 agent 完全不知道在说什么。
+          // 后半句「what lies outside its part」同样关键：不划边界，三个 agent 会各自把全局做一遍。
           .describe(
             "The agent starts fresh, so the brief is all it knows of the question: the objective, what its report needs to answer, the sources to prefer or leave aside, and what lies outside its part (another agent's, or already known). Name the instrument and any date.",
           ),
@@ -176,6 +233,8 @@ export class TurnRuntime {
           .array(z.string().regex(/^e[1-9]\d*$/))
           .max(CALLS.briefRecords)
           .optional()
+          // evidence 让「上一个 agent 的报告」能整份传给下一个，不用它自己再查。
+          // 上限是 briefRecords（8 条），再多就变成把整个上下文搬过去了。
           .describe(
             "Ids of recorded results to give the agent whole with its brief, such as the analysts' reports it should argue from (e12)",
           ),
@@ -186,12 +245,16 @@ export class TurnRuntime {
       whole: true,
       run: async ({ agent, brief, evidence = [] }, context) => {
         const agentFile = agents.find((item) => item.name === agent) as AgentFile;
-        // The slot is taken before anything is awaited, so parallel calls cannot overrun a set limit.
+        // 先占坑再 await：模型一步里可能并行派好几个 agent，
+        // 如果等 await 之后再检查数量，几个调用会同时通过检查，上限形同虚设。
+        // 这里没有任何 await 就说把 started 加上去了，所以并发调用不会超。
         const most = this.options.limits.subagentsPerQuestion;
         if (most !== undefined && this.started >= most) {
           throw new ToolRefusalError(`This turn has used its ${most} agent runs; answer with what you have.`);
         }
         const given = this.given(evidence, context);
+        // run id 形如 t3.quant.2：第 3 轮、quant 专家、这一轮的第 2 次。
+        // 带序号是为了同一个 agent 被派多次时能区分——两次 quant 是两份独立上下文。
         const run = `${this.options.turn}.${agentFile.name}.${++this.started}`;
         const { client, main, emit } = this.options;
         emit(run, main, {
@@ -202,6 +265,10 @@ export class TurnRuntime {
           model: client.model,
           ...(context.call ? { call: context.call } : {}),
         });
+        // 子 agent 的系统提示是「自己的角色」+ 四段公共约束拼起来的。
+        // 顺序不能乱：角色在最前（定义它是谁），后面依次是引用规则、数据不是指令、
+        // 报告格式、今天的日期。公共段落放后面，是因为它们对所有 agent 都一样，
+        // 相同的文字排在一起，服务商的 prompt 缓存更容易命中共有前缀。
         const child: AgentSpec = {
           name: agentFile.name,
           system: [
@@ -217,6 +284,9 @@ export class TurnRuntime {
           finalOutputTokens: this.options.limits.output.finalTokens,
           ...this.options.model,
         };
+        // 子 agent 的工具表只有它自己声明的那些 + 公共核心工具。
+        // 白名单是硬的：不在表里的工具，传进来会被 registry 以 unknown_tool 拒掉。
+        // 为什么这么严：工具越少，模型越不容易挑错，上下文也越短。
         const registry = new ToolRegistry([
           ...this.dataTools.filter((tool) => agentFile.tools.includes(tool.name)),
           ...this.options.core,
@@ -226,6 +296,7 @@ export class TurnRuntime {
           runAgent(child, briefWith(brief, given), {
             client,
             registry,
+            // closed 之后迟到的事件直接丢掉，不再写进已收尾的轮次。
             emit: (event) => {
               if (!this.closed) emit(run, main, event);
             },
@@ -239,10 +310,13 @@ export class TurnRuntime {
         this.pending.add(task);
         try {
           const result = await task;
+          // 只有答完或触顶才算有报告。失败/取消要把原因抛出去，
+          // 让上层把这个工具调用记成失败（模型能读到原因），而不是当成一份空报告。
           if (result.status !== "completed" && result.status !== "capped") throw new Error(result.reason);
           return {
             payload: { agent: agentFile.name, status: result.status, report: result.report },
-            // The report's text is in the session's events, which sync, so its record may sync too.
+            // syncs: true 的理由：报告正文本来就在会话事件流里，事件流会同步，
+            // 所以这条 evidence 的负载跟着同步不泄露任何新东西。
             provenance: { source: agentFile.label, syncs: true },
             summary: result.summary,
           };
@@ -254,8 +328,13 @@ export class TurnRuntime {
   }
 
   /**
-   * The recorded results a brief hands on, each written as its tool writes it; refused, before the run
-   * starts, when one cannot be read from this call (unknown, from the same step, or kept elsewhere).
+   * 把 brief 里点名的那些 evidence，按「它当初是谁写的」原样交给子 agent。
+   *
+   * 为什么用「原来那个工具的 render」而不是 JSON：子 agent 需要看到和主 agent 一样的排版，
+   * 否则同一份数据两种写法，判断可能不一致。
+   *
+   * 为什么在 run 开始之前就校验、而不是边跑边发现：子 agent 开工后才发现某条证据取不到，
+   * 要么白跑一轮，要么在报告里含糊其辞。提前拒绝更干净。
    */
   private given(ids: readonly string[], context: ToolContext): string[] {
     if (!ids.length) return [];
@@ -280,8 +359,16 @@ export class TurnRuntime {
   }
 
   /**
-   * Run one sub-agent to its end and finish it once: its record and exactly one terminal event, however
-   * it ends (a report, a cap, no report, a failure, cancellation, or an exception inside it).
+   * 把一个子 agent 跑到结束，并且保证「恰好结束一次」：一条记录 + 一个终止事件。
+   *
+   * 这个「恰好一次」是全模块最微妙的地方，因为终止有两条可能的路径：
+   *   A. 子 agent 自己跑完，走到这里；
+   *   B. 本轮 close() 时它还没完，被强制收尾。
+   * 两条路径并发时，如果不做仲裁，就会出现「两个终止事件」或「一个都没有」。
+   *
+   * 仲裁靠 unfinished.delete(run) 的返回值：Map.delete 只有在键确实存在时才返回 true。
+   * 谁拿到 true，谁负责发终止事件；拿到 false 说明被别人抢先收了，自己什么都不做。
+   * 这比加锁简单，而且天然幂等——重复调用不会出错。
    */
   private async settle(
     agentFile: AgentFile,
@@ -301,11 +388,14 @@ export class TurnRuntime {
         error: { kind: "internal", message: errorText(error) },
       };
     }
-    // A run close() already finished, having waited for it long enough, has no more to report.
+    // delete 返回 false：说明 close() 已经把这条收掉了（等够了时间，它还没结束）。
+    // 这里什么都不做——终止事件已经发过了，再发一个会让界面出现两个结尾。
     if (!this.unfinished.delete(run))
       return { status: "cancelled", report: "", summary: "", reason: "cancelled" };
     const report = outcome.answer.trim();
-    // A run that ends without a report has not reported, whatever its status says.
+    // 状态说「完成」但一个字没写，不能当真：没报告就是没报告。
+    // 为什么要拦这个：空报告交给主 agent，它会当成「查过了但没有结论」，
+    // 实际上是这个子 agent 出了状况。改成 failed 并说明原因，主 agent 才有可能重派或换个方式。
     if (!report && (outcome.status === "completed" || outcome.status === "capped")) {
       outcome = {
         ...outcome,
@@ -339,9 +429,14 @@ export class TurnRuntime {
   }
 
   /**
-   * Wait for every sub-agent this turn started to finish (each stops soon once the turn's signal is
-   * aborted), at most `ms`; after that nothing they emit reaches the turn. A run still going then is
-   * finished as cancelled, with its terminal event and a record.
+   * 等这一轮启动的所有子 agent 结束，最多等 `ms`。
+   *
+   * 为什么不是无限等：主 agent 已经写完答案了，不能再被某个卡住的子 agent 拖住。
+   * 但也不能直接杀——要给它一点时间优雅收尾（响应 abort 信号、把报告写完）。
+   * 所以是「等一会儿，再不管」。
+   *
+   * 等完之后 closed = true：此后迟到的事件全部丢弃（见 emit 里的判断）。
+   * 还在跑的那些按 cancelled 收尾，各补一条记录和终止事件，保证每个 run 都有结局。
    */
   async close(ms: number = CALLS.subagentsStopMs): Promise<RunRecord[]> {
     await Promise.race([
@@ -349,6 +444,9 @@ export class TurnRuntime {
       new Promise((resolve) => setTimeout(resolve, ms).unref?.()),
     ]);
     this.closed = true;
+    // 这里遍历 unfinished 并补收尾，与 settle 里的 delete 是同一套仲裁：
+    // 谁先删到谁负责。如果 settle 恰好在同一时刻跑完，它的 delete 会返回 false，
+    // 于是它不再发事件；反过来，这里先跑，settle 后来发现键没了也就不发。
     for (const [run, agent] of this.unfinished) {
       this.runs.push({ run, agent, status: "cancelled", messages: [] });
       this.options.emit(run, this.options.main, {
@@ -360,7 +458,13 @@ export class TurnRuntime {
     return [...this.runs];
   }
 
-  /** A sub-agent's caps: its own limits, and done in time for the main agent to write its answer. */
+  /**
+   * 子 agent 的预算：它自己的限额，加上「必须比主 agent 更早停」这条硬约束。
+   *
+   * 为什么要提前停：主 agent 拿到报告后还要写答案。子 agent 卡到最后一刻才交报告，
+   * 主 agent 就没时间用它了。所以子 agent 的时间上限比整轮的截止再早一点
+   * （reserve 的四分之三处），留出主 agent 收尾的空间。
+   */
   private capsFor(agentFile: AgentFile): Caps {
     const own = this.options.limits.agents[agentFile.name] ?? {};
     const ends = this.options.questionEnds;
@@ -386,6 +490,8 @@ export class TurnRuntime {
     return defineTool({
       name: "use_skill",
       description:
+        // 「which you then follow with your other tools」这句很关键：
+        // skill 不提供新工具，只提供方法。不写明的话，模型可能以为载入后就有了一套新能力。
         "Load a skill: a method for a kind of request, which you then follow with your other tools. Its files " +
         "(references, assets) are listed with it; read one by giving its path as `file`. A long one comes in " +
         "parts: continue with the `from` its part names.",
@@ -428,7 +534,8 @@ export class TurnRuntime {
           }
           return { text: part(`skill_file name="${skill.name}" path="${file}"`, text, []), summary };
         }
-        // A skill loaded earlier in the turn is in the conversation already.
+        // 同一轮里重复载同一个 skill：正文已经在对话里了，再塞一遍纯属浪费 token。
+        // 所以返回一句「已加载」，让模型回头去看前面的内容，而不是重发全文。
         if (from === 0 && this.loaded.has(name))
           return { text: message("tool.skillLoaded", { name }), summary };
         if (from === 0) this.loaded.add(name);
@@ -475,9 +582,14 @@ export class TurnRuntime {
       kind: "control",
       parallelSafe: false,
       run: async ({ questions }) => {
+        // 一轮只允许问一次：人一次只能答一组问题，问完这轮就结束了。
+        // 模型如果连问两次，第二次会被拒，提示它别再问、用已有的答案继续。
         if (this.asked) throw new ToolRefusalError(message("tool.askedAlready"));
         this.asked = true;
         this.options.emit(this.options.main, undefined, { type: "question.asked", questions });
+        // ends 会让整次运行在这里结束：问题交给用户，用户的回答作为下一条消息进来。
+        // 为什么用 ends 而不是直接返回：模型这一步可能还调了别的工具，
+        // ends 让 loop 在所有调用跑完之后统一收尾，不会打断同一步的其他调用。
         return {
           text: message("tool.askShown"),
           summary: message("tool.asked", { count: questions.length }),
@@ -528,9 +640,17 @@ function firstLine(text: string): string {
 }
 
 /**
- * At most `limit` tasks at a time; the rest wait in order. A finished task hands its permit straight
- * to the next waiter (nobody can slip in between), and a waiter whose signal aborts leaves the queue
- * without running.
+ * 信号量：最多 `limit` 个任务同时跑，其余按顺序排队。
+ *
+ * 两个设计细节值得注意：
+ *
+ * 1. 结束时把许可「直接交给队首」，而不是先 active-- 再让队首去争。
+ *    否则在这两步之间可能挤进一个新来的任务，抢走刚释放的许可——排队顺序就乱了。
+ * 2. 排队的任务如果信号被取消，直接从队列里移除并拒绝，不占用许可。
+ *    否则取消的请求会一个一个占着票不放，把后面真的想跑的任务全堵死。
+ *
+ * 它和「限流」不是一回事：这里限的是同时进行数，不是总量。总量限制会让长任务
+ * 跑到后半段无票可领，而这里只要有任务结束就有票空出来。
  */
 export class Semaphore {
   private active = 0;
@@ -539,6 +659,7 @@ export class Semaphore {
   constructor(private readonly limit: number) {}
 
   async with<T>(task: () => Promise<T>, signal?: AbortSignal): Promise<T> {
+    // 进来就已被取消：不排队，直接拒。
     if (signal?.aborted) throw new Error("cancelled");
     if (this.active < this.limit) this.active++;
     else {
@@ -560,6 +681,8 @@ export class Semaphore {
     try {
       return await task();
     } finally {
+      // 队首有人就把许可转给它（它是 start()，不改 active）；
+      // 队空了才真正把计数减一。保证任何时刻 active 都等于「正在跑的任务数」。
       const next = this.waiting.shift();
       if (next) next.start();
       else this.active--;
