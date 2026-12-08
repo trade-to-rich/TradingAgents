@@ -1,8 +1,18 @@
 // Copyright 2026 Tauric Research
 // SPDX-License-Identifier: Apache-2.0
 /**
- * The tools an agent may call, and how one call runs: arguments checked against the tool's schema,
- * failures turned into text the model can act on, and output kept within a budget.
+ * agent 能调用的工具表，以及一次调用怎么跑：参数按工具自己的 schema 校验、
+ * 失败转成模型能据以行动的文字、输出压在字符预算之内。
+ *
+ * ── 为什么执行流程集中在这里，而不是每个工具自己写 ──
+ * 每一步都可能出错（参数不对、工具不存在、被取消、数据源挂了、返回不合契约）。
+ * 这些错的处理方式在所有工具里都相同，各写一遍既费事又必然不一致。
+ * 集中成一个 execute()，工具作者只需要关心「拿到合法参数后做什么」。
+ *
+ * ── 为什么 execute 永不抛异常 ──
+ * 抛异常会让整轮崩掉，用户什么也拿不到。而工具失败是常见情况，模型需要读到原因
+ * 才能下一步换个方式。所以所有失败都变成 CallOutcome 里的文字，唯一「真正的」异常
+ * 是进程级问题（那些在更外层处理）。
  */
 
 import { z } from "zod";
@@ -16,7 +26,7 @@ import { renderResult } from "./render.js";
 import { inputSchema, type Tool, type ToolAnswer, type ToolContext, ToolRefusalError } from "./tool.js";
 import { shortened, sourceOf } from "./tool-text.js";
 
-/** Why a call failed, for the transcript; the model reads `output`. */
+/** 调用失败的分类：给时间线上色用；模型读到的是 output 里的话。 */
 type CallFailure =
   | "unknown_tool"
   | "invalid_arguments"
@@ -26,9 +36,9 @@ type CallFailure =
   | `data_${DataError["kind"]}`;
 
 export type CallOutcome = {
-  /** What the model reads back. */
+  /** 模型读到的内容（可能是被截断的文本，也可能是错误说明）。 */
   output: string;
-  /** A one-line account for the transcript. */
+  /** 时间线上显示的一行摘要，给人看。 */
   summary: string;
   source?: string;
   /** The full length before any cut. */
@@ -38,9 +48,9 @@ export type CallOutcome = {
   failure?: CallFailure;
   /** A data failure's own code, when it has one. */
   code?: string;
-  /** The recorded result the output shows (`e7`). */
+  /** 这条结果记录成的编号（e7），后续可被引用。 */
   evidence?: string;
-  /** The run's closing message, when the call ends the run (see ToolReply). */
+  /** 如果这个调用要结束整次运行，这里是它的收尾语（见 ToolReply）。 */
   ends?: string;
   /** The last date the result's data describes, when its provenance says. */
   asOf?: string;
@@ -116,9 +126,10 @@ export class ToolRegistry {
   }
 
   /**
-   * Run one call of a tool from `allowed` (the tools the model was offered). Never throws: every
-   * failure becomes an outcome the model can read. A cancelled call returns at once, even if the
-   * tool itself has not stopped yet.
+   * 跑一次调用。`allowed` 是模型这次被授权的工具集合，不在里面的直接拒。
+   *
+   * 绝不抛异常：所有失败都变成模型能读的 CallOutcome。
+   * 被取消的调用立即返回，哪怕工具自己还没停下——调用方不该被一个不听话的工具拖住。
    */
   async execute(
     call: ToolCall,
@@ -130,11 +141,15 @@ export class ToolRegistry {
       failed(text, failure, source, budget, code);
     const tool = allowed.has(call.name) ? this.tools.get(call.name) : undefined;
     if (!tool) {
+      // 把可选列表一起给出去。模型编错名字很常见，光说「没有」它会瞎猜第二轮；
+      // 给出清单，它下一步就能改对。
       return fail(
         `There is no tool named ${call.name}. Use one of: ${[...allowed].join(", ")}.`,
         "unknown_tool",
       );
     }
+    // 只有计算类工具需要解析引用：数据工具的标的是代码（QQQ），不可能是 {"ref":"e7"}。
+    // 先做一次快速检查（holdsReference），没有引用就跳过整段，省掉解析开销。
     let args: unknown = call.args;
     let inputs: string[] = [];
     if (tool.kind === "compute" && holdsReference(args)) {
@@ -147,6 +162,7 @@ export class ToolRegistry {
       args = resolved.value;
       inputs = resolved.inputs;
     }
+    // 用 safeParse 而不是 parse：参数不对是常见情况，要读它的错误信息，不要它中断流程。
     const parsed = tool.input.safeParse(args);
     if (!parsed.success) {
       return fail(
@@ -154,8 +170,12 @@ export class ToolRegistry {
         "invalid_arguments",
       );
     }
-    // A call whose run was cancelled before it started is answered without running.
+    // 还没开始就已经取消：连跑都不跑，直接答「已取消」。
     if (context.signal.aborted) return fail(message("call.cancelled"), "cancelled");
+    // 造一个「永不自行完成」的 Promise，只在取消时被 resolve。
+    // 它和 tool.run 一起放进 race，谁先到算谁——这样取消能立刻返回，
+    // 不必等网络请求自己超时（可能 30 秒）。
+    // 代价：被丢下的 tool.run 仍在后台跑。要真正终止它，得让它自己响应 signal。
     let stop = () => {};
     const cancelled = new Promise<"cancelled">((resolve) => {
       stop = () => resolve("cancelled");
@@ -168,8 +188,12 @@ export class ToolRegistry {
         cancelled,
       ]);
       if (answer === "cancelled") return fail(message("call.cancelled"), "cancelled");
-      // A control tool's reply is read as the tool words it: no record, no head, no provenance.
+      // 两种返回形状要分开处理：
+      // - 带 text：control 工具的「一句现成的话」，不记录、不加头、不带 provenance。
+      // - 其余：结构化答案，走 recorded() 校验 + 记录 + 渲染。
       if ("text" in answer) {
+        // 只有 control 型允许返回纯文本。别的工具这么返回说明写法错了，
+        // 直接报错比默默接受好——否则那些结果永远不会被记录成 evidence。
         if (tool.kind !== "control") {
           return fail(
             message("call.failed", {
@@ -187,6 +211,8 @@ export class ToolRegistry {
       }
       return this.recorded(call, tool, answer, { args, input: parsed.data, inputs }, context, budget);
     } catch (error) {
+      // 顺序不能反：取消优先（后面的错可能正是取消引起的副作用），
+      // 然后是工具主动拒绝、数据源错误，最后才是兜底。
       if (context.signal.aborted) return fail(message("call.cancelled"), "cancelled");
       if (error instanceof ToolRefusalError) return fail(error.message, "refused");
       if (error instanceof DataError) {
@@ -200,13 +226,22 @@ export class ToolRegistry {
         "failed",
       );
     } finally {
+      // 必须摘掉监听器：不摘的话每调一次工具就多一个监听器挂在同一个 signal 上，
+      // 调几百次就变成内存泄漏，而且取消时会触发几百个回调。
       context.signal.removeEventListener("abort", stop);
     }
   }
 
   /**
-   * A tool's answer as an outcome: its payload checked against the tool's output schema, recorded
-   * (data and compute tools, when the run records), and written by the renderer.
+   * 把工具的答案变成最终结果：校验 → 记录 → 渲染。
+   *
+   * ── 为什么工具自己返回的还要再校验一遍 ──
+   * 因为工具是人写的，声明了 {price: number} 却可能给 undefined。
+   * 这层防御的是自家代码的 bug——让它在工具边界暴露，而不是等到模型读到脏数据后
+   * 算出错误的结论。花几毫秒校验，换的是「不会悄悄错」。
+   *
+   * ── 为什么 control 工具不记录 ──
+   * 它的返回值是「已保存」「计划已显示」这类话，没有数据价值，记下来只会白占空间。
    */
   private recorded(
     call: ToolCall,
@@ -245,6 +280,8 @@ export class ToolRegistry {
         ...(writer.table ? { table: writer.table } : {}),
         ...(writer.render ? { render: writer.render.bind(writer) } : {}),
       });
+    // 同一个渲染函数调两次：一次不带编号（used for 摘要与预览），一次带编号（给模型读）。
+    // 为什么要算两遍：摘要是给人看的，不该出现 [e7]；模型读的必须带编号才能引用。
     const unrecorded = shown();
     const record =
       tool.kind === "control"
