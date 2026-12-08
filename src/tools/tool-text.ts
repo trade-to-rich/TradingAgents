@@ -74,7 +74,7 @@ export const instrument = z
     "A US ticker such as AAPL, or an instrument key from find_instrument: future:XNYM:CL, fx:EURUSD, crypto:BTC-USDT, series:us.equity_index.sp500",
   )
   .transform((value) => {
-    // A bare ticker stays a ticker; a typed key is written as answers name it.
+    // 裸代码仍按代码写；带类型的 key 按它本来的名字写（它是标识符，不是给人看的标题）。
     const parsed = parseInstrument(value);
     return parsed.kind === "security" && !/^security:/i.test(value) ? parsed.id : instrumentKey(parsed);
   });
@@ -91,7 +91,8 @@ export const symbol = z
 /** 标的的完整描述，形如 "Apple Inc. (security:AAPL, XNAS, USD)"；已退市时再附上它的状态。 */
 export function instrumentLine(instrument: Instrument | null | undefined): string {
   if (!instrument) return "an instrument the source did not describe";
-  // Prices quoted in a minor unit (pence) say so, or they would read a hundred times too large.
+  // 以辅币单位报价的（比如英国便士）必须标出来，否则会被读成大 100 倍的数字。
+  // 这类错误很隐蔽：数字本身看着合理，只是差了两个数量级。
   const currency =
     instrument.currency && typeof instrument.price_scale === "number" && instrument.price_scale !== 1
       ? `${instrument.currency}, prices in units of ${instrument.price_scale} ${instrument.currency}`
@@ -199,7 +200,7 @@ export function displayPercent(
     minimumFractionDigits: digits,
     maximumFractionDigits: digits,
   });
-  // Rounded to nothing, a value has no sign.
+  // 四舍五入到零的值不加符号——加号或减号的零会让人以为有方向性。
   const zero = Number(text.replaceAll(",", "")) === 0;
   const shown = zero ? text.replace(/^-/, "") : text;
   return `${signed && !zero && value > 0 ? "+" : ""}${shown}%`;
