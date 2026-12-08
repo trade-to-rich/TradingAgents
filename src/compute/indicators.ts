@@ -1,15 +1,22 @@
 // Copyright 2026 Tauric Research
 // SPDX-License-Identifier: Apache-2.0
 /**
- * Technical indicators of daily bars, a value per session aligned with the bars, and what they did over a
- * window: the latest value, the start and end, the range with its dates, the direction of the
- * least-squares slope, and the dates of crossings. Where published definitions leave a choice (how a
- * smoothing is seeded, which deviation), TA-Lib's convention is used, so values match TA-Lib's
- * functions; each indicator's definition says which. A value is null until there are enough bars for it
- * (its warm-up), and where its formula is not defined (a range of zero).
+ * 日线技术指标：每个交易日一个值，与 K 线逐个对齐；再描述它在某个窗口里怎么走的——
+ * 最新值、起止值、区间及其日期、最小二乘斜率的方向、以及交叉发生的日期。
+ *
+ * ── 口径分歧时一律跟 TA-Lib ──
+ * 技术指标的公开定义常常留有余地：指数平滑从哪个点开始、均方根用哪个偏差口径，
+ * 不同软件会给出不同的数。这里统一采用 TA-Lib 的惯例，所以结果和 TA-Lib 的函数对得上，
+ * 每个指标的定义里也写明了具体取了哪一种。
+ * 为什么重要：同一只股票在 TradingView 和通达信上 MACD 不一样，用户会认为其中一个算错了。
+ *
+ * ── 两种情况下返回 null ──
+ * 1. 样本还没攒够（指标的预热期）。
+ * 2. 公式在该点无定义（比如区间为零导致除零）。
+ * 留 null 而不填 0：0 是「指标值等于零」，null 才是「这里没有指标」。
  */
 
-/** The indicators there are, as the tool names them. */
+/** 支持的指标清单，按工具对外使用的名字排列。 */
 export const INDICATOR_NAMES = [
   "sma",
   "ema",
@@ -23,7 +30,7 @@ export const INDICATOR_NAMES = [
 ] as const;
 type IndicatorName = (typeof INDICATOR_NAMES)[number];
 
-/** The periods each indicator takes, in order, with its defaults. */
+/** 每个指标接受的周期参数（按顺序）及其默认值。 */
 export const PERIODS: { readonly [N in IndicatorName]: { names: string; defaults: readonly number[] } } = {
   sma: { names: "1 or 2 lengths (a fast and a slow line)", defaults: [50, 200] },
   ema: { names: "1 or 2 lengths (a fast and a slow line)", defaults: [20] },
@@ -36,22 +43,22 @@ export const PERIODS: { readonly [N in IndicatorName]: { names: string; defaults
   roc: { names: "sessions", defaults: [20] },
 };
 
-/** Daily bars, oldest first: a close for every session, and its high and low where the source has them. */
+/** 日线，从旧到新：每个交易日都有收盘，数据源有的话还带最高与最低。 */
 export type Bars = {
   dates: readonly string[];
   highs: readonly (number | null)[];
   lows: readonly (number | null)[];
   closes: readonly number[];
 };
-/** Bars with the high and low of every session, which the range indicators need. */
+/** 每个交易日都有最高与最低的日线——区间类指标（布林带、随机指标、ATR、ADX）必须有这两个价。 */
 type Ranged = Omit<Bars, "highs" | "lows"> & { highs: readonly number[]; lows: readonly number[] };
 
-/** A value per session, null where there is none. */
+/** 每个交易日一个值，没有值的位置是 null（不是 0）。 */
 export type Values = (number | null)[];
 
 // Moving averages --------------------------------------------------------------------------------
 
-/** The simple moving average: the mean of the last n values, from the n-th value. */
+/** 简单移动平均：最近 n 个值的均值，从第 n 个值开始才有结果。 */
 function sma(values: readonly number[], n: number): Values {
   const out: Values = values.map(() => null);
   let total = 0;
@@ -64,14 +71,19 @@ function sma(values: readonly number[], n: number): Values {
 }
 
 /**
- * The exponential moving average with alpha 2 / (n + 1), seeded with the simple mean of the n values
- * ending at `seedEnd` (the n-th value by default: TA-Lib's seeding), so its first value is there.
+ * 指数移动平均，平滑系数 alpha = 2/(n+1)。
+ *
+ * 起始值（seed）用「到 seedEnd 为止那 n 个值的简单均值」，默认 seedEnd 就是第 n 个值，
+ * 所以第一个 EMA 值恰好落在第 n 个位置上。这是 TA-Lib 的种子算法。
+ *
+ * 为什么种子方式值得单说：不同软件用不同的起点（有的直接取第一个价，有的先用 SMA 预热），
+ * 造成同一条 EMA 在前几十个点上数值不同。统一到 TA-Lib 才能和常用软件对上。
  */
 function ema(values: readonly number[], n: number, seedEnd = n - 1): Values {
   return smoothed(values, n, 2 / (n + 1), seedEnd);
 }
 
-/** A series smoothed by alpha from a seed: the simple mean of the n values ending at `seedEnd`. */
+/** 从某个种子开始、按 alpha 平滑的序列；种子取「到 seedEnd 为止那 n 个值的简单均值」。 */
 function smoothed(values: readonly number[], n: number, alpha: number, seedEnd: number): Values {
   const out: Values = values.map(() => null);
   if (seedEnd >= values.length || seedEnd < n - 1) return out;
@@ -89,10 +101,15 @@ function smoothed(values: readonly number[], n: number, alpha: number, seedEnd: 
 // Momentum ---------------------------------------------------------------------------------------
 
 /**
- * The relative strength index (Wilder, New Concepts in Technical Trading Systems, 1978): 100 times the
- * average gain over the average gain plus the average loss of the changes between closes. The averages
- * are seeded with the plain mean of the first n changes and then smoothed with alpha 1 / n (Wilder's
- * smoothing), as TA-Lib does; the first value is after n changes.
+ * 相对强弱指标 RSI（Wilder，1978，《New Concepts in Technical Trading Systems》）：
+ * 100 × 平均涨幅 ÷（平均涨幅 + 平均跌幅），其中涨跌取相邻收盘之间的变化。
+ *
+ * 平滑规则（Wilder 平滑，与 TA-Lib 一致）：
+ * - 初始值取前 n 个变化的算术平均。
+ * - 之后用 alpha = 1/n 递推（不是普通的 EMA 的 2/(n+1)）。
+ * - 第一个 RSI 值出现在第 n 个变化之后。
+ *
+ * 注意 Wilder 平滑比常规 EMA 更「钝」：它对新数据反应慢，这是它设计上的取向，不是实现差异。
  */
 function rsi(closes: readonly number[], n: number): Values {
   const out: Values = closes.map(() => null);
@@ -120,14 +137,17 @@ function rsi(closes: readonly number[], n: number): Values {
   return out;
 }
 
-/** RSI from the average gain and loss: undefined when price did not move at all. */
+/** 由平均涨幅与平均跌幅算 RSI；价格完全不动时无定义（分母为零），返回 undefined。 */
 const strength = (gain: number, loss: number) => (gain + loss === 0 ? null : (100 * gain) / (gain + loss));
 
 /**
- * MACD (Appel, The Moving Average Convergence-Divergence Trading Method, 1979): the fast EMA of closes
- * minus the slow one, its signal line the EMA of the MACD line, and the histogram the line minus the
- * signal. As in TA-Lib, both EMAs start on the slow one's first session (the fast one seeded with the
- * mean of its last n closes there), and the signal is seeded with the mean of the line's first values.
+ * MACD（Appel，1979）：快线 EMA 减慢线 EMA 得到 MACD 线，信号线是 MACD 线的 EMA，
+ * 柱状图是 MACD 线减信号线。
+ *
+ * 对齐 TA-Lib 的两处细节：
+ * 1. 两条 EMA 都从慢线的第一个可用点开始——快线在那个点用「它前面 n 个收盘的均值」作种子。
+ *    这样快慢两条线的起点一致，差出来的 MACD 才有意义。
+ * 2. 信号线用 MACD 线最初那几个值的均值作种子。
  */
 function macd(
   closes: readonly number[],
@@ -153,8 +173,7 @@ function macd(
 }
 
 /**
- * The rate of change: the percent change of the close over n sessions, 100 (close / close n sessions
- * earlier - 1), as TA-Lib's ROC.
+ * 变动率 ROC：收盘相对 n 个交易日前的百分比变化，100 ×（收盘 ÷ n 日前收盘 − 1），与 TA-Lib 同名函数一致。
  */
 function roc(closes: readonly number[], n: number): Values {
   return closes.map((close, i) => {
@@ -164,10 +183,13 @@ function roc(closes: readonly number[], n: number): Values {
 }
 
 /**
- * The slow stochastic oscillator (Lane): %K, where the close sits in the high-low range of the last n
- * sessions (0 at the low, 100 at the high), smoothed by a simple mean of `smooth` values; %D is the
- * simple mean of `smooth` values of that %K. TA-Lib's STOCH with simple means; undefined where the
- * range is zero.
+ * 慢速随机指标（Lane）：
+ * - %K 表示收盘在过去 n 日高低区间里的相对位置（最低处为 0，最高处为 100），
+ *   再用 `smooth` 个值的简单均值平滑一次。
+ * - %D 是 %K 的 `smooth` 个值的简单均值。
+ *
+ * 口径与 TA-Lib 的 STOCH 一致（都用简单均值，不用指数平滑）。
+ * 区间为零时无定义——区间为零意味着 n 日价格完全不动，此时「处在区间什么位置」没有意义。
  */
 function stochastic(bars: Ranged, n: number, smooth: number): { k: Values; d: Values } {
   const { highs, lows, closes } = bars;
@@ -181,7 +203,7 @@ function stochastic(bars: Ranged, n: number, smooth: number): { k: Values; d: Va
   return { k, d: meanOfDefined(k, smooth) };
 }
 
-/** The simple mean of the last n values, null where any of them is. */
+/** 最近 n 个值的简单均值；其中任何一个为 null 时结果也是 null（不跳过缺失值）。 */
 function meanOfDefined(values: Values, n: number): Values {
   return values.map((_, i) => {
     if (i < n - 1) return null;
@@ -195,10 +217,12 @@ function meanOfDefined(values: Values, n: number): Values {
 // Volatility -------------------------------------------------------------------------------------
 
 /**
- * Bollinger bands (Bollinger, Bollinger on Bollinger Bands, 2001): the simple mean of the last n closes,
- * with bands k population standard deviations above and below, as TA-Lib's BBANDS; %B is where the close
- * sits between the bands (0 at the lower, 1 at the upper), and the bandwidth is the bands' distance apart
- * as a percent of the middle.
+ * 布林带（Bollinger，2001）：中轨是最近 n 个收盘的简单均值，上下轨分别加减 k 倍的总体标准差
+ * （注意是总体口径，不是样本口径，与 TA-Lib 的 BBANDS 一致）。
+ * - %B：收盘在上下轨之间的相对位置（下轨为 0，上轨为 1）。
+ * - 带宽：上下轨距离 ÷ 中轨，用百分比表示。
+ *
+ * 总体标准差与样本标准差在 n 小时差得不少，所以这个口径必须写明。
  */
 function bollinger(
   closes: readonly number[],
@@ -226,8 +250,10 @@ function bollinger(
 }
 
 /**
- * The true range of each session after the first (Wilder, 1978): the largest of its high less its low
- * and the distances of each from the prior close.
+ * 真实波幅（Wilder，1978）：从第二个交易日开始，每个交易日取以下三者中最大的：
+ * 当日最高减最低、|当日最高 − 前收|、|当日最低 − 前收|。
+ *
+ * 为什么要带上「前收」：跳空缺口不体现在当日高低之间，只体现在和前一天的关系里。
  */
 function trueRange(bars: Ranged, i: number): number {
   const { highs, lows, closes } = bars;
@@ -238,8 +264,10 @@ function trueRange(bars: Ranged, i: number): number {
 }
 
 /**
- * The average true range (Wilder, 1978): the true range smoothed with alpha 1 / n, seeded with the mean
- * of the first n true ranges (from the second session, as each needs a prior close), as TA-Lib's ATR.
+ * 平均真实波幅 ATR（Wilder，1978）：对真实波幅用 alpha = 1/n 平滑，
+ * 种子取最初 n 个真实波幅的均值。
+ *
+ * 注意从第二个交易日开始算：每天的波幅都要用到前一天的收盘，第一天没有前收。
  */
 function atr(bars: Ranged, n: number): Values {
   const out: Values = bars.closes.map(() => null);
@@ -256,11 +284,15 @@ function atr(bars: Ranged, n: number): Values {
 }
 
 /**
- * The directional movement system (Wilder, 1978): +DI and -DI, the smoothed upward and downward moves
- * of the range as a percent of the smoothed true range, and ADX, the smoothed index of their spread
- * (100 |+DI - -DI| / (+DI + -DI)). Smoothing as in TA-Lib: the running sums start from the first n - 1
- * moves and go on by Wilder's rule (sum - sum / n + move), so the DIs start after n sessions; ADX starts
- * as the mean of the first n indexes, after 2n - 1 sessions, and goes on with alpha 1 / n.
+ * 趋向体系（Wilder，1978）：
+ * - +DI / -DI：上涨方向运动与下跌方向运动分别平滑后，占「平滑后的真实波幅」的百分比。
+ * - ADX：对两者差距的平滑（100 × |+DI − −DI| ÷ (+DI + −DI)）。
+ *
+ * 平滑口径与 TA-Lib 一致：累加和从最初 n−1 个运动开始，之后按 Wilder 规则递推
+ * （新和 = 旧和 − 旧和/n + 新运动）。因此 DI 从第 n 个交易日开始有值；
+ * ADX 从第 2n−1 个交易日起，先取最初 n 个指数的均值，之后用 alpha = 1/n 递推。
+ *
+ * 这套递推之所以要写清：ADX 的起始位置算错一格，整条曲线的相位就都偏了。
  */
 function adx(bars: Ranged, n: number): { plus: Values; minus: Values; adx: Values } {
   const { highs, lows, closes } = bars;
@@ -302,10 +334,10 @@ function adx(bars: Ranged, n: number): { plus: Values; minus: Values; adx: Value
 
 // Facts over a window ----------------------------------------------------------------------------
 
-/** A value on its date. */
+/** 某一天的值。 */
 type Dated = { date: string; value: number };
 
-/** What a line did over the window: its values there, and the least-squares slope per session. */
+/** 一条线在这个窗口里的表现：窗口内的值，以及每交易日的最小二乘斜率（用斜率方向判断趋势）。 */
 export type Facts = {
   values: number;
   start: Dated;
@@ -313,11 +345,11 @@ export type Facts = {
   change: number;
   min: Dated;
   max: Dated;
-  /** Null with a single value. */
+  /** 只有一个值时无法算斜率，返回 null。 */
   slope: number | null;
 };
 
-/** The facts of a line's values from session `from` on; null when it has none there. */
+/** 从 `from` 那一天起，这条线的统计事实；那天之后没有值就返回 null。 */
 export function factsOf(dates: readonly string[], values: Values, from: number): Facts | null {
   const points: { i: number; value: number }[] = [];
   for (let i = from; i < values.length; i++) {
@@ -355,14 +387,15 @@ export function factsOf(dates: readonly string[], values: Values, from: number):
   };
 }
 
-/** A crossing: the session a line closed on the other side of another (or of a level). */
+/** 一次交叉：某条线收盘时跑到另一条线（或某个水平）的另一侧的那一天。 */
 type Crossing = { date: string; direction: "above" | "below" };
 
 /**
- * The sessions from `from` on where line `a` moved to the other side of `b` (a line or a level): the
- * first session on the new side, after one on the other side (sessions where they are equal or either is
- * missing do not count as a side). With the first session from `from` on where both have a value, and
- * the side `a` is on at the end.
+ * 从 `from` 起，线 a 跑到 b（另一条线或一个水平）另一侧的那些交易日。判定规则：
+ * 必须「前一个交易日在另一侧」才算交叉——两者相等、或任一缺值的日子不算站在任何一侧。
+ *
+ * 同时给出两个定位：从 `from` 起两者都有值的第一个交易日，以及最后一天 a 站在哪一侧。
+ * 为什么强调「相等不算一侧」：金叉死叉在相等那天没有方向，把它算进去会凭空多出一次交叉。
  */
 export function crossingsOf(
   dates: readonly string[],
@@ -390,14 +423,14 @@ export function crossingsOf(
 
 // Indicators as asked ----------------------------------------------------------------------------
 
-/** One indicator as asked: its name and periods (its defaults when left out). */
+/** 一次调用里要算的一个指标：名字与周期参数（没给就用默认值）。 */
 type Request = { name: IndicatorName; periods?: readonly number[] | undefined };
 
-/** How a line is shown: with its window facts and last values, its facts, or its latest value only. */
+/** 这条线怎么显示：带窗口统计与最近几个值、只带窗口统计、还是只带最新一个值。 */
 type Weight = "lead" | "facts" | "latest";
 
 export type Line = {
-  /** Its column in the payload, such as rsi_14. */
+  /** 它在 payload 里的列名，比如 rsi_14。 */
   column: string;
   label: string;
   weight: Weight;
@@ -406,8 +439,8 @@ export type Line = {
 };
 
 /**
- * A kind of crossing: the first session of the window both sides have a value (null when none), the
- * side the first is on at the end, the crossings' total since then, and every one, newest first, in words.
+ * 某一类交叉的汇总：窗口内两者都有值的第一个交易日（没有则 null）、最后一天处在哪一侧、
+ * 从那天起的交叉总次数，以及每一次的文字描述（最新的在前）。
  */
 type Crossings = {
   kind: string;
