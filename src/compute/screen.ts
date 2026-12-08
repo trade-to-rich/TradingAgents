@@ -1,9 +1,14 @@
 // Copyright 2026 Tauric Research
 // SPDX-License-Identifier: Apache-2.0
 /**
- * A sector's companies ranked by one statement line: by its value, or by its change from the year before.
- * Values are compared only within one unit (the sector's most common), companies are matched across years
- * by CIK, and a change is given only between years of about the same length with a positive base.
+ * 把一个板块内的公司按某个报表科目排名：按它的数值，或按它相对上一年的变化。
+ *
+ * ── 三条必须遵守的约束 ──
+ * 1. 只在同一单位内比较（取板块里最常见的那个单位），其余单位单独列出。
+ *    把「百万美元」和「亿日元」放一起排名，出来的顺序毫无意义。
+ * 2. 跨年份匹配公司靠 CIK（监管编号），不靠公司名——名字会变，CIK 不会。
+ * 3. 算变化只在「两段期间长度接近、且基数为正」时给。
+ *    基数为负或接近零时，增长率会得出一个巨大的、方向还相反的百分比。
  */
 import { daysBetween } from "../contracts/index.js";
 import { SCREEN } from "../contracts/limits.js";
@@ -70,7 +75,7 @@ export function screenOf(input: {
 }): Screen {
   const { current } = input;
   const valued = current.filter((row) => row.value !== null);
-  // The unit most of the sector reports in is the one ranked; the others are listed apart.
+  // 板块里大多数公司用的那个单位是排名基准；其他单位的公司不参与排名，单独列出让读者知道它们存在。
   const groups = new Map<string, ScreenRow[]>();
   for (const row of valued) {
     const key = row.unit_group ?? "unknown";
@@ -155,7 +160,8 @@ function changeOf(
   });
   if (!before || before.value === null) return none("prior year missing");
   if (before.unit_group !== group) return none("prior year in another unit");
-  // A balance-sheet value is a date's, with no span: two year ends compare as they are.
+  // 资产负债表的值是「某一天」的，没有期间跨度：两个年末直接对比即可，不需要长度校验。
+  // 利润表和现金流量表才有跨度，那两个才要检查期间长度是否接近。
   const instants = !row.period_start && !before.period_start;
   const length = (r: ScreenRow) =>
     r.period_start && r.period_end ? days(r.period_start, r.period_end) : undefined;

@@ -1,12 +1,19 @@
 // Copyright 2026 Tauric Research
 // SPDX-License-Identifier: Apache-2.0
 /**
- * Risk of a portfolio of price series held at constant weights, rebalanced daily, on the dates every
- * holding shares. The portfolio's daily return is the weighted sum of its holdings' simple returns; its
- * value from 100 goes through riskOf, so its figures read as returns_risk's do. Covariance is the sample
- * covariance of daily returns; a holding's share of variance is w_i (Sigma w)_i / w' Sigma w, and the
- * shares sum to 1; the effective number of holdings is 1 / sum of squares, of the weights and of those
- * shares.
+ * 组合风险：一组价格序列按固定权重持有、每日再平衡，只用所有持仓都有的那些日期。
+ *
+ * ── 计算链条 ──
+ * 1. 组合日收益 = 各持仓日收益的加权和。
+ * 2. 把组合当成一条从 100 起步的净值曲线，交给 riskOf 算，所以口径和 returns_risk 完全一致。
+ * 3. 协方差用日收益率的样本协方差。
+ * 4. 某个持仓的风险占比 = w_i (Σw)_i ÷ w'Σw，所有持仓加起来正好是 1。
+ * 5. 有效持仓数 = 1 ÷ 权重的平方和，也 = 1 ÷ 风险占比的平方和。
+ *
+ * ── 为什么权重和风险占比要分开看 ──
+ * 等权持有 10 只股票，权重各 10%，但风险占比可能极不均：波动大的那只可能占了一半的风险。
+ * 「有效持仓数」就是用来看破这个错觉的——等权 10 只如果有效数只有 3，
+ * 说明实际分散程度远不如看上去。
  */
 import { PORTFOLIO } from "../contracts/limits.js";
 import { LEAST, type PriceSeries, type Relative, type Risk, relativeOf, riskOf } from "./risk.js";
@@ -16,8 +23,8 @@ type Holding = { series: PriceSeries; weight: number };
 
 export type PortfolioRisk = {
   /**
-   * The holdings, their weights as given and as used (summing to 1), and each one's share of variance:
-   * null when the portfolio does not move.
+   * 各持仓、给定权重与归一后实际使用的权重（加起来为 1）、以及每个持仓的风险占比。
+   * 组合完全不动时风险占比为 null——那是除零，不是零风险。
    */
   holdings: { label: string; given: number; weight: number; variance_share_pct: number | null }[];
   /** The portfolio's figures, its value starting at 100. */
@@ -52,7 +59,7 @@ export function sharedReturns(series: readonly PriceSeries[]): Returns | { error
     labels: series.map((one) => one.label),
     dates,
     columns: aligned.columns.map(simpleReturns),
-    // Two calendars (crypto with stocks) meet on the stocks' sessions.
+    // 两套日历（加密配股票）在股票交易日的交集上对齐；年化因子取最小的那个。
     perYear: Math.min(...series.map((one) => one.perYear)),
   };
 }
@@ -75,8 +82,10 @@ export function times(matrix: readonly (readonly number[])[], vector: readonly n
 }
 
 /**
- * Each weight's share of the variance w' Sigma w: w_i (Sigma w)_i over the variance; empty when it is 0,
- * that is within rounding of the variance the weights would have uncorrelated.
+ * 每个权重对总方差 w'Σw 的贡献占比：w_i (Σw)_i ÷ 总方差。
+ *
+ * 总方差为 0（或舍入后接近 0）时返回空数组——组合不动，占比无从谈起。
+ * 判断阈值用的是「权重若完全不相关时的方差」，避免把「恰好互相抵消」误判成不动。
  */
 export function varianceShares(sigma: readonly (readonly number[])[], weights: readonly number[]): number[] {
   const marginal = times(sigma, weights);

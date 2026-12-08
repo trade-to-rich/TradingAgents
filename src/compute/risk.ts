@@ -1,14 +1,22 @@
 // Copyright 2026 Tauric Research
 // SPDX-License-Identifier: Apache-2.0
 /**
- * Return and risk figures of a dated price series, and of an asset against a benchmark, computed from
- * closes on the dates they share. Conventions: simple daily returns between neighbouring closes; period
- * returns are ratios of closes; volatility is the sample standard deviation of daily returns times the
- * square root of the sessions in a year; VaR and expected shortfall are historical, one day, stated as
- * positive losses; Sortino divides the annualized mean excess return by the downside deviation, the root
- * mean square of the daily shortfalls below the risk-free rate over every day, annualized; Calmar divides
- * the annualized return by the depth of the deepest drawdown, both over the whole series; a figure needs
- * enough returns to mean something, and is null with the reason otherwise.
+ * 一条带日期的价格序列的收益与风险指标，以及一个资产对基准的 beta。
+ * 全部只用「两条序列共同拥有的那些日期」上的收盘计算。
+ *
+ * ── 口径清单（每条都要写清，否则「年化 15% 的波动率」这种说法不成立）──
+ * - 日收益率：相邻收盘之间的简单收益率。
+ * - 区间收益率：首末收盘的比值。
+ * - 年化波动率：日收益率的标准差（样本口径）× sqrt(一年多少个交易日)。
+ * - VaR 与预期短缺：历史法、单日、报正数（表示亏损）。
+ * - 索提诺：年化平均超额收益 ÷ 下行标准差。
+ *   下行标准差的口径是「所有日子里低于无风险利率那部分的均方根」，分母用全部天数——
+ *   不是只算下跌的日子，否则会把平静期算得像高风险。
+ * - 卡玛：年化收益 ÷ 最深回撤的深度，都用整条序列。
+ *
+ * ── 数据不够怎么办 ──
+ * 每个指标各有最小样本量。够了才给数；不够返回 null，并在说明里写清「为什么没有」。
+ * 绝不用不够的样本硬算——那比没有更危险，因为它看起来是有效结论。
  */
 import { align, round, simpleReturns } from "./series.js";
 
@@ -126,8 +134,9 @@ export function riskOf(series: PriceSeries, riskFreePct = 0): Risk | { error: st
       `volatility, Sharpe and Sortino need at least ${LEAST.volatility} daily returns; there are ${n}`,
     );
 
-  // Historical one-day VaR at 95%: the loss at the k-th worst return, k = ceil(5% of n); expected
-  // shortfall is the mean loss over those k worst.
+  // 历史法单日 VaR（95%）：把日收益排序，取第 k 差的那个，k = ceil(5% × n)。
+  // 预期短缺是这最差 k 个的平均亏损——比 VaR 更进一步，回答「超过 VaR 之后平均有多惨」。
+  // 用历史法而非正态假设：金融收益的尾部比正态厚，按正态算会低估极端风险。
   const sorted = [...daily].sort((a, b) => a - b);
   const k = Math.ceil(0.05 * n);
   const tail = sorted.slice(0, k);
@@ -220,7 +229,8 @@ export function relativeOf(
       error: `${asset.label} and ${benchmark.label} share ${n} daily returns; beta needs at least ${LEAST.beta} (a longer period)`,
     };
   }
-  // Two calendars (crypto against a stock) meet on the stock's sessions.
+  // 两套交易日历（比如加密货币对股票）在交集上对齐，也就是股票的交易日。
+  // 年化因子取两者中较小的那个，避免按 365 天年化加密资产再去和 252 天的股票直接比。
   const perYear = Math.min(asset.perYear, benchmark.perYear);
   const notes: string[] = [];
   if (asset.perYear !== benchmark.perYear) {

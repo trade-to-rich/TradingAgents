@@ -1,9 +1,17 @@
 // Copyright 2026 Tauric Research
 // SPDX-License-Identifier: Apache-2.0
 /**
- * A discounted cash flow valuation and the cost of capital it discounts at. Every assumption is an input;
- * rates are in percent a year (9 is 9%). Flows are discounted at the end of each year from the valuation
- * date, or at mid-year when asked; the terminal value is a perpetuity growing at the terminal rate.
+ * 现金流折现估值，以及它用来折现的资本成本。
+ *
+ * ── 口径 ──
+ * - 所有假设都是输入，不给默认值（折现结果由假设决定，默认值会制造「精确」的假象）。
+ * - 利率一律按「年化百分比」给（写 9 就是 9%）。
+ * - 现金流按年末折现，也可以选择按年中折现。
+ * - 终值用永续增长模型，增长率取终端增长率。
+ *
+ * ── 为什么不给默认假设 ──
+ * 一个带着默认值的 DCF 最容易误导人：读者看到 182.4 这个数，以为算出来的，
+ * 其实是「默认永续增长 2.5%」这个假设算出来的。所有假设必须由调用方显式给出。
  */
 import { round } from "./series.js";
 
@@ -173,7 +181,7 @@ function value(flows: number[], discount: number, growth: number, netDebt: numbe
   const presentFlows = discounted.reduce((sum, row) => sum + row.exact, 0);
   const last = flows.at(-1) as number;
   const terminal = (last * (1 + g)) / (r - g);
-  // The terminal value is reached at the end of the last year.
+  // 终值发生在最后一个预测年的年末，所以按「整年数」折现回来，不能用半年或其他口径。
   const presentTerminal = terminal / (1 + r) ** flows.length;
   const enterprise = presentFlows + presentTerminal;
   return {
