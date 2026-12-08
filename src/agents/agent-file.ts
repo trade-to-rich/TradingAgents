@@ -1,9 +1,14 @@
 // Copyright 2026 Tauric Research
 // SPDX-License-Identifier: Apache-2.0
 /**
- * Agent files: Markdown whose first lines, between `---` markers, hold a few settings, one
- * `key: value` per line (a list as `[a, b]`). The grammar is deliberately small and strict: an unknown
- * key, a repeated key or any other syntax is an error that names the file and line, never a guess.
+ * 专家（agent）文件：一个 Markdown，开头两块 `---` 之间放几个设置，每行一个 `key: value`，
+ * 列表写成 `[a, b]`。之后的正文就是它的提示词。
+ *
+ * ── 语法为什么刻意做小、做严 ──
+ * 遇到不认识的 key、重复的 key、或任何其他语法，一律报错并指出文件名与行号，绝不猜。
+ * 理由：这是模型行为的源头文件，猜错一个字段（比如把 tools 拼错）不会立刻出错，
+ * 而是让这个 agent 悄悄少了几个工具，表现成一个说不清的「它怎么不查数据」。
+ * 与其让错误隐藏，不如直接让人看见。
  */
 
 import { z } from "zod";
@@ -34,7 +39,8 @@ const agentFields = z
     description: z.string().min(10).max(400),
     tier: z.enum(["deep", "quick"]).default("quick"),
     tools: z.array(z.string().regex(/^[a-z*][a-z0-9_*]*$/, "a tool name, or a pattern with *")).default([]),
-    // Checked against the skills there are, whose names follow their own standard.
+    // 技能名要对照实际存在的技能来查——名字按技能自己的规范走（是小写的目录名），
+    // 不是随手起的标识。
     skills: z.array(z.string().min(1).max(64)).default([]),
     model: z.string().min(1).max(100).optional(),
     steps: z

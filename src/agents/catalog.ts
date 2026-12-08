@@ -1,11 +1,24 @@
 // Copyright 2026 Tauric Research
 // SPDX-License-Identifier: Apache-2.0
 /**
- * The agents and skills a session may offer. Agents: the built-in ones, then the user's from the home
- * directory (`agents/<name>.md`). Skills, by precedence: the home directory's (`skills/<name>/SKILL.md`),
- * then those shared between agent clients (`~/.agents/skills`), then the built-in ones. One of a name
- * shadows the others, with a notice saying so. A user file that cannot be used is skipped with a notice
- * that names it and why; the built-in files are checked when they are compiled in.
+ * 一个会话能提供哪些专家与技能。
+ *
+ * ── 专家的来源 ──
+ * 先内置，再用户放在 home 目录下的（`agents/<name>.md`）。
+ *
+ * ── 技能的三层优先级 ──
+ * 1. home 目录里的（`skills/<name>/SKILL.md`）——最高。
+ * 2. 各 agent 客户端之间共享的（`~/.agents/skills`）——中间。
+ * 3. 内置的——最低。
+ * 同名时高优先级覆盖低的，并给出提示说明覆盖了谁。
+ *
+ * ── 为什么用户的自定义优先 ──
+ * 用户明确写了，就是要覆盖内置版本。但覆盖必须说出来，否则「改了没生效」和「改了生效了但被覆盖」
+ * 两种情况看起来一样。
+ *
+ * ── 加载失败怎么办 ──
+ * 用不了的文件跳过，并提示是哪个文件、为什么。
+ * 内置的不用运行时检查——它们在编译时就校验过了，坏的话根本编不出来。
  */
 import type { Dirent } from "node:fs";
 import { readdir, readFile, stat } from "node:fs/promises";
@@ -38,9 +51,14 @@ export function builtinCatalog(): Catalog {
 }
 
 /**
- * The built-in agents and skills with the user's: the agent files in `agents` and the skills in
- * `skills`, over the skills in `shared` (`~/.agents/skills`). `tools`: every tool an agent may name; a
- * user agent naming another, a pattern matching none, or a skill there is not, is skipped.
+ * 把内置的与用户提供的东西合起来：
+ * - 专家：`agents` 目录下的文件，覆盖同名的内置专家。
+ * - 技能：`skills` 目录下的，覆盖 `shared`（`~/.agents/skills`）里的。
+ *
+ * `tools` 是「这个 agent 可以点名的所有工具」的清单。三类情况会被跳过：
+ * 用户专家点名了不存在的工具、通配符一个都没匹配到、点名了不存在的技能。
+ * 跳过而不是「部分生效」的原因：一个缺了工具的 agent 跑起来会表现得很奇怪，
+ * 让人以为是模型不行，其实是配置写错了。
  */
 export async function loadCatalog(
   dirs: { agents: string; skills: string; shared?: string },
@@ -81,13 +99,16 @@ export async function loadCatalog(
       notices.push(message("agentFiles.modelReserved", { path: agent.source }));
     return !problem;
   });
-  // A user's agent replaces a built-in one of its name, as /agents shows; skills say so, as their standard asks.
+  // 用户的专家会覆盖同名的内置专家，界面列表也这样显示；技能那边同样覆盖，并额外给出提示
+  // （技能规范要求这么做）。
   return { agents: layered([builtinCatalog().agents, agents], skip), skills, notices };
 }
 
 /**
- * The tools `patterns` name among `names`, in the order of `names`, and the patterns that match none.
- * A pattern is a name, or one with `*` standing for any run of characters.
+ * 从 `names` 里挑出被 `patterns` 命中的，按 `names` 的顺序返回，同时返回那些一个都没匹配到的模式。
+ *
+ * 模式就是工具名，或者带 `*` 的通配（`*` 代表任意多个字符）。
+ * 为什么要返回「没匹配到的」：写错一个模式名不该静默失效，而该让作者看到。
  */
 export function matchTools(
   patterns: readonly string[],
@@ -113,8 +134,9 @@ export function withSkills(agent: AgentFile, skills: readonly SkillFile[]): stri
 }
 
 /**
- * The items of `layers`, lowest precedence first, one per name: an item replaces one of its name from a
- * lower layer (said in `notices`, when given); a second item of one name in a layer is skipped.
+ * 把几层东西叠起来，`layers` 从低优先级到高优先级，每个名字只留一个：
+ * - 高层的一个会替换掉低层同名的那个，并在 `notices` 里说一句。
+ * - 同一层里出现两个同名的，后一个跳过（同层争抢没有正当理由，多半是复制粘贴出的错）。
  */
 function layered<T extends { name: string; source: string }>(
   layers: readonly (readonly T[])[],
@@ -156,7 +178,7 @@ async function userFiles<T>(
     if ((error as NodeJS.ErrnoException).code !== "ENOENT") skip(root, errorText(error));
     return [];
   }
-  // A skill's directory may be a link to one, as clients that share skills install them.
+  // 技能的目录可能是一个符号链接——共享技能的客户端常常是这么安装的，所以链接也要当成目录。
   const isDir = async (entry: Dirent) =>
     entry.isDirectory() ||
     (entry.isSymbolicLink() &&
@@ -178,14 +200,15 @@ async function userFiles<T>(
     try {
       text = await readFile(path, "utf8");
     } catch (error) {
-      // A directory without SKILL.md is not a skill (another client's store, say); one there but unread is said.
+      // 没有 SKILL.md 的目录不是技能（可能是别的客户端的数据目录），静默跳过；
+      // 但如果 SKILL.md 存在却读不出来，那要报出来——文件权限或编码问题不该被当成「没有这个技能」。
       if ((error as NodeJS.ErrnoException).code !== "ENOENT") skip(path, errorText(error));
       continue;
     }
     try {
       found.push({ ...parse(path, text), source: path });
     } catch (error) {
-      // The parser's message starts with the file (and line), which the notice names already.
+      // 解析器的报错开头已经带了文件路径（和行号），这里去掉重复部分，只留行列信息接在后面。
       const problem = errorText(error);
       const at = problem.startsWith(path) ? /^:(\d+)?:? ?/.exec(problem.slice(path.length)) : null;
       skip(
