@@ -727,6 +727,9 @@ export type SeriesObservation = {
   known_from?: string | null;
   evidence?: string | null;
   field_states?: FieldStates;
+  /** A component's band (极度恐惧 / 恐惧 / 中性 / 贪婪 / 极度贪婪), kept apart from the label so a
+   * renderer can align it as its own column instead of hunting for it inside parentheses. */
+  rating?: string;
   period: { kind: string; start: string; label: string };
 };
 export type SeriesObservations = {

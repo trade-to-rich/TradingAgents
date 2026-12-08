@@ -378,9 +378,13 @@ export function macroProvider(): DataProvider {
             // 不能只放 coverage 或 notes —— 工具层只在"没有数据"时才渲染那两处，
             // 有数据时会被丢掉，而分项正是这个指标最有价值的部分（综合分相同，
             // 可能是股价动能在报警、也可能是市场宽度贪婪，结论完全不同）。
+            //
+            // 档位单独是 `rating`，不拼进 label：渲染层据此对齐成"名称 / 读数 / 档位"三列，
+            // 拼进 label 会让每行长度不一，扫读时眼睛要在括号间来回找。
             const partRows: SeriesObservation[] = PARTS.flatMap(({ key: partKey, label: partLabel }) => {
               const part = snapshot[partKey] as { score?: number; rating?: string } | undefined;
               if (!part || typeof part.score !== "number") return [];
+              const rating = label(part.rating ?? "");
               return [
                 {
                   value: Number(part.score.toFixed(1)),
@@ -388,19 +392,22 @@ export function macroProvider(): DataProvider {
                   period: {
                     kind: "component",
                     start: now.timestamp.slice(0, 10),
-                    label: `分项·${partLabel}（${label(part.rating ?? "")}）`,
+                    label: partLabel,
                   },
+                  ...(rating ? { rating } : {}),
                 },
               ];
             });
 
-            // 综合分与各个参照点也各占一行，读者不用自己算差
+            // 综合分与各个参照点也各占一行，读者不用自己算差。
+            // 只有综合分带档位：上周/上月/一年前那三行是同一档位的往期读数，
+            // 每行再标一次只会让档位列看起来像还有别的含义。
             const refRows: SeriesObservation[] = [
-              ["综合分", now.score],
-              ["上周同期", now.previous_1_week],
-              ["上月同期", now.previous_1_month],
-              ["一年前同期", now.previous_1_year],
-            ].flatMap(([labelText, value]) =>
+              ["综合分", now.score, true],
+              ["上周同期", now.previous_1_week, false],
+              ["上月同期", now.previous_1_month, false],
+              ["一年前同期", now.previous_1_year, false],
+            ].flatMap(([labelText, value, banded]) =>
               typeof value === "number"
                 ? [
                     {
@@ -409,8 +416,9 @@ export function macroProvider(): DataProvider {
                       period: {
                         kind: "reference",
                         start: now.timestamp.slice(0, 10),
-                        label: `${labelText}（${label(now.rating)}）`,
+                        label: String(labelText),
                       },
+                      ...(banded ? { rating: label(now.rating) } : {}),
                     },
                   ]
                 : [],
@@ -421,9 +429,21 @@ export function macroProvider(): DataProvider {
             //   · 七项分项是这个指标的核心价值，被截掉就等于没给
             // 工具只渲染靠前的若干条，所以历史压到最多 6 条（够看一周），
             // 参照点和分项（共 11 条）跟在后面，都能落在可见范围内。
+            //
+            // 综合分单独放最后：工具把 periods 逆序渲染（新的在上），末位就是最上面一行，
+            // 读者先看到"32，恐惧"，再看它由哪些分项组成，而不是从 58.8 一路找下来。
+            //
+            // 分项按 PARTS 原始顺序（也就是指标自己的定义顺序）再反转一次：
+            // 渲染层会把整个 periods 逆序，不预先反转，分项就会从最后一项开始读。
+            const [summaryRow, ...otherRefRows] = refRows;
             return {
               series: metaOf(meta.key, meta),
-              observations: [...observations.slice(-6), ...refRows, ...partRows],
+              observations: [
+                ...observations.slice(-6),
+                ...otherRefRows,
+                ...[...partRows].reverse(),
+                ...(summaryRow ? [summaryRow] : []),
+              ],
             };
           }
 

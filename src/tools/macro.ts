@@ -63,6 +63,8 @@ const PERIOD = z.object({
   known_from: z.string().nullable(),
   status: z.string().nullable(),
   evidence: z.string().nullable(),
+  /** A component's band, kept out of the label so it can be read as its own column. */
+  rating: z.string().optional(),
   notes: z.string().optional(),
 });
 const OBSERVATIONS = z.object({
@@ -148,6 +150,7 @@ export function macroSeriesTool(macro: MacroSeries) {
             known_from: o.known_from ?? null,
             status: o.status ?? null,
             evidence: o.evidence ?? null,
+            ...(o.rating ? { rating: o.rating } : {}),
             ...(notes ? { notes } : {}),
           };
         }),
@@ -189,7 +192,10 @@ export function macroSeriesTool(macro: MacroSeries) {
       const rows = [...answer.periods].reverse().map((o) => {
         const known = o.known_from ? `, known from ${o.known_from.slice(0, 10)}` : "";
         const value = o.value !== null ? String(o.value) : `no value${o.status ? ` (${o.status})` : ""}`;
-        return `${o.label}: ${value}${known}${o.evidence ? ` (${o.evidence})` : ""}${o.notes && o.value === null ? `; ${o.notes}` : ""}`;
+        // A component's band goes after the value, not inside its name: each row then reads
+        // name / value / band in the same order, so the bands line up to scan.
+        const band = o.rating ? `  ${o.rating}` : "";
+        return `${o.label}: ${value}${band}${known}${o.evidence ? ` (${o.evidence})` : ""}${o.notes && o.value === null ? `; ${o.notes}` : ""}`;
       });
       const tail = [
         ...(answer.missing.length ? [`missing periods: ${answer.missing.join(", ")}`] : []),
@@ -209,17 +215,24 @@ export function macroSeriesTool(macro: MacroSeries) {
 /**
  * The latest period against the one before it and the same period a year earlier, chosen by date first;
  * a period that is missing or has no value makes that comparison unavailable.
+ *
+ * Only dated periods count. A series may carry rows that are not periods of the series — a sentiment
+ * index's components and reference points are rows too — and taking the last row as "the latest" would
+ * compare a total against whichever component happened to be written last.
  */
 function latestLine(observations: Observation[], kind: string): string {
-  const latest = observations.at(-1) as Observation;
+  const dated = observations.filter((o) => o.period.kind === "day" || o.period.kind === "month" ||
+    o.period.kind === "quarter" || o.period.kind === "half_year" || o.period.kind === "year");
+  const latest = dated.at(-1);
+  if (!latest) return "";
   const months = PERIOD_MONTHS[latest.period.kind ?? ""];
   const start = latest.period.start ?? "";
   const previous =
     months && start
-      ? observations.find((o) => o.period.start === monthsBefore(start, months))
-      : observations.at(-2);
+      ? dated.find((o) => o.period.start === monthsBefore(start, months))
+      : dated.at(-2);
   const yearEarlier = start
-    ? observations.find((o) => o.period.start === monthsBefore(start, 12))
+    ? dated.find((o) => o.period.start === monthsBefore(start, 12))
     : undefined;
   const change = (from: Observation | undefined, label: string) => {
     if (typeof latest.value !== "number")
