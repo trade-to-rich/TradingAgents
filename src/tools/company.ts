@@ -68,7 +68,7 @@ export function profileTool(profiles: Profiles) {
     parallelSafe: true,
     input: z.object({ symbol }),
     output: PROFILE,
-    // One row: what the company is and how large; the summary (its sector) is in it.
+    // 只占一行：公司是什么、有多大；摘要里已经带了行业，所以表格里不重复。
     preview: [
       hint(PROFILE.extend({ facts: SHOWN_FACTS }), {
         record: ["facts.sector", "facts.industry", { field: "facts.market_cap", label: "cap" }],
@@ -78,7 +78,8 @@ export function profileTool(profiles: Profiles) {
     async run({ symbol }, { signal }) {
       const sourced = await profiles.profile(symbol, { signal });
       const answer = sourced.data;
-      // The company facts the profile names; nothing else a source sends is shown as a fact.
+      // 只把「公司简介明确声明过的」那些字段当成事实搬出来；数据源多给的字段一律不展示。
+      // 为什么这么严：多出来的字段没有经过这层校验，可能是别的市场的口径，混进来会误导。
       const facts = Object.fromEntries(
         PROFILE_FIELDS.flatMap((field) => {
           const value = answer[field];
@@ -128,7 +129,8 @@ const ESTIMATES_SHOWN = z.object({
     .nullable(),
   calendar: z
     .looseObject({
-      // The next earnings, or that none is announced yet (said in words), or none at all.
+      // 三种情况要分开表达：下次财报的日期；还没公布（用文字说，不留空）；或者根本没有这项数据。
+      // 合并成「null」会让模型误以为「查到了但没有」。
       earnings: z
         .union([
           z.looseObject({ earnings_date: z.string().optional(), eps_estimate: z.number().optional() }),
@@ -156,7 +158,7 @@ export function estimatesTool(profiles: Profiles) {
       /** A part that could not be read, and why. */
       unavailable: z.array(z.string()),
     }),
-    // One row: the consensus, the price targets' range, and the next earnings with its EPS estimate.
+    // 一行装下四样：评级共识、目标价区间、下次财报日、以及它的 EPS 预期。
     preview: [
       hint(ESTIMATES_SHOWN, {
         record: [
@@ -169,14 +171,16 @@ export function estimatesTool(profiles: Profiles) {
       }),
     ],
     async run({ symbol }, { signal }) {
-      // Each part is its own read: one that fails is said, and the other stands.
+      // 两部分各自独立读取（分析师预期、财报日历）：一部分失败就说明它失败，另一部分照样给。
+      // 用 allSettled 而不是 all，就是为了不让一个失败拖垮另一个。
       const [analyst, calendar] = await Promise.allSettled([
         profiles.analyst(symbol, { signal }),
         profiles.calendar(symbol, { signal }),
       ]);
       const read = [analyst, calendar].flatMap((part) => (part.status === "fulfilled" ? [part.value] : []));
       const first = read[0];
-      // Both failing is the call's failure, with the first part's reason.
+      // 兩部分都失败才算这次调用失败，并带上第一个失败的原因——
+      // 至少让模型知道是「数据源不可用」还是「这个标的没有」。
       if (!first) throw (analyst as PromiseRejectedResult).reason;
       const unavailable = (
         [
@@ -380,17 +384,20 @@ export function ownershipTool(ownership: Ownership) {
       if ("holders" in answer) return holderLines(answer, id, room);
       const { trades, coverage } = answer;
       const head = [`${answer.instrument}: insider transactions`];
-      // An empty page means "none found" only when the source says it covered the dates asked about.
+      // 只有「数据源明确覆盖了所问的日期范围」时，空结果才能解释成「没有记录」。
+      // 否则空可能是「还没覆盖到」，两者含义完全不同。
       if (coverage) {
         head.push(`covered: ${coverage.from ?? "?"} to ${coverage.through ?? "?"}`);
-        // Said once: when the dates asked start before the coverage, the line below says so.
+        // 只在这里说一次：所问的日期早于数据源的覆盖起点时，下一行会交代。
+        // 避免同一件事在多个位置重复出现。
         if (coverage.requested_before_window && trades.length)
           head.push("part of the dates asked about is before what the source covers");
         if (coverage.not_yet_served)
           head.push(`${coverage.not_yet_served} filings received but not yet processed`);
         if (coverage.complete_after) head.push(`complete only after ${coverage.complete_after}`);
       }
-      // "None" is said only of dates the source covers: before its coverage nothing is known either way.
+      // 只有数据源覆盖到的日期，才能说「没有」。覆盖之前的那段，既不能说有，也不能说没有——
+      // 那是「不知道」，不能用「没有」来表达。
       const asked = answer.asked_from;
       if (!trades.length) {
         head.push(
@@ -424,7 +431,8 @@ export function ownershipTool(ownership: Ownership) {
 function holderLines(answer: z.output<typeof HOLDERS>, id: string | undefined, room: number): string[] {
   const head = [
     `${answer.instrument}: institutional holders (13F) for the quarter ending ${answer.quarter ?? "?"}; each line is one manager's report as filed, never summed across managers`,
-    // What the source covers of the quarter's filing days decides what an empty or short list means.
+    // 数据源覆盖了这个季度多少申报日，决定了「列表为空或很短」该怎么解释。
+    // 完全没覆盖时，持仓既不能显示，也不能断言不存在。
     ...(answer.complete === null
       ? [
           "the source covers none of this quarter's filing days, so holdings can be neither shown nor ruled out",
