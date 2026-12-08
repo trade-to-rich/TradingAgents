@@ -78,7 +78,7 @@ export function filingsTool(filings: Filings) {
         accepted_at: filing.accepted_at,
         report_date: filing.report_date ?? null,
         predecessor_cik: filing.predecessor ? filing.cik : null,
-        // A section without a state has no text served.
+        // 没有状态的段说明它的正文取不到（数据源没有提供），所以不列进可读清单里。
         sections: (filing.sections ?? [])
           .filter((section) => section.state)
           .map((section) =>
@@ -102,8 +102,8 @@ export function filingsTool(filings: Filings) {
       const head = [`${answer.instrument}: filings`, ...answer.succession];
       if (!answer.filings.length) head.push("No filings match.");
       const rows = answer.filings.map((filing) => {
-        // A predecessor's filing is listed under the company, but its sections are not read through the
-        // company's symbol.
+        // 前身主体的申报也列在这家公司下面（属于它的历史），但读不了它的正文：
+        // 按当前公司的代码去取，数据源那边对应的是另一个主体的档案。所以直接说明，别让模型白试。
         const readable = filing.predecessor_cik
           ? "sections not readable here (a predecessor's filing; its text is at the link)"
           : filing.sections.length
@@ -149,9 +149,12 @@ const SECTION = z.object({
 });
 
 /**
- * Where a part starts, as one value the tool names and reads back: characters into the section's
- * first page (`8302`), or into a later page, after that page's cursor (`<cursor>:8302`). One value
- * the model copies leaves nothing for it to fill in.
+ * 「从哪继续读」的格式，刻意做成一个模型可以直接照抄的值：
+ * - `8302`：从分页第一页的第 8302 个字符开始。
+ * - `<cursor>:8302`：先跳到某一页，再从那一页的第 8302 个字符开始。
+ *
+ * 为什么只用一个值、不用两个字段：模型两处都要填的话，很容易只填一个。
+ * 给一个它原样复制就行的值，出错机会小得多。
  */
 const FROM = /^(?:([^\s:]+):)?(\d+)$/;
 
@@ -194,7 +197,8 @@ export function filingSectionTool(filings: Filings) {
       });
       const answer = sourced.data;
       const content = answer.content ?? "";
-      // As much text as fits the part once indented (two characters a line).
+      // 按「缩进之后」的长度算能装多少：每行前面要加两个字符，
+      // 不把这两个字符算进去，实际输出就会超预算。
       let end = Math.min(content.length, skip + PART);
       while (end > skip + 1 && indented(content.slice(skip, end)).length > PART) {
         end = skip + Math.floor(((end - skip) * PART) / indented(content.slice(skip, end)).length);
@@ -230,7 +234,8 @@ export function filingSectionTool(filings: Filings) {
     },
     render(part) {
       const head = `${part.form} ${part.accession} (accepted ${part.accepted_at}), section ${part.section}: ${part.state ?? "state not stated"}`;
-      // A by_reference section's content is the filing's own pointer to where the text is.
+      // by_reference 类型的段，内容本身就是申报文件里「正文在哪」的指向（如 "see Item 7"），
+      // 不是真正的正文。所以要明确告诉模型「这里没有可读的文本」，别让它以为已经拿到了。
       if (!part.text) return [`${head}; no text to read${part.not_given ? ` (${part.not_given})` : ""}.`];
       return [
         `${head}; ${part.chars ?? "?"} characters in all; this part ${part.from}-${part.to} of this page`,

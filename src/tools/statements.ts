@@ -82,9 +82,12 @@ export function statementsTool(statements: Statements) {
         { signal },
       );
       const answer = sourced.data;
-      // Quarters are labelled by their fiscal quarter, from the annual periods around them (one more read,
-      // left out if it fails). The three latest fiscal years label the latest quarters; older quarters keep
-      // their dates only.
+      // 季度要标成「财年Q几」，这个信息得从年报里推：因为不同公司的财年起点不同，
+      // 光看日期「2026-03-31」分不清那是第一季度还是第四季度。
+      //
+      // 为此多读一次年报，但读失败就算了（不因此让整个调用失败）——
+      // 少了标签只是显示差一点，不必为它放弃已有的数据。
+      // 只有最近三个财年能给季度打标签，更早的季度只保留日期。
       let years: FiscalYear[] = [];
       if (period_type === "quarterly" && answer.periods.length) {
         const annual = await statements
@@ -99,8 +102,8 @@ export function statementsTool(statements: Statements) {
         period_type === "annual" ? `fiscal year ending ${periodEnd}` : fiscalLabel(periodEnd, years);
       const shown = answer.periods.map((period) => {
         const filings = new Map<string, string>();
-        // A period drawn from both a predecessor's and the current filer's filings says, line by line,
-        // which values the predecessor filed.
+        // 有些期间的数据一半来自前身主体、一半来自当前主体。这种情况下要逐行标注
+        // 「这个数是前身报的」，否则读者会以为整张表都是当前主体自己报的。
         const sources = period.lines.flatMap((line) => line.sources ?? []);
         const mixed =
           sources.some((source) => source.predecessor) && sources.some((source) => !source.predecessor);
@@ -177,12 +180,13 @@ export function statementsTool(statements: Statements) {
           : [];
       const kept = fitting(whole, roomIn(room, head, more, left(0)));
       const body = whole.slice(0, kept);
-      // A period too large to show whole: its first lines, and where all of them are.
+      // 某个期间太长装不下：显示它的前几行，并指出全部行在哪（按编号引用）。
       const cut = blocks[kept];
       if (cut) {
         const rest = id ? referenceTo(id, `periods[${kept}].lines`) : undefined;
         const lines = shownOf(cut.lines, roomIn(room, head, body, [cut.title], left(kept + 1), more), rest);
-        // Shown only when some of its lines fit, beside the note.
+        // 只有当这个期间至少能显示一行时才显示；一行都装不下就直接给说明，
+        // 避免界面上出现一个只有标题、没有数据的空块。
         if (lines.length > 1) return [...head, ...body, cut.title, ...lines, ...left(kept + 1), ...more];
       }
       return [...head, ...body, ...left(kept), ...more];
