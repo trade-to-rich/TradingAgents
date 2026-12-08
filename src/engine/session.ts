@@ -1,10 +1,17 @@
 // Copyright 2026 Tauric Research
 // SPDX-License-Identifier: Apache-2.0
 /**
- * Sessions on disk: one append-only file per session, so a conversation can be resumed and read
- * back. The file holds the events as the reader saw them (finished text, no reasoning) and, when a
- * turn ends, one commit entry saying how the conversation changed. Resume rebuilds the conversation
- * from the commits alone, so a turn that never ended (a crash) is shown but not carried on.
+ * 磁盘上的会话：一个会话一个 append-only 文件，所以对话既能恢复、也能回看。
+ *
+ * ── 文件里装什么 ──
+ * 1. 事件：按「读者看到的样子」存（成品文本，不含推理），回看时看到的就是当时看到的。
+ * 2. 提交（commit）：一轮结束时写一条，说明这场对话如何被改变。
+ *
+ * ── 为什么恢复只用 commit ──
+ * 事件用于「看」，commit 用于「接着跑」。这样区分的好处：
+ * 一轮如果没正常结束（进程崩了），它的事件还在、能看到现场，
+ * 但那条 commit 没写，所以恢复时不会把半截对话当成历史继续喂给模型。
+ * 这是「保留现场但不当真」的取舍。
  */
 
 import { promises as fs } from "node:fs";
@@ -53,9 +60,9 @@ type Header = { kind: "session"; id: string; created: string };
 type TurnEntry = {
   kind: "turn";
   turn: string;
-  /** The model that ran the turn. */
+  /** 这一轮跑的模型。 */
   model: string;
-  /** Its route, to resume on (no key or address). */
+  /** 它的路由，供恢复时用（不含密钥与地址）。 */
   route?: RouteName;
   /**
    * Who the data a provider attached in this turn may be sent back to (provider, endpoint and model);
@@ -68,45 +75,45 @@ type TurnEntry = {
   tokens?: number;
   runs: RunRecord[];
 };
-/** The model the session runs on from here: the next turn's, and the one to resume on. */
+/** 会话从下一轮起跑在哪个模型上：既是下一轮用的，也是恢复时用的。 */
 type ModelEntry = {
   kind: "model";
   route: RouteName;
-  /** Who the model's replay data may be sent back to: what another model attached before is not. */
+  /** replay 数据能回传给谁；之前别的模型附带的那些不在此列。 */
   replayKey?: string;
   at: string;
 };
 type Entry = { kind: "event"; envelope: EventEnvelope } | TurnEntry | ModelEntry | EvidenceRow;
 
-/** A session as a list shows it; `turns` counts the turns it committed. */
+/** 会话列表里显示的一条；turns 统计的是已经提交（真正完成）的轮数。 */
 export type SessionSummary = {
   id: string;
   created: string;
   updated: Date;
   title: string;
   turns: number;
-  /** Only in the Tauric account, not on this computer yet (its turns are not counted). */
+  /** 只存在于 Tauric 账号、本机还没有（所以轮数不计）。 */
   where?: "account";
 };
 
-/** Copying the session to Tauric, when sync is on: where to, what must never be sent, and whether it still is on. */
+/** 同步打开时把会话复制到 Tauric：复制到哪、哪些绝不能发、以及同步是否仍开着。 */
 export type SyncSetup = Pick<SyncOptions, "remote" | "metadata" | "stillOn">;
 
-/** Builds the session's engine: a new one, or one continuing where the file left off. */
+/** 造出这个会话的引擎：要么全新，要么接着文件里停下的地方继续。 */
 export type EngineBuilder = (init: {
   session: string;
   restore?: RestoredState;
-  /** The session's recorded results, written to its file as they are published. */
+  /** 会话的结果记录（evidence）；每条一产生就写进文件，不等一轮结束。 */
   evidence?: EvidenceStore;
 }) => Engine;
 
-/** A model for the session to run on from its next question: the engine it builds, and its route. */
+/** 会话从下一个问题起要跑的模型：它建出来的引擎，以及它的路由。 */
 type ModelSwitch = {
   build: EngineBuilder;
   route: RouteName;
-  /** Who the new model's replay data may be sent back to; what another model attached is not sent to it. */
+  /** 新模型的 replay 能回传给谁；旧模型附带的那些不会发给它。 */
   replayKey: string | undefined;
-  /** Where the session is copied, when the switch brings a Tauric key and sync is on. */
+  /** 切换时如果带来了 Tauric 密钥、且同步开着，会话要复制到哪。 */
   sync?: SyncSetup;
 };
 
@@ -117,31 +124,31 @@ export class SessionError extends Error {
 export class Session {
   private writes: Promise<void> = Promise.resolve();
   private failed = false;
-  /** A payload could not be kept on this computer (said once). */
+  /** 有份数据没法保存在本机（只提示一次，避免刷屏）。 */
   private unkept = false;
   private sync: SessionSync | undefined;
-  /** The turn running, if one is: a model switch waits for it to end. */
+  /** 正在跑的那一轮；有它的话，切换模型要等这一轮结束。 */
   private running: object | undefined;
-  /** The copy most recently asked for, by a switch that brought a key. */
+  /** 最近一次被请求的复制（由带密钥的那次切换触发）。 */
   private wantedSync: SyncSetup | undefined;
-  /** The model switched to while a turn ran, taken up when it ends. */
+  /** 一轮跑着的时候切到的模型，等这一轮结束后才生效。 */
   private next: ModelSwitch | undefined;
 
   private constructor(
     readonly id: string,
     private current: Engine,
-    /** The session's recorded results, which an engine that takes over keeps publishing to. */
+    /** 会话的结果记录；接手的引擎继续往这里发布，不断档。 */
     private readonly evidence: EvidenceStore,
-    /** The file and its lock; both absent when the session could not be saved from the start. */
+    /** 会话文件与它的锁；如果一开始就存不下来，两者都没有。 */
     private readonly log: LogWriter | undefined,
     private readonly lock: Lock | undefined,
-    /** Events of the last turns, to show again; `interrupted` when the last turn never ended. */
+    /** 最近几轮的事件，用来重绘界面；interrupted 表示最后一轮没正常结束（崩溃）。 */
     readonly replay: { events: EventEnvelope[]; interrupted: boolean },
-    /** Problems to show the user (a repaired file, a write that failed). */
+    /** 要告诉用户的问题：文件被修补过、某次写入失败了等。 */
     private readonly report: (problem: string) => void,
   ) {}
 
-  /** A new session; if it cannot be saved, it runs unsaved and says so once. */
+  /** 新建一个会话；如果存不下来，就无文件继续跑，并只说一次。 */
   static async start(
     dir: string,
     build: EngineBuilder,
@@ -163,7 +170,8 @@ export class Session {
       report(message("session.unsaved", { reason: errorText(error) }));
     }
     try {
-      // Records reach the file through the session's write queue, ahead of their turn's commit.
+      // 记录（evidence）经由会话的写队列落盘，排在所属轮次的 commit 之前——
+  // 保证 commit 被读到的时候，它引用的记录一定已经存在。
       let session: Session | undefined;
       const evidence = new EvidenceStore(
         (rows) => session?.write(rows),
@@ -209,7 +217,7 @@ export class Session {
     const lock = await takeLock(dir, id);
     let log: LogWriter | undefined;
     try {
-      // Checked before opening for append, which would cut a torn header away.
+      // 先检查再以追加方式打开：追加时若文件头残缺，修补动作会把残段切掉，所以必须先确认文件可用。
       const [header] = (await readLogHead(path)) as [Header | null | undefined];
       if (typeof header !== "object" || header === null || header.kind !== "session")
         throw new SessionError(message("session.damaged", { id, line: 1 }));
