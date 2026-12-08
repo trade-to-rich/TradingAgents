@@ -105,7 +105,8 @@ export function priceHistoryTool(history: PriceHistory, clock: Clock) {
         .describe("The last session to include (default: the latest); for intraday, the earlier line's time"),
     }),
     output: z.union([BARS, RATES_OUT, INTRADAY]),
-    // The span, the first and last close, the change, the low and the high; a rate's change is a difference.
+    // 预览显示什么：整段的起止日期、首末收盘、变化、最低与最高。
+    // 注意利率类用的是「差值」而不是百分比，所以单独一条 hint 覆盖它。
     preview: [
       hint(BARS.extend({ quoted_as: z.literal("rate") }), {
         series: { dates: "dates", values: "closes", change: "difference", levels: true },
@@ -131,7 +132,8 @@ export function priceHistoryTool(history: PriceHistory, clock: Clock) {
       const answer = await history.daily(symbol, windowOf(period, to), { signal });
       const { coverage, bars } = answer.data;
       const notes: string[] = [];
-      // A continuous futures series follows the front month: a change across a roll compares two contracts.
+      // 连续期货合约一直取最近月：跨移仓日算出来的变化，比较的是两张不同的合约，
+      // 那不是行情，是换了标的。数据源没给移仓日，所以只能如实提示，不能假装没有这回事。
       if (answer.data.instrument?.continuous) {
         notes.push(
           "A continuous front-month series: the roll dates are not marked, so a change across a roll compares different contracts.",
@@ -139,7 +141,7 @@ export function priceHistoryTool(history: PriceHistory, clock: Clock) {
       }
       if (coverage.missing_sessions)
         notes.push(`sessions the source flags as missing or not complete: ${coverage.missing_sessions}`);
-      // A rate's moves are differences in percentage points, not returns.
+      // 利率的变化是百分点差值，不是收益率。4.25 → 4.31 是涨了 6 个基点，不是涨 1.4%。
       const rates = RATES.has(answer.data.instrument?.classification?.instrument_type ?? "");
       if (rates) {
         notes.push(
@@ -274,10 +276,17 @@ async function referenceRates(
 }
 
 /**
- * The dates a period covers, ending at `to` (both inclusive), so every provider answers the same
- * window: 5d is the 7 calendar days ending at `to`, months and years count back by calendar and start
- * the day after the date they count back to (a year is 365 or 366 days, as Tauric serves at most), ytd
- * starts on January 1 of `to`'s year.
+ * 「一个周期」覆盖哪一段日期，终点是 `to`（两端都含）。
+ *
+ * 为什么要在这一层统一：不同数据源对「最近 3 个月」的理解不一样，
+ * 有的按 90 天算，有的按日历月算。统一在这里算出窗口，所有源拿到的是同一段区间，
+ * 否则同一批数据换源就对不上。
+ *
+ * 各周期的口径：
+ * - 5d：含终点在内的 7 个自然日（一周）。
+ * - 1mo/3mo/6mo/1y/2y/3y/5y：按日历往前推，起点是「推到的那个月的次日」。
+ *   所以 1y 是 365 或 366 天，不是固定 365。
+ * - ytd：从终点那一年的 1 月 1 日开始。
  */
 export function windowOf(period: Period, to: string): { from: string; to: string } {
   if (period === "ytd") return { from: `${to.slice(0, 4)}-01-01`, to };
@@ -285,8 +294,9 @@ export function windowOf(period: Period, to: string): { from: string; to: string
   if (period === "5d") {
     return { from: new Date(Date.UTC(year, month - 1, date - 6)).toISOString().slice(0, 10), to };
   }
-  // The day after the same day of an earlier month, or after that month's last day when it is shorter
-  // (March 31 -> March 1).
+  // 起点取「往前推 N 个月的同一天」的次日；如果那个月没有这一天（即更短），
+  // 就取那个月最后一天的次日。例如从 3 月 31 日往前推 1 个月落在 2 月 31 日（不存在），
+  // 按 2 月最后一天处理，起点就是 3 月 1 日。
   const back = { "1mo": 1, "3mo": 3, "6mo": 6, "1y": 12, "2y": 24, "3y": 36, "5y": 60 }[period];
   const lastDay = new Date(Date.UTC(year, month - 1 - back + 1, 0)).getUTCDate();
   const from = new Date(Date.UTC(year, month - 1 - back, Math.min(date, lastDay) + 1));

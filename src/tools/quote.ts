@@ -72,7 +72,7 @@ export function quoteTool(quotes: Quotes) {
             })),
             errors: errors.map((one) => ({ symbol: one.instrument, message: one.message })),
           },
-          // As of the latest quote, as for a single quote; each quote carries its own date.
+          // 整体时点按「最新那条报价」算；但每条报价自己都带日期，细节不丢。
           provenance: provenanceOf(answer, { as_of: latestDate(found.map((one) => dateOf(one.quote))) }),
           summary: found.map((one) => headline(one.instrument, one.quote)).join("; "),
         };
@@ -85,7 +85,7 @@ export function quoteTool(quotes: Quotes) {
           subject: only,
           as_of: dateOf(answer.data),
         }),
-        // The label names the instrument; the summary is its quote.
+        // label 用来说明「这是哪个标的」；summary 写的是它的报价本身。
         summary: headline(undefined, answer.data),
       };
     },
@@ -129,7 +129,7 @@ function compact(quote: Quote): Record<string, unknown> {
     price_basis: quote.price_basis,
     price_time: quote.price_time,
     stale: quote.stale || undefined,
-    // Dates carry their weekdays, so the model reads them instead of working them out.
+    // 日期带上星期，让模型直接读，而不是自己推算——它算星期几经常错。
     session_date: quote.session_date ? withWeekday(quote.session_date) : quote.session_date,
     market_state: quote.market_state,
     previous_close: withDate(quote.previous_close),
