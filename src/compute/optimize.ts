@@ -1,11 +1,23 @@
 // Copyright 2026 Tauric Research
 // SPDX-License-Identifier: Apache-2.0
 /**
- * Long-only portfolio weights from historical daily returns, for analysis: minimum variance, maximum
- * Sharpe ratio, risk parity, and points on the efficient frontier. Weights sum to 1, none is negative,
- * and none exceeds the cap given (risk parity's are set by the risk contributions alone). The covariance
- * is Ledoit-Wolf shrunk; expected returns are mean daily returns, so only maximum Sharpe and the frontier
- * depend on them. Figures are annualized by the sessions in a year: means times them, covariance too.
+ * 从历史日收益算出只做多的组合权重（供分析用）：最小方差、最大夏普、风险平价，
+ * 以及有效前沿上的若干点。
+ *
+ * ── 约束 ──
+ * 权重加起来为 1，不允许负权重（不做空），且每个不超过给定上限。
+ * 风险平价的权重由「风险贡献相等」唯一决定，不受这个上限影响。
+ *
+ * ── 两个统计处理 ──
+ * 1. 协方差做 Ledoit-Wolf 收缩（见下方 ledoitWolf）。
+ *    为什么必须收缩：资产数一多，样本协方差就接近奇异，最小方差会给出极端权重
+ *    （把 99% 押在一只票上），那是数值假象，不是投资结论。
+ * 2. 预期收益直接用日均收益。
+ *    所以只有「最大夏普」和「前沿」依赖它——最小方差和风险平价完全不用预期收益，
+ *    这也是它们更稳的原因：预期收益是最不可靠的输入。
+ *
+ * ── 年化 ──
+ * 均值乘年交易日数，协方差乘年交易日数。
  */
 import { setImmediate } from "node:timers/promises";
 import { OPTIMIZER } from "../contracts/limits.js";
@@ -15,24 +27,30 @@ import { round } from "./series.js";
 
 type Method = "min_variance" | "max_sharpe" | "risk_parity";
 
-/** A portfolio the optimizer found: its weights and what they give under the estimates. */
+/** 优化器给出的一个组合：权重，以及在这些估计下它能得到什么（收益、波动、夏普）。 */
 type Allocation = {
   weights: number[];
-  /** Annualized, in-sample. */
+  /** 年化值，且是「样本内」的——用同一段历史估参数又在这段历史上评价，天然偏乐观。 */
   return: number;
   volatility: number;
   sharpe: number | null;
-  /** Each weight's share of the variance under the shrunk covariance. */
+  /** 每个权重在「收缩后协方差」下占的风险比重。 */
   riskShares: number[];
 };
 
 /**
- * The Ledoit-Wolf shrinkage of the sample covariance toward a multiple of the identity (Ledoit and Wolf,
- * "A well-conditioned estimator for large-dimensional covariance matrices", J. Multivariate Analysis
- * 2004), in closed form as the paper states it: with S the covariance of the centred observations x_k
- * divided by n, m = tr(S) / p, d^2 = |S - mI|^2 / p and b^2 = min(d^2, sum_k |x_k x_k' - S|^2 / (n^2 p))
- * (Frobenius norms), the estimate is (b^2 / d^2) mI + (1 - b^2 / d^2) S. This is
- * scikit-learn's ledoit_wolf.
+ * Ledoit-Wolf 收缩：把样本协方差朝「单位阵的某个倍数」拉一把，得到一个条件数更好的估计。
+ * 出处：Ledoit 与 Wolf,《A well-conditioned estimator for large-dimensional covariance matrices》,
+ * Journal of Multivariate Analysis, 2004。这里按论文给出的闭式解实现。
+ *
+ * 记号与公式：S 是中心化观测 x_k 的协方差（除以 n），m = tr(S)/p，
+ * d² = ‖S − mI‖²/p，b² = min(d², Σ_k‖x_k x_k' − S‖²/(n²p))（都是 Frobenius 范数），
+ * 最终估计 = (b²/d²)·mI + (1 − b²/d²)·S。
+ *
+ * 直觉：b²/d² 就是「往单位阵拉多少」。样本噪声大时这个比例大，估计更偏离原样本；
+ * 样本充分时比例小，几乎等于原样本协方差。
+ *
+ * 这里的实现与 scikit-learn 的 ledoit_wolf 一致，便于对照验证。
  */
 export function ledoitWolf(columns: readonly (readonly number[])[]): {
   sigma: number[][];
@@ -71,10 +89,14 @@ export function ledoitWolf(columns: readonly (readonly number[])[]): {
 }
 
 /**
- * The Euclidean projection of v onto the capped simplex {w : sum w = 1, 0 <= w_i <= cap} (Wang and Lu,
- * "Projection onto the capped simplex", 2015): w_i = min(cap, max(0, v_i - tau)) for the tau at which
- * the weights sum to 1. The sum falls piecewise linearly in tau with breaks at v_i and v_i - cap, so
- * tau is found exactly between the two breaks that bracket 1.
+ * 把向量 v 投影到「带上限的单纯形」{w : Σw = 1, 0 ≤ w_i ≤ cap} 上（Wang 与 Lu，2015）。
+ *
+ * 做法：w_i = min(cap, max(0, v_i − τ))，其中 τ 取「使权重之和恰好为 1」的那个值。
+ * 这个和随 τ 分段线性下降，折点落在 v_i 与 v_i − cap 处，所以在「跨过 1 的那两个折点之间」
+ * 可以精确解出 τ，不必迭代逼近。
+ *
+ * 为什么用投影：优化过程会先算出一个「无约束或只有部分约束」的方向，
+ * 投影负责把它拉回到合法权重上（非负、总和为 1、不超过上限），且落在合法集合里最接近原方向的位置。
  */
 export function projectCapped(v: readonly number[], cap: number): number[] {
   const at = (tau: number) => v.map((x) => Math.min(cap, Math.max(0, x - tau)));
@@ -89,19 +111,30 @@ export function projectCapped(v: readonly number[], cap: number): number[] {
       return at(above === below ? low : low + ((above - 1) / (above - below)) * (high - low));
     }
   }
-  // Only a cap of exactly 1 / n leaves a single point, where every break gives the same sum.
+  // 只有 cap 恰好等于 1/n 时，合法集合退化成一个点（所有资产等权），
+  // 这时每个折点给出的和都一样，说明「上限把其他可能全排除了」。
   return v.map(() => cap);
 }
 
 /**
- * The weights minimizing w' Sigma w / 2 - lambda mu' w over the capped simplex, exactly, by the primal
- * active-set method (Nocedal and Wright, Numerical Optimization, 2nd ed. 2006, algorithm 16.3). Each
- * weight is free or held at 0 or at the cap; the free weights' minimizer with the rest held solves a
- * linear system, and a step toward it stops at the first bound it meets. At that minimizer a held
- * weight whose multiplier has the wrong sign is freed; when none has, the weights are optimal. At least
- * one weight stays free, the one the sum of weights sets, so the held bounds and the sum stay
- * independent. `start` (feasible weights, such as a solution at a nearby lambda) sets which weights are
- * held first. lambda = 0 is the minimum-variance portfolio.
+ * 在带上限的单纯形上精确最小化 w'Σw/2 − λ·μ'w，用原始积极集法
+ * （Nocedal 与 Wright,《Numerical Optimization》第 2 版, 2006, 算法 16.3）。
+ *
+ * ── 思路 ──
+ * 每个权重只有三种状态：自由、被顶在 0、被顶在上限。
+ * 固定住被顶住的那些，对自由的那些解一个线性方程组就得到最优点；
+ * 从当前点朝那个最优点走，走到第一个撞上的边界就停。
+ * 此时检查被顶住那些的拉格朗日乘子：符号不对（说明它其实想离开边界）就放开它，
+ * 一个都不需要放开时即为最优解。
+ *
+ * ── 为什么至少留一个自由权重 ──
+ * 权重之和必须等于 1，这条约束需要一个变量来吸收。全部顶住的话，约束和边界就冲突了。
+ *
+ * ── start 参数 ──
+ * 可以传一组可行权重（比如邻近 λ 的解），决定初始哪些被顶住。
+ * 这在扫描有效前沿时非常有用：相邻 λ 的解很接近，热启动能省大量迭代。
+ *
+ * λ = 0 时退化为最小方差组合——因为不再关心收益。
  */
 export function meanVariance(
   sigma: readonly (readonly number[])[],
@@ -125,8 +158,8 @@ export function meanVariance(
   const scale = Math.max(...sigma.map((row, i) => row[i] as number), lambda * Math.max(...mu.map(Math.abs)));
   for (let iteration = 0; iteration < OPTIMIZER.activeSetIterations; iteration++) {
     const free = held.flatMap((state, i) => (state === "free" ? [i] : []));
-    // The free weights' minimizer: Sigma_FF x = b + nu 1, with b what lambda mu and the held weights
-    // give, and nu set so the free weights sum to what the held ones leave.
+    // 自由权重的无约束最优解：解 Σ_FF · x = b + ν·1。
+    // b 由 λ·μ 和被顶住的权重贡献而来；ν 是为了让自由权重之和等于「1 减去被顶住的那些」。
     const left = 1 - w.reduce((sum, value, i) => (held[i] === "free" ? sum : sum + value), 0);
     const b = free.map(
       (i) =>
@@ -145,7 +178,7 @@ export function meanVariance(
     let step = 1;
     let blocking = -1;
     let rising = false;
-    // A single free weight is set by the sum and cannot block.
+    // 只剩一个自由权重时，它的值由「总和为 1」直接定死，不存在被边界挡住的问题。
     if (free.length > 1) {
       free.forEach((i, k) => {
         const move = (target[k] as number) - (w[i] as number);
@@ -166,8 +199,9 @@ export function meanVariance(
       w[blocking] = rising ? cap : 0;
       continue;
     }
-    // At the minimizer, a held weight's gradient against nu, the free weights' common one: a weight at 0
-    // that lowers the objective by rising, or one at the cap by falling, is freed.
+    // 在最优点处比较梯度：被顶住的权重在 ν 方向上的梯度，与自由权重共同的 ν 相比。
+    // 若某个顶在 0 的权重「涨一点能降低目标函数」，或某个顶在上限的权重「跌一点能降低目标函数」，
+    // 说明它本不该被顶住，放它自由。
     const gradient = times(sigma, w).map((g, i) => g - lambda * (mu[i] as number));
     let worst = -1;
     let most = OPTIMIZER.tolerance * scale;
@@ -189,9 +223,13 @@ export function meanVariance(
 type Held = "free" | "low" | "high";
 
 /**
- * The solutions x of A x = b for each right-hand side, A symmetric positive semidefinite, by Cholesky
- * factorization. A pivot at or near 0 (a mix of holdings with no variance) is lifted to a tiny multiple
- * of the largest diagonal, which picks one of the equally good solutions.
+ * 对每个右端项分别解 A·x = b，A 对称半正定，用 Cholesky 分解。
+ *
+ * ── 零主元怎么办 ──
+ * 当某些持仓的组合完全无方差时，A 会奇异，Cholesky 会碰到 0 附近的主元。
+ * 处理办法：把它抬到「最大对角元的一个极小倍数」。
+ * 这样解出来的不是唯一解，而是同样好的若干个解里的一个——不追求唯一，只求数值稳定。
+ * 如果不抬，整个求解会直接失败；抬得太多又会扭曲结果，所以只抬极小的一点。
  */
 function solveSymmetric(a: readonly (readonly number[])[], rhs: readonly (readonly number[])[]): number[][] {
   const n = a.length;
@@ -247,9 +285,12 @@ function maxReturn(mu: readonly number[], cap: number): number {
 type Solved = { lambda: number; weights: number[]; return: number };
 
 /**
- * The efficient frontier under the cap, from the minimum-variance portfolio (`first`, lambda 0) to the
- * least-variance one at the highest return the cap allows (`last`). The solutions are piecewise linear
- * in lambda, and their return rises with it, so lambda's end is found by doubling.
+ * 带上限约束下的有效前沿，从最小方差组合（first，λ=0）到「上限允许的最高收益下的最小方差组合」（last）。
+ *
+ * 两个性质让它可以高效算出来：
+ * 1. 解随 λ 分段线性变化。
+ * 2. 收益随 λ 单调上升。
+ * 所以末端位置可以用「每次翻倍 λ」的方式快速找到，不必先估一个范围。
  */
 type Frontier = { first: Solved; last: Solved; solve(lambda: number, near: Solved): Solved };
 
@@ -289,9 +330,11 @@ function between(a: Solved, b: Solved, t: number): Solved {
 }
 
 /**
- * The least-variance weights at a target return between the frontier's ends: lambda is bisected until
- * the two solutions bracketing the target hold the same weights at their bounds, and the solutions
- * between them are on the line joining them, so the target's weights are found on it exactly.
+ * 在前沿两端之间，求某个目标收益下的最小方差权重。
+ *
+ * 做法：对 λ 二分，直到「夹住目标的两个解在边界上顶住的权重完全相同」。
+ * 此时这两个解之间的所有解都落在连接它们的直线上，于是目标点的权重可以在这条直线上精确求出，
+ * 不必继续二分逼近。
  */
 async function atReturn(
   line: Frontier,
@@ -313,13 +356,17 @@ async function atReturn(
 }
 
 /**
- * The maximum-Sharpe weights under the cap: the tangency portfolio, the point on the efficient frontier
- * where (mu' w - rf) / sqrt(w' Sigma w) is highest, for a frontier that reaches above the risk-free
- * rate. Along the frontier the ratio rises to a single peak, so lambda is narrowed by golden-section
- * search (Kiefer, Proc. AMS 1953). Once the two inner points hold the same weights at their bounds the
- * ratio on the line through them peaks where its derivative is 0, in closed form; that point is kept
- * when the solution there is on the same line. Null when no weights earn more than the risk-free rate:
- * below it the ratio is negative, and a higher ratio goes with more volatility rather than a better trade-off.
+ * 带上限约束下的最大夏普权重，也就是切点组合：前沿上使 (μ'w − rf) / √(w'Σw) 最大的那个点。
+ * 前提是前沿确实有一段收益高于无风险利率。
+ *
+ * ── 怎么找 ──
+ * 沿前沿这个比值只有一个峰，所以先用黄金分割搜索（Kiefer, Proc. AMS 1953）把 λ 收窄。
+ * 当夹住峰值的两个解在边界上顶住的权重相同时，两点连线上的比值峰值可以用导数等于零直接求出闭式解；
+ * 若闭式解确实落在那条线上，就用它。
+ *
+ * ── 什么时候返回 null ──
+ * 当没有任何权重组合的收益高于无风险利率时：此时比值全为负，
+ * 而「比值更高」在这个区域意味着波动更大，不代表更好——继续优化会得出荒谬结论，所以干脆不给。
  */
 export async function maxSharpe(
   sigma: readonly (readonly number[])[],
@@ -352,7 +399,8 @@ export async function maxSharpe(
         }
       }
     }
-    // Past the frontier's high end the weights stay put, so a tie there narrows toward the peak.
+    // 越过前沿的高收益端之后，权重不再变化（上限锁死了），所以那里的并列要往峰值方向收窄，
+    // 否则会停在一个「看起来一样、其实已经超出」的点上。
     if (rises(left, right) && sharpe(left) < sharpe(right)) {
       low = left.lambda;
       left = right;
@@ -368,9 +416,10 @@ export async function maxSharpe(
 }
 
 /**
- * Where the Sharpe ratio peaks on the line through two solutions: with w(t) = a + t (b - a), the ratio
- * (c0 + c1 t) / sqrt(q0 + 2 q1 t + q2 t^2) has its derivative 0 at t = (c0 q1 - c1 q0) / (c1 q1 - c0 q2).
- * Null when the return does not rise along the line.
+ * 两个解之间的直线上，夏普比率在哪里取到峰值。
+ *
+ * 令 w(t) = a + t(b − a)，比值形如 (c0 + c1·t) / √(q0 + 2q1·t + q2·t²)，
+ * 其导数零点可以直接解出闭式 t。收益沿这条线不上升时返回 null（没有峰值可言）。
  */
 function linePeak(
   sigma: readonly (readonly number[])[],
@@ -384,15 +433,17 @@ function linePeak(
   const q0 = quadratic(sigma, a.weights);
   const q1 = dot(a.weights, times(sigma, d));
   const q2 = quadratic(sigma, d);
-  // Where the return stays put (the frontier's high end) every point is stationary, and none is a peak.
+  // 收益沿这条线不再变化时（前沿的末端就是这种情形），线上每一点的导数都是零，没有唯一峰值，
+  // 所以不给结论。eak.
   if (!rises(a, b)) return null;
   const denominator = c1 * q1 - c0 * q2;
   return denominator === 0 ? null : between(a, b, (c0 * q1 - c1 * q0) / denominator);
 }
 
 /**
- * Least-variance weights at target returns evenly spaced along the frontier, its two ends included; one
- * point, or a frontier whose ends have the same return, is the minimum-variance portfolio alone.
+ * 沿前沿均匀取若干个目标收益，各求最小方差权重，两端都算在内。
+ *
+ * 如果前沿退化成一个点（或者两端收益相同，其实就是同一个点），就只给最小方差组合这一个。
  */
 export async function frontier(
   sigma: readonly (readonly number[])[],
@@ -419,13 +470,21 @@ function pause(signal?: AbortSignal): Promise<void> {
 }
 
 /**
- * Equal risk contributions, w_i (Sigma w)_i the same for every holding, long-only (Maillard, Roncalli and
- * Teiletche, J. Portfolio Management 2010), by cyclical coordinate descent on y' Sigma y / 2 - sum ln(y_i) / n
- * (Griveau-Billion, Richard and Roncalli, "A fast algorithm for computing high-dimensional risk parity
- * portfolios", 2013): each y_i in turn solves Sigma_ii y_i^2 + c_i y_i - 1 / n = 0, with c_i the rest of
- * row i of Sigma times y; the weights are y scaled to sum to 1. Null when the weights it settles on do
- * not give every holding the same share of a variance above 0, as when a mix of the holdings has little
- * or no variance and the descent does not settle.
+ * 风险平价：让每个持仓的风险贡献 w_i(Σw)_i 都相等，只做多
+ * （Maillard、Roncalli、Teiletche, J. Portfolio Management 2010）。
+ *
+ * 用循环坐标下降求解（Griveau-Billion、Richard、Roncalli, 2013）：
+ * 依次对每个 y_i 解一元二次方程 Σ_ii·y_i² + c_i·y_i − 1/n = 0，
+ * 其中 c_i 是 Σ 第 i 行与 y 的内积；最后把 y 归一化成权重。
+ *
+ * ── 为什么用坐标下降而不是通用优化器 ──
+ * 这个问题有解析的单变量解，逐个坐标更新比通用求解器快一个量级，
+ * 而且不需要调步长、不需要判断收敛阈值。
+ *
+ * ── 什么时候返回 null ──
+ * 收敛之后的权重若不能让所有持仓的风险占比相等（方差还大于 0），就返回 null。
+ * 典型情形：某些持仓的组合几乎没有方差，下降过程卡住了。
+ * 这时给一组「看起来平等、其实不平等」的权重比不给更糟。
  */
 export function riskParity(sigma: readonly (readonly number[])[]): number[] | null {
   const n = sigma.length;
@@ -490,16 +549,19 @@ export type Optimization = {
   max_weight: number | null;
   portfolio: Point;
   /**
-   * From the minimum-variance portfolio to the highest return the cap allows (one point: the minimum-variance
-   * portfolio alone); mean-variance methods only.
+   * 从最小方差组合到上限允许的最高收益（退化时只有一个点：最小方差组合本身）。
+   * 只有均值-方差类方法有这个字段（风险平价没有前沿概念）。
    */
   frontier: Point[];
   notes: string[];
 };
 
 /**
- * Weights for the series by `method`, with the frontier's points, on the dates they all share. The solve
- * yields to the event loop between its steps and stops when `signal` aborts.
+ * 按指定方法给出一组序列的权重，并附前沿上的若干点；只用它们共同拥有的那些日期。
+ *
+ * 为什么计算过程要主动让出事件循环：这里的迭代可能跑几秒，
+ * 不让出的话终端会像卡死一样（连 Ctrl+C 都反应不过来）。
+ * 每一步之后让一次，signal 一取消就停。
  */
 export async function optimizeOf(
   series: readonly PriceSeries[],
