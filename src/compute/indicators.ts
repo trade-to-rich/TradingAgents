@@ -56,7 +56,7 @@ type Ranged = Omit<Bars, "highs" | "lows"> & { highs: readonly number[]; lows: r
 /** 每个交易日一个值，没有值的位置是 null（不是 0）。 */
 export type Values = (number | null)[];
 
-// Moving averages --------------------------------------------------------------------------------
+// 均线 ---------------------------------------------------------------------------------------------
 
 /** 简单移动平均：最近 n 个值的均值，从第 n 个值开始才有结果。 */
 function sma(values: readonly number[], n: number): Values {
@@ -98,7 +98,7 @@ function smoothed(values: readonly number[], n: number, alpha: number, seedEnd: 
   return out;
 }
 
-// Momentum ---------------------------------------------------------------------------------------
+// 动量 ---------------------------------------------------------------------------------------------
 
 /**
  * 相对强弱指标 RSI（Wilder，1978，《New Concepts in Technical Trading Systems》）：
@@ -214,7 +214,7 @@ function meanOfDefined(values: Values, n: number): Values {
   });
 }
 
-// Volatility -------------------------------------------------------------------------------------
+// 波动率 --------------------------------------------------------------------------------------------
 
 /**
  * 布林带（Bollinger，2001）：中轨是最近 n 个收盘的简单均值，上下轨分别加减 k 倍的总体标准差
@@ -332,7 +332,7 @@ function adx(bars: Ranged, n: number): { plus: Values; minus: Values; adx: Value
   return { plus, minus, adx: index };
 }
 
-// Facts over a window ----------------------------------------------------------------------------
+// 窗口内的统计事实 ---------------------------------------------------------------------------------------
 
 /** 某一天的值。 */
 type Dated = { date: string; value: number };
@@ -421,7 +421,7 @@ export function crossingsOf(
   return { since, side: side > 0 ? "above" : side < 0 ? "below" : null, crossings };
 }
 
-// Indicators as asked ----------------------------------------------------------------------------
+// 按要求计算的指标 ---------------------------------------------------------------------------------------
 
 /** 一次调用里要算的一个指标：名字与周期参数（没给就用默认值）。 */
 type Request = { name: IndicatorName; periods?: readonly number[] | undefined };
