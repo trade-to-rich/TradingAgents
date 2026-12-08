@@ -4,7 +4,7 @@
 >
 > **它不是什么**：不是功能设计方案，不是实施排期，也不是「最佳实践清单」。事件参照系与 20 年离线数据集的方案在 `event-reference-system.design.zh.md`，本文只谈「练人」。
 >
-> **文中「主文档」**指 `docs/agent-design-from-first-principles.zh.md`。带文件路径的陈述是核过的代码事实，其余是判断。
+> **文中「主文档」**指 `learning/agent-design-from-first-principles.zh.md`。带文件路径的陈述是核过的代码事实，其余是判断。
 >
 > **怎么读**：先看第 1 节的判据和第 2 节的校正框架；只想动手的直接跳到第 3 节。
 

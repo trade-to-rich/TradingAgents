@@ -5,7 +5,7 @@
 >
 > 本文引用的 demo 实现都在 `/Users/aurelzhong/trade/agent-demo`。
 >
-> **配套**：`docs/self-test.md`（37 道知识点自测题）；`docs/scenario-questions.md`（19 道场景题）；`docs/code-walkthrough.md`（TS 版代码逐段解析）。
+> **配套**：`docs/self-test.md`（37 道知识点自测题）；`docs/scenario-questions.md`（19 道场景题）；`learning/code-walkthrough.md`（TS 版代码逐段解析）。
 
 ## 怎么读这份文档（按需跳读，不用通读）
 
@@ -708,7 +708,7 @@ demo 用真实模型做过注入测试：未泄露 system prompt、未调用不�
 
 **demo 已实现**：`orchestration/` 五个文件。实现记录与验证命令见 `docs/orchestration-and-state.md`（含两套 TradingAgents 框架逐文件对比）。本节讲**原理 → 主流做法 → 利弊权衡**。
 
-> **想看真实代码怎么写的** → `docs/code-walkthrough.md`：逐段解析 TS 版 `loop.ts`（609 行），  
+> **想看真实代码怎么写的** → `learning/code-walkthrough.md`：逐段解析 TS 版 `loop.ts`（609 行），  
 > 含"白板 20 行 vs 生产实现"对照表、四个设计亮点、关键行号速查。本节只讲机制原理，代码细节不在这里展开。
 
 

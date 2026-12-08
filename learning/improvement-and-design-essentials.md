@@ -2,7 +2,7 @@
 
 > 这份文档回答两个问题：**现在要改哪几项**、**必须掌握哪些设计**。
 >
-> 详细的实施设计（每个 case 长什么样、要覆盖哪些场景、话术怎么写）在 `docs/improvement-roadmap.md`；逐行代码走读在 `docs/code-walkthrough.md`。这份是速查表，不重复那两份的内容。
+> 详细的实施设计（每个 case 长什么样、要覆盖哪些场景、话术怎么写）在 `learning/improvement-roadmap.md`；逐行代码走读在 `learning/code-walkthrough.md`。这份是速查表，不重复那两份的内容。
 
 ---
 
@@ -254,10 +254,11 @@
 ## 三、怎么用这份文档
 
 ```text
-面试前        第二节 2.1–2.3 要能脱稿讲；每节先讲"解决什么问题"，再讲"怎么实现"
-动手改造时    回到第一节 1.2 看该改什么，实施细节看 docs/improvement-roadmap.md
-想不起来细节  查 docs/code-walkthrough.md 对应章节，那里有逐行拆解和行号
-自测          docs/code-walkthrough.md 第十八章
+不知道下一步做什么  看 learning/learning.md，那里按周排了学习与动手顺序
+面试前              第二节 2.1–2.3 要能脱稿讲；每节先讲"解决什么问题"，再讲"怎么实现"
+动手改造时          回到第一节 1.2 看该改什么，实施细节看 learning/improvement-roadmap.md
+想不起来细节        查 learning/code-walkthrough.md 对应章节，那里有逐行拆解和行号
+自测                learning/learning.md 第六节，或 learning/code-walkthrough.md 第十八章
 ```
 
 **自检标准**：只说得上"主循环七步"却说不清触顶切模式、两层时间墙、裁剪与压缩的区别、`callId` 配对，面试被追问就会卡。上面这些每一条后面都跟着一个"为什么这样设计"的追问，答不上"为什么"就说明只记住了实现。
