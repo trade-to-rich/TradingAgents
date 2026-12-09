@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="680" viewBox="0 0 680 392" role="img" aria-label="runOne 是嵌套调用：先判断该不该跑，通过才进闸门，闸门通过才执行">
+  <title>runOne 的嵌套调用栈</title>
+  <desc>runOne 先判断该不该跑，超限或触顶就返回 notRun 不进内层；否则调用 registry.execute，闸门通过后才调用 tool.run 真正执行。三层是嵌套调用不是流水线。</desc>
+  <style>
+    :root {
+      --fg: #1f2328; --muted: #59636e; --border: #d0d7de; --surface: #f6f8fa;
+      --blue-bg: #ddf4ff; --blue-bd: #54aeff; --blue-fg: #0969da; --blue-sub: #0550ae;
+      --green-bg: #dafbe1; --green-bd: #4ac26b; --green-fg: #1a7f37; --green-sub: #116329;
+      --amber-bg: #fff8c5; --amber-bd: #d4a72c; --amber-fg: #7d4e00; --amber-sub: #633c01;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --fg: #e6edf3; --muted: #9198a1; --border: #3d444d; --surface: #151b23;
+        --blue-bg: #122d44; --blue-bd: #388bfd; --blue-fg: #79c0ff; --blue-sub: #a5d6ff;
+        --green-bg: #12261a; --green-bd: #3fb950; --green-fg: #7ee787; --green-sub: #aff5b4;
+        --amber-bg: #2b2412; --amber-bd: #9e6a03; --amber-fg: #e3b341; --amber-sub: #f2cc60;
+      }
+    }
+    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }
+    .code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+    .th { font-size: 14px; font-weight: 500; }
+    .txs { font-size: 11px; font-weight: 400; }
+    .tss { font-size: 12px; font-weight: 400; }
+  </style>
+
+  <text class="th" x="40" y="28" fill="var(--fg)">三层是嵌套调用，不是「先执行再过滤」</text>
+
+  <rect x="40" y="42" width="600" height="300" rx="12" fill="var(--blue-bg)" stroke="var(--blue-bd)" stroke-width="0.5"/>
+  <text class="th" x="60" y="66" dominant-baseline="central" fill="var(--blue-fg)">runOne(call) · 编排层</text>
+  <text class="tss" x="60" y="88" dominant-baseline="central" fill="var(--blue-sub)">先判断：超 perStep？触顶且非记账类？</text>
+
+  <rect x="70" y="104" width="250" height="56" rx="8" fill="var(--surface)" stroke="var(--border)" stroke-width="0.5"/>
+  <text class="tss" x="86" y="124" dominant-baseline="central" fill="var(--fg)">是 → notRun(文本)</text>
+  <text class="txs" x="86" y="144" dominant-baseline="central" fill="var(--muted)">直接返回，不进内层</text>
+  <text class="txs" x="336" y="132" dominant-baseline="central" fill="var(--muted)">← 这条路径根本不碰闸门</text>
+
+  <rect x="70" y="176" width="540" height="148" rx="10" fill="var(--green-bg)" stroke="var(--green-bd)" stroke-width="0.5"/>
+  <text class="th" x="90" y="200" dominant-baseline="central" fill="var(--green-fg)">否 → await registry.execute(...) · 闸门层</text>
+  <text class="txs code" x="90" y="222" dominant-baseline="central" fill="var(--green-sub)">白名单 → 引用解析 → safeParse → 取消赛跑</text>
+
+  <rect x="100" y="238" width="480" height="68" rx="8" fill="var(--surface)" stroke="var(--border)" stroke-width="0.5"/>
+  <text class="tss" x="118" y="262" dominant-baseline="central" fill="var(--fg)">通过 → await tool.run(...) · 实现层</text>
+  <text class="txs" x="118" y="286" dominant-baseline="central" fill="var(--muted)">这才是真正的执行：取数、算数、读文件</text>
+
+  <text class="txs" x="40" y="372" fill="var(--muted)">runOne 是「处理一个调用」的单元，不是执行本身；闸门在它内部，执行在闸门内部</text>
+</svg>

@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="680" viewBox="0 0 680 342" role="img" aria-label="派子 agent 的决策权：模型决定派谁与任务，代码决定边界与限流">
+  <title>派子 agent 的决策权分界</title>
+  <desc>派不派、派谁、派几个、brief 写什么、传哪些记录由模型决定；能否执行、并发上限、白名单、系统提示由代码决定。</desc>
+  <style>
+    :root {
+      --fg: #1f2328; --muted: #59636e; --border: #d0d7de; --surface: #f6f8fa;
+      --blue-bg: #ddf4ff; --blue-bd: #54aeff; --blue-fg: #0969da; --blue-sub: #0550ae;
+      --green-bg: #dafbe1; --green-bd: #4ac26b; --green-fg: #1a7f37; --green-sub: #116329;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --fg: #e6edf3; --muted: #9198a1; --border: #3d444d; --surface: #151b23;
+        --blue-bg: #122d44; --blue-bd: #388bfd; --blue-fg: #79c0ff; --blue-sub: #a5d6ff;
+        --green-bg: #12261a; --green-bd: #3fb950; --green-fg: #7ee787; --green-sub: #aff5b4;
+      }
+    }
+    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }
+    .th { font-size: 14px; font-weight: 500; }
+    .tss { font-size: 12px; font-weight: 400; }
+    .txs { font-size: 11px; font-weight: 400; }
+  </style>
+
+  <text class="th" x="40" y="28" fill="var(--fg)">一次复杂提问：派几个 agent，谁说了算</text>
+
+  <rect x="40" y="42" width="290" height="210" rx="12" fill="var(--blue-bg)" stroke="var(--blue-bd)" stroke-width="0.5"/>
+  <text class="th" x="56" y="70" dominant-baseline="central" fill="var(--blue-fg)">模型（主 agent 的大模型）</text>
+  <text class="tss" x="56" y="104" dominant-baseline="central" fill="var(--blue-sub)">① 派不派 · 读 run_agent 的说明</text>
+  <text class="tss" x="56" y="132" dominant-baseline="central" fill="var(--blue-sub)">② 派谁 · agent 枚举里选名字</text>
+  <text class="tss" x="56" y="160" dominant-baseline="central" fill="var(--blue-sub)">③ 派几个 · 一步输出几个 call</text>
+  <text class="tss" x="56" y="188" dominant-baseline="central" fill="var(--blue-sub)">④ brief 写什么 · 上限 4000 字符</text>
+  <text class="tss" x="56" y="216" dominant-baseline="central" fill="var(--blue-sub)">⑤ 传哪些记录 · evidence 的 e-id</text>
+
+  <rect x="350" y="42" width="290" height="210" rx="12" fill="var(--green-bg)" stroke="var(--green-bd)" stroke-width="0.5"/>
+  <text class="th" x="366" y="70" dominant-baseline="central" fill="var(--green-fg)">代码（循环 + 注册表）</text>
+  <text class="tss" x="366" y="104" dominant-baseline="central" fill="var(--green-sub)">① 能否执行 · 白名单、触顶</text>
+  <text class="tss" x="366" y="132" dominant-baseline="central" fill="var(--green-sub)">② 同时并发 · atOnce = 4</text>
+  <text class="tss" x="366" y="160" dominant-baseline="central" fill="var(--green-sub)">③ 每步总量 · perStep = 16</text>
+  <text class="tss" x="366" y="188" dominant-baseline="central" fill="var(--green-sub)">④ 本轮上限 · subagentsPerQuestion</text>
+  <text class="tss" x="366" y="216" dominant-baseline="central" fill="var(--green-sub)">⑤ system 提示 · md 正文 + 公共段</text>
+
+  <rect x="40" y="272" width="600" height="48" rx="8" fill="var(--surface)" stroke="var(--border)" stroke-width="0.5"/>
+  <text class="tss" x="340" y="296" text-anchor="middle" dominant-baseline="central" fill="var(--fg)">三个 run_agent call 一起返回 → runCalls 并发跑 → 代码只限流，不决定派谁</text>
+
+  <text class="txs" x="40" y="336" fill="var(--muted)">模型管任务，代码管边界</text>
+</svg>

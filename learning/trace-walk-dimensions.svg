@@ -1,0 +1,88 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="680" viewBox="0 0 680 420" role="img" aria-label="六类监控维度决定四个关联键">
+  <title>先定监控维度，再定关联键</title>
+  <desc>上层是要回答的六类问题，下层是树的四个层级与对应的四把钥匙；维度决定需要哪些键。</desc>
+  <defs>
+    <marker id="arrowhead" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M2 1L8 5L2 9" fill="none" stroke="context-stroke" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+    </marker>
+  </defs>
+  <style>
+    :root {
+      --fg: #1f2328; --muted: #59636e; --border: #d0d7de;
+      --blue-bg: #ddf4ff; --blue-bd: #54aeff; --blue-fg: #0969da; --blue-sub: #0550ae;
+      --green-bg: #dafbe1; --green-bd: #4ac26b; --green-fg: #1a7f37; --green-sub: #116329;
+      --amber-bg: #fff8c5; --amber-bd: #d4a72c; --amber-fg: #7d4e00; --amber-sub: #633c01;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --fg: #e6edf3; --muted: #9198a1; --border: #3d444d;
+        --blue-bg: #122d44; --blue-bd: #388bfd; --blue-fg: #79c0ff; --blue-sub: #a5d6ff;
+        --green-bg: #12261a; --green-bd: #3fb950; --green-fg: #7ee787; --green-sub: #aff5b4;
+        --amber-bg: #2b2412; --amber-bd: #9e6a03; --amber-fg: #e3b341; --amber-sub: #f2cc60;
+      }
+    }
+    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }
+    .code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+    .th { font-size: 14px; font-weight: 500; }
+    .txs { font-size: 11px; font-weight: 400; }
+    .mon { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 11px; font-weight: 400; }
+  </style>
+
+  <text class="th" x="40" y="30" fill="var(--fg)">先定监控维度，再定关联键</text>
+  <text class="txs" x="640" y="30" text-anchor="end" fill="var(--muted)">L1 只做单次任务回溯</text>
+
+  <rect x="40" y="48" width="190" height="88" rx="8" fill="var(--amber-bg)" stroke="var(--amber-bd)" stroke-width="0.5"/>
+  <text class="th" x="54" y="70" dominant-baseline="central" fill="var(--amber-fg)">1 结果与总量</text>
+  <text class="txs" x="54" y="96" dominant-baseline="central" fill="var(--amber-sub)">正常吗？总共花了多少</text>
+  <text class="txs" x="54" y="118" dominant-baseline="central" fill="var(--amber-sub)">结局 / 整轮耗时 / 总用量</text>
+
+  <rect x="245" y="48" width="190" height="88" rx="8" fill="var(--amber-bg)" stroke="var(--amber-bd)" stroke-width="0.5"/>
+  <text class="th" x="259" y="70" dominant-baseline="central" fill="var(--amber-fg)">2 执行结构</text>
+  <text class="txs" x="259" y="96" dominant-baseline="central" fill="var(--amber-sub)">谁在做、谁派了谁</text>
+  <text class="txs" x="259" y="118" dominant-baseline="central" fill="var(--amber-sub)">run 层级 / 派发位置 / 步数</text>
+
+  <rect x="450" y="48" width="190" height="88" rx="8" fill="var(--amber-bg)" stroke="var(--amber-bd)" stroke-width="0.5"/>
+  <text class="th" x="464" y="70" dominant-baseline="central" fill="var(--amber-fg)">3 时间分布</text>
+  <text class="txs" x="464" y="96" dominant-baseline="central" fill="var(--amber-sub)">14.5s 花在哪</text>
+  <text class="txs" x="464" y="118" dominant-baseline="central" fill="var(--amber-sub)">run 耗时 / 调用耗时 / 并行</text>
+
+  <rect x="40" y="148" width="190" height="88" rx="8" fill="var(--amber-bg)" stroke="var(--amber-bd)" stroke-width="0.5"/>
+  <text class="th" x="54" y="170" dominant-baseline="central" fill="var(--amber-fg)">4 用量分布</text>
+  <text class="txs" x="54" y="196" dominant-baseline="central" fill="var(--amber-sub)">14 万 token 花在哪</text>
+  <text class="txs" x="54" y="218" dominant-baseline="central" fill="var(--amber-sub)">每步 input/output / 缓存</text>
+
+  <rect x="245" y="148" width="190" height="88" rx="8" fill="var(--amber-bg)" stroke="var(--amber-bd)" stroke-width="0.5"/>
+  <text class="th" x="259" y="170" dominant-baseline="central" fill="var(--amber-fg)">5 具体执行</text>
+  <text class="txs" x="259" y="196" dominant-baseline="central" fill="var(--amber-sub)">调了什么、失败没</text>
+  <text class="txs" x="259" y="218" dominant-baseline="central" fill="var(--amber-sub)">工具名 / 结果 / 重试 / capped</text>
+
+  <rect x="450" y="148" width="190" height="88" rx="8" fill="var(--amber-bg)" stroke="var(--amber-bd)" stroke-width="0.5"/>
+  <text class="th" x="464" y="170" dominant-baseline="central" fill="var(--amber-fg)">6 数据可信</text>
+  <text class="txs" x="464" y="196" dominant-baseline="central" fill="var(--amber-sub)">哪些是推断、有没漏</text>
+  <text class="txs" x="464" y="218" dominant-baseline="central" fill="var(--amber-sub)">缺失项 / 推断标注 / 对账差额</text>
+
+  <line x1="340" y1="238" x2="340" y2="258" stroke="var(--border)" stroke-width="1.5" fill="none" marker-end="url(#arrowhead)"/>
+  <text class="txs" x="40" y="266" dominant-baseline="central" fill="var(--muted)">要回答这些问题，事件必须能归到树的四个层级 —— 每层一把钥匙</text>
+
+  <rect x="40" y="282" width="140" height="94" rx="8" fill="var(--blue-bg)" stroke="var(--blue-bd)" stroke-width="0.5"/>
+  <text class="mon" x="52" y="304" dominant-baseline="central" fill="var(--blue-fg)">turn</text>
+  <text class="txs" x="52" y="328" dominant-baseline="central" fill="var(--blue-sub)">切出轮次根节点</text>
+  <text class="txs" x="52" y="350" dominant-baseline="central" fill="var(--blue-sub)">维度 1</text>
+
+  <rect x="193" y="282" width="140" height="94" rx="8" fill="var(--blue-bg)" stroke="var(--blue-bd)" stroke-width="0.5"/>
+  <text class="mon" x="205" y="304" dominant-baseline="central" fill="var(--blue-fg)">run + parent</text>
+  <text class="txs" x="205" y="328" dominant-baseline="central" fill="var(--blue-sub)">挂出 agent 树</text>
+  <text class="txs" x="205" y="350" dominant-baseline="central" fill="var(--blue-sub)">维度 2 / 3 / 4</text>
+
+  <rect x="346" y="282" width="140" height="94" rx="8" fill="var(--green-bg)" stroke="var(--green-bd)" stroke-width="0.5"/>
+  <text class="mon" x="358" y="304" dominant-baseline="central" fill="var(--green-fg)">model.step…</text>
+  <text class="txs" x="358" y="328" dominant-baseline="central" fill="var(--green-sub)">切步并分用量</text>
+  <text class="txs" x="358" y="350" dominant-baseline="central" fill="var(--green-sub)">维度 2 / 4</text>
+
+  <rect x="499" y="282" width="141" height="94" rx="8" fill="var(--green-bg)" stroke="var(--green-bd)" stroke-width="0.5"/>
+  <text class="mon" x="511" y="304" dominant-baseline="central" fill="var(--green-fg)">call</text>
+  <text class="txs" x="511" y="328" dominant-baseline="central" fill="var(--green-sub)">配对起止算耗时</text>
+  <text class="txs" x="511" y="350" dominant-baseline="central" fill="var(--green-sub)">维度 3 / 5</text>
+
+  <text class="txs" x="40" y="398" dominant-baseline="central" fill="var(--muted)">维度 6 不靠新键，靠对账与 incomplete 标注；少一把钥匙，就有一类问题答不上来。</text>
+</svg>

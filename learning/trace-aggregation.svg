@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="680" viewBox="0 0 680 560" role="img" aria-label="Trace 聚合的五步关联规则与输出树">
+  <title>Trace 聚合的关联规则</title>
+  <desc>五步：按 turn 切分、按 run 与 parent 建节点、按 call 配对、按 step 分组、汇总用量与耗时；底部给出聚合后的树形输出示例。</desc>
+  <style>
+    :root {
+      --fg: #1f2328; --muted: #59636e; --border: #d0d7de;
+      --blue-bg: #ddf4ff; --blue-bd: #54aeff; --blue-fg: #0969da; --blue-sub: #0550ae;
+      --green-bg: #dafbe1; --green-bd: #4ac26b; --green-fg: #1a7f37; --green-sub: #116329;
+      --amber-bg: #fff8c5; --amber-bd: #d4a72c; --amber-fg: #7d4e00; --amber-sub: #633c01;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --fg: #e6edf3; --muted: #9198a1; --border: #3d444d;
+        --blue-bg: #122d44; --blue-bd: #388bfd; --blue-fg: #79c0ff; --blue-sub: #a5d6ff;
+        --green-bg: #12261a; --green-bd: #3fb950; --green-fg: #7ee787; --green-sub: #aff5b4;
+        --amber-bg: #2b2412; --amber-bd: #9e6a03; --amber-fg: #e3b341; --amber-sub: #f2cc60;
+      }
+    }
+    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }
+    .code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+    .th { font-size: 14px; font-weight: 500; }
+    .txs { font-size: 11px; font-weight: 400; }
+    .tree { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; font-weight: 400; }
+  </style>
+
+  <text class="th" x="40" y="30" fill="var(--fg)">L1 的五步关联：只用已有字段</text>
+  <text class="txs" x="640" y="30" text-anchor="end" fill="var(--muted)">纯读侧，不改运行时</text>
+
+  <rect x="40" y="44" width="600" height="64" rx="8" fill="var(--blue-bg)" stroke="var(--blue-bd)" stroke-width="0.5"/>
+  <text class="th" x="56" y="66" dominant-baseline="central" fill="var(--blue-fg)">① 按 turn 切分</text>
+  <text class="txs code" x="230" y="66" dominant-baseline="central" fill="var(--blue-sub)">turn + turn.started / completed</text>
+  <text class="txs" x="56" y="90" dominant-baseline="central" fill="var(--blue-sub)">一个会话多轮，一次提问一棵树；无 turn 的会话级事件不进树</text>
+
+  <rect x="40" y="116" width="600" height="64" rx="8" fill="var(--blue-bg)" stroke="var(--blue-bd)" stroke-width="0.5"/>
+  <text class="th" x="56" y="138" dominant-baseline="central" fill="var(--blue-fg)">② 按 run 建节点</text>
+  <text class="txs code" x="230" y="138" dominant-baseline="central" fill="var(--blue-sub)">run + parent + agent.started</text>
+  <text class="txs" x="56" y="162" dominant-baseline="central" fill="var(--blue-sub)">t1.main 挂 t1.macro.1 等；孤儿挂 turn 根并记 incomplete，不猜不丢</text>
+
+  <rect x="40" y="188" width="600" height="64" rx="8" fill="var(--blue-bg)" stroke="var(--blue-bd)" stroke-width="0.5"/>
+  <text class="th" x="56" y="210" dominant-baseline="central" fill="var(--blue-fg)">③ 按 call 配对</text>
+  <text class="txs code" x="230" y="210" dominant-baseline="central" fill="var(--blue-sub)">call + agent.started.call</text>
+  <text class="txs" x="56" y="234" dominant-baseline="central" fill="var(--blue-sub)">工具起止成对；run_agent 调用底下挂起它派出的专家节点</text>
+
+  <rect x="40" y="260" width="600" height="64" rx="8" fill="var(--green-bg)" stroke="var(--green-bd)" stroke-width="0.5"/>
+  <text class="th" x="56" y="282" dominant-baseline="central" fill="var(--green-fg)">④ 切 step</text>
+  <text class="txs code" x="230" y="282" dominant-baseline="central" fill="var(--green-sub)">model.step.completed → L2 后用 step</text>
+  <text class="txs" x="56" y="306" dominant-baseline="central" fill="var(--green-sub)">L2 前按 seq 推断并在 incomplete 标注；L2 后直接分组，推断降为老日志兜底</text>
+
+  <rect x="40" y="332" width="600" height="64" rx="8" fill="var(--green-bg)" stroke="var(--green-bd)" stroke-width="0.5"/>
+  <text class="th" x="56" y="354" dominant-baseline="central" fill="var(--green-fg)">⑤ 汇总</text>
+  <text class="txs code" x="230" y="354" dominant-baseline="central" fill="var(--green-sub)">turn.completed.usage / durationMs</text>
+  <text class="txs" x="56" y="378" dominant-baseline="central" fill="var(--green-sub)">合计用轮次口径不自己累加；节点耗时 L2 前用 ts 差，标「墙钟推断」</text>
+
+  <rect x="40" y="412" width="600" height="128" rx="8" fill="var(--amber-bg)" stroke="var(--amber-bd)" stroke-width="0.5"/>
+  <text class="th" x="56" y="434" dominant-baseline="central" fill="var(--amber-fg)">输出：CLI 树 / --json / 自包含 HTML</text>
+  <text class="tree" x="56" y="458" fill="var(--amber-sub)">t1.main                        156s / 18.2 万 token</text>
+  <text class="tree" x="56" y="476" fill="var(--amber-sub)">├─ step 0   3.2s / 8k</text>
+  <text class="tree" x="56" y="494" fill="var(--amber-sub)">├─ step 1   4.1s / 9k     ← 派发 3 个子 agent（并行）</text>
+  <text class="tree" x="56" y="512" fill="var(--amber-sub)">│  ├─ t1.macro.1  62s / 5.1 万    │  └─ …</text>
+  <text class="tree" x="56" y="530" fill="var(--amber-sub)">└─ step 2   5.0s / 12k</text>
+</svg>

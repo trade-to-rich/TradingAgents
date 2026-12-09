@@ -1,0 +1,1048 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Trace 聚合逐步讲解</title><style>
+:root{--page:#fff;--text:#1f2328;--dim:#59636e;--line:#d0d7de;--soft:#f6f8fa;--accent:#0969da}
+@media(prefers-color-scheme:dark){:root{--page:#0d1117;--text:#e6edf3;--dim:#9198a1;--line:#3d444d;--soft:#161b22;--accent:#79c0ff}}
+*{box-sizing:border-box}
+body{margin:0;padding:32px 20px 64px;background:var(--page);color:var(--text);font:15px/1.75 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif}
+main{max-width:860px;margin:0 auto}
+h1{font-size:24px;font-weight:500;margin:0 0 20px;line-height:1.4}
+h2{font-size:19px;font-weight:500;margin:36px 0 12px;padding-bottom:8px;border-bottom:1px solid var(--line)}
+h3{font-size:16px;font-weight:500;margin:26px 0 10px}
+p{margin:12px 0}
+a{color:var(--accent);text-decoration:none}
+blockquote{margin:16px 0;padding:10px 16px;background:var(--soft);border-left:3px solid var(--line);color:var(--dim);font-size:14px}
+blockquote p{margin:6px 0}
+code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:13px;background:var(--soft);padding:2px 5px;border-radius:4px}
+pre{background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:14px 16px;overflow-x:auto;line-height:1.6}
+pre code{background:none;padding:0;font-size:12.5px}
+table{border-collapse:collapse;width:100%;margin:16px 0;font-size:13.5px}
+th,td{border:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}
+th{background:var(--soft);font-weight:500}
+ul,ol{padding-left:24px}
+li{margin:6px 0}
+hr{border:none;border-top:1px solid var(--line);margin:28px 0}
+.viz{margin:20px 0;padding:12px;background:var(--soft);border:1px solid var(--line);border-radius:10px}
+.viz svg{display:block;width:100%;max-width:680px;height:auto;margin:0 auto}
+.viz figcaption{text-align:center;color:var(--dim);font-size:12px;margin-top:8px}
+.toc{background:var(--soft);border:1px solid var(--line);border-radius:10px;padding:12px 20px;margin:20px 0 32px;font-size:13.5px}
+.toc ul{margin:4px 0;padding-left:20px}
+.toc>ul{padding-left:4px;list-style:none}
+.toc>ul>li>ul{list-style:none;padding-left:16px}
+</style></head>
+<body><main><nav class="toc"><div class="toc">
+<ul>
+<li><a href="#trace">Trace 聚合逐步讲解：一次真实请求是怎么被算出来的</a><ul>
+<li><a href="#0">0. 先立一个心智模型</a><ul>
+<li><a href="#01">0.1 先想清楚：要监控哪些维度</a></li>
+<li><a href="#02">0.2 再想清楚：这些维度需要哪些钥匙</a></li>
+</ul>
+</li>
+<li><a href="#1-46">1. 输入：46 行长什么样</a><ul>
+<li><a href="#_1">读盘代码</a></li>
+</ul>
+</li>
+<li><a href="#2-1-root">2. 第 1 遍：分桶与建 root</a></li>
+<li><a href="#3-2-run">3. 第 2 遍：按 run 建树</a></li>
+<li><a href="#4-3-call">4. 第 3 遍：按 call 配对工具起止</a></li>
+<li><a href="#5-4-step">5. 第 4 遍：切 step，再把工具挪进去</a></li>
+<li><a href="#6-5">6. 第 5 遍：求和、权威值、对账</a><ul>
+<li><a href="#61-add">6.1 add() 求和</a></li>
+<li><a href="#62-root">6.2 权威值覆盖 root</a></li>
+<li><a href="#63">6.3 三个计数是容器大小，不是累加出来的</a></li>
+</ul>
+</li>
+<li><a href="#7">7. 输出：树上的每个数字从哪来</a></li>
+<li><a href="#8-incomplete">8. incomplete 那两条从哪来</a></li>
+<li><a href="#9">9. 这棵树能回答什么，以及自己复现</a></li>
+<li><a href="#10">10. 最容易搞混的五个点</a></li>
+</ul>
+</li>
+</ul>
+</div>
+</nav><h1 id="trace">Trace 聚合逐步讲解：一次真实请求是怎么被算出来的</h1>
+<blockquote>
+<p>这份只做一件事：拿一份能跑出来的真实日志，从第一行事件一路走到最后那棵树。</p>
+<p><code>可观测性实施方案-L1L2.md</code> 讲「L1 怎么设计、改哪些文件、怎么验收」；这份讲「拿到日志之后，具体哪几个数相加、哪两个时间相减、结果挂到树的哪一层」。前者是方案，后者是逐帧演示。</p>
+<p>全文用的都是会话 <code>01a25370-0298-7626-95a9-8023b13882b2.jsonl</code>：46 行日志，提问「用一句话说明当前 QQQ 的趋势」，1 个 run、7 步、7 次工具调用，最后 <code>14.5s / 14.0 万 token</code>。复现命令在第 9 节。</p>
+</blockquote>
+<hr />
+<h2 id="0">0. 先立一个心智模型</h2>
+<h3 id="01">0.1 先想清楚：要监控哪些维度</h3>
+<p>别从字段开始，从「跑完一次请求，我要能回答什么」开始。L1 的定位是<strong>单次任务的离线回溯</strong>（tracing），不是在线监控。一次请求结束之后，该能回答下面六类问题：</p>
+<table>
+<thead>
+<tr>
+<th>维度</th>
+<th>要回答的问题</th>
+<th>看哪些量</th>
+<th>落在树的哪一层</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>1 结果与总量</strong></td>
+<td>这轮正常吗？总共花了多久、多少 token？</td>
+<td>结局状态（<code>completed</code> / <code>capped</code> / <code>failed</code> / <code>cancelled</code>）、整轮 <code>durationMs</code>、总 <code>usage</code>、问题文本</td>
+<td>根节点</td>
+</tr>
+<tr>
+<td><strong>2 执行结构</strong></td>
+<td>谁在做？谁派了谁？哪一步派了子 agent？</td>
+<td>run 层级与父子关系、step 数、<code>run_agent</code> 的派发位置</td>
+<td>run / step 节点</td>
+</tr>
+<tr>
+<td><strong>3 时间分布</strong></td>
+<td>14.5s 花在哪？哪一步、哪次调用最慢？</td>
+<td>每个 run 的耗时、每次工具调用的耗时、并行还是串行</td>
+<td>节点与调用的 <code>durationMs</code></td>
+</tr>
+<tr>
+<td><strong>4 用量分布</strong></td>
+<td>14 万 token 花在哪？为什么会越来越贵？</td>
+<td>每步、每 run 的 input / output / reasoning / cacheRead，以及 <code>setAside</code></td>
+<td>节点 <code>usage</code></td>
+</tr>
+<tr>
+<td><strong>5 具体执行</strong></td>
+<td>到底调了哪些工具？哪里失败、重试了几次？</td>
+<td>工具名与参数标签、结果字符数、<code>failed</code> / <code>open</code>、<code>capped</code> 与 cap 原因</td>
+<td>调用记录与 badge</td>
+</tr>
+<tr>
+<td><strong>6 数据可信</strong></td>
+<td>这棵树本身能信吗？哪些数是推出来的？</td>
+<td>缺失的终止事件、推断项、<code>incomplete</code>、逐条求和与权威总账的差额</td>
+<td>树外附注</td>
+</tr>
+</tbody>
+</table>
+<p>前五个维度看「这次请求发生了什么」，第六个看「这份诊断本身有多可靠」。少了第六个，前五个算出来的数容易被当成事实，而实际上不少是墙钟推断。</p>
+<p><strong>明确不做的维度</strong>：跨任务的 p50/p90、capped 率、每成功任务成本、趋势图，以及 SLO 与告警。这些要有足够的在线请求量才有意义，属于 L3 指标层和 L4 在线监控，当前不做（见 <code>可观测性实施方案-L1L2.md</code> 第六节）。</p>
+<h3 id="02">0.2 再想清楚：这些维度需要哪些钥匙</h3>
+<p>日志是<strong>流水账</strong>：引擎按顺序往下写，一行一个事件，不写「谁属于谁」。trace 是<strong>账本</strong>：把流水账按几个键重新分组，算出每组的耗时与用量，再拼成一棵树。</p>
+<p>引擎侧一行代码都不用改。请求结束时日志已经写完了，<code>trace</code> 命令不发起任何请求、不进模型上下文、不影响会话恢复，它只是读文件。这就是「纯读侧、零侵入」的实际含义。</p>
+<p>上面的维度决定了树要有四个层级，每个层级都得有一把能把事件归进去的键：</p>
+<table>
+<thead>
+<tr>
+<th>键</th>
+<th>管什么</th>
+<th>用到哪些事件</th>
+<th>服务哪些维度</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>turn</code></td>
+<td>一个会话多轮，切成一棵棵树</td>
+<td><code>turn.started</code> / <code>turn.completed</code></td>
+<td>1、6（权威总账）</td>
+</tr>
+<tr>
+<td><code>run</code> + <code>parent</code></td>
+<td>主 agent 与子 agent 的父子层级</td>
+<td><code>agent.started</code> / <code>agent.completed</code></td>
+<td>2、3、4</td>
+</tr>
+<tr>
+<td><code>model.step.completed</code></td>
+<td>在每个 run 里切出「步」，也是 token 的唯一来源</td>
+<td>它本身，外加其后的 <code>tool.called</code></td>
+<td>2、4</td>
+</tr>
+<tr>
+<td><code>call</code></td>
+<td>把工具调用的头和尾配成一次</td>
+<td><code>tool.called</code> / <code>tool.completed</code> / <code>tool.failed</code></td>
+<td>3、5</td>
+</tr>
+</tbody>
+</table>
+<figure class="viz"><svg xmlns="http://www.w3.org/2000/svg" width="680" viewBox="0 0 680 420" role="img" aria-label="六类监控维度决定四个关联键">
+  <title>先定监控维度，再定关联键</title>
+  <desc>上层是要回答的六类问题，下层是树的四个层级与对应的四把钥匙；维度决定需要哪些键。</desc>
+  <defs>
+    <marker id="arrowhead" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M2 1L8 5L2 9" fill="none" stroke="context-stroke" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+    </marker>
+  </defs>
+  <style>
+    :root {
+      --fg: #1f2328; --muted: #59636e; --border: #d0d7de;
+      --blue-bg: #ddf4ff; --blue-bd: #54aeff; --blue-fg: #0969da; --blue-sub: #0550ae;
+      --green-bg: #dafbe1; --green-bd: #4ac26b; --green-fg: #1a7f37; --green-sub: #116329;
+      --amber-bg: #fff8c5; --amber-bd: #d4a72c; --amber-fg: #7d4e00; --amber-sub: #633c01;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --fg: #e6edf3; --muted: #9198a1; --border: #3d444d;
+        --blue-bg: #122d44; --blue-bd: #388bfd; --blue-fg: #79c0ff; --blue-sub: #a5d6ff;
+        --green-bg: #12261a; --green-bd: #3fb950; --green-fg: #7ee787; --green-sub: #aff5b4;
+        --amber-bg: #2b2412; --amber-bd: #9e6a03; --amber-fg: #e3b341; --amber-sub: #f2cc60;
+      }
+    }
+    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }
+    .code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+    .th { font-size: 14px; font-weight: 500; }
+    .txs { font-size: 11px; font-weight: 400; }
+    .mon { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 11px; font-weight: 400; }
+  </style>
+
+  <text class="th" x="40" y="30" fill="var(--fg)">先定监控维度，再定关联键</text>
+  <text class="txs" x="640" y="30" text-anchor="end" fill="var(--muted)">L1 只做单次任务回溯</text>
+
+  <rect x="40" y="48" width="190" height="88" rx="8" fill="var(--amber-bg)" stroke="var(--amber-bd)" stroke-width="0.5"/>
+  <text class="th" x="54" y="70" dominant-baseline="central" fill="var(--amber-fg)">1 结果与总量</text>
+  <text class="txs" x="54" y="96" dominant-baseline="central" fill="var(--amber-sub)">正常吗？总共花了多少</text>
+  <text class="txs" x="54" y="118" dominant-baseline="central" fill="var(--amber-sub)">结局 / 整轮耗时 / 总用量</text>
+
+  <rect x="245" y="48" width="190" height="88" rx="8" fill="var(--amber-bg)" stroke="var(--amber-bd)" stroke-width="0.5"/>
+  <text class="th" x="259" y="70" dominant-baseline="central" fill="var(--amber-fg)">2 执行结构</text>
+  <text class="txs" x="259" y="96" dominant-baseline="central" fill="var(--amber-sub)">谁在做、谁派了谁</text>
+  <text class="txs" x="259" y="118" dominant-baseline="central" fill="var(--amber-sub)">run 层级 / 派发位置 / 步数</text>
+
+  <rect x="450" y="48" width="190" height="88" rx="8" fill="var(--amber-bg)" stroke="var(--amber-bd)" stroke-width="0.5"/>
+  <text class="th" x="464" y="70" dominant-baseline="central" fill="var(--amber-fg)">3 时间分布</text>
+  <text class="txs" x="464" y="96" dominant-baseline="central" fill="var(--amber-sub)">14.5s 花在哪</text>
+  <text class="txs" x="464" y="118" dominant-baseline="central" fill="var(--amber-sub)">run 耗时 / 调用耗时 / 并行</text>
+
+  <rect x="40" y="148" width="190" height="88" rx="8" fill="var(--amber-bg)" stroke="var(--amber-bd)" stroke-width="0.5"/>
+  <text class="th" x="54" y="170" dominant-baseline="central" fill="var(--amber-fg)">4 用量分布</text>
+  <text class="txs" x="54" y="196" dominant-baseline="central" fill="var(--amber-sub)">14 万 token 花在哪</text>
+  <text class="txs" x="54" y="218" dominant-baseline="central" fill="var(--amber-sub)">每步 input/output / 缓存</text>
+
+  <rect x="245" y="148" width="190" height="88" rx="8" fill="var(--amber-bg)" stroke="var(--amber-bd)" stroke-width="0.5"/>
+  <text class="th" x="259" y="170" dominant-baseline="central" fill="var(--amber-fg)">5 具体执行</text>
+  <text class="txs" x="259" y="196" dominant-baseline="central" fill="var(--amber-sub)">调了什么、失败没</text>
+  <text class="txs" x="259" y="218" dominant-baseline="central" fill="var(--amber-sub)">工具名 / 结果 / 重试 / capped</text>
+
+  <rect x="450" y="148" width="190" height="88" rx="8" fill="var(--amber-bg)" stroke="var(--amber-bd)" stroke-width="0.5"/>
+  <text class="th" x="464" y="170" dominant-baseline="central" fill="var(--amber-fg)">6 数据可信</text>
+  <text class="txs" x="464" y="196" dominant-baseline="central" fill="var(--amber-sub)">哪些是推断、有没漏</text>
+  <text class="txs" x="464" y="218" dominant-baseline="central" fill="var(--amber-sub)">缺失项 / 推断标注 / 对账差额</text>
+
+  <line x1="340" y1="238" x2="340" y2="258" stroke="var(--border)" stroke-width="1.5" fill="none" marker-end="url(#arrowhead)"/>
+  <text class="txs" x="40" y="266" dominant-baseline="central" fill="var(--muted)">要回答这些问题，事件必须能归到树的四个层级 —— 每层一把钥匙</text>
+
+  <rect x="40" y="282" width="140" height="94" rx="8" fill="var(--blue-bg)" stroke="var(--blue-bd)" stroke-width="0.5"/>
+  <text class="mon" x="52" y="304" dominant-baseline="central" fill="var(--blue-fg)">turn</text>
+  <text class="txs" x="52" y="328" dominant-baseline="central" fill="var(--blue-sub)">切出轮次根节点</text>
+  <text class="txs" x="52" y="350" dominant-baseline="central" fill="var(--blue-sub)">维度 1</text>
+
+  <rect x="193" y="282" width="140" height="94" rx="8" fill="var(--blue-bg)" stroke="var(--blue-bd)" stroke-width="0.5"/>
+  <text class="mon" x="205" y="304" dominant-baseline="central" fill="var(--blue-fg)">run + parent</text>
+  <text class="txs" x="205" y="328" dominant-baseline="central" fill="var(--blue-sub)">挂出 agent 树</text>
+  <text class="txs" x="205" y="350" dominant-baseline="central" fill="var(--blue-sub)">维度 2 / 3 / 4</text>
+
+  <rect x="346" y="282" width="140" height="94" rx="8" fill="var(--green-bg)" stroke="var(--green-bd)" stroke-width="0.5"/>
+  <text class="mon" x="358" y="304" dominant-baseline="central" fill="var(--green-fg)">model.step…</text>
+  <text class="txs" x="358" y="328" dominant-baseline="central" fill="var(--green-sub)">切步并分用量</text>
+  <text class="txs" x="358" y="350" dominant-baseline="central" fill="var(--green-sub)">维度 2 / 4</text>
+
+  <rect x="499" y="282" width="141" height="94" rx="8" fill="var(--green-bg)" stroke="var(--green-bd)" stroke-width="0.5"/>
+  <text class="mon" x="511" y="304" dominant-baseline="central" fill="var(--green-fg)">call</text>
+  <text class="txs" x="511" y="328" dominant-baseline="central" fill="var(--green-sub)">配对起止算耗时</text>
+  <text class="txs" x="511" y="350" dominant-baseline="central" fill="var(--green-sub)">维度 3 / 5</text>
+
+  <text class="txs" x="40" y="398" dominant-baseline="central" fill="var(--muted)">维度 6 不靠新键，靠对账与 incomplete 标注；少一把钥匙，就有一类问题答不上来。</text>
+</svg><figcaption>六类监控维度决定四把钥匙</figcaption></figure>
+<p>把维度、钥匙、结论串起来看，都是同一份日志里的问题：</p>
+<table>
+<thead>
+<tr>
+<th>想回答</th>
+<th>得先有</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>「14.5s 主要花在取数上」</td>
+<td><code>call</code> 配对出每次调用耗时，再用 <code>step</code> 锚点定位是哪一步</td>
+</tr>
+<tr>
+<td>「14 万 token 主要是重复携带历史」</td>
+<td><code>model.step.completed</code> 切出 7 步、逐条读 usage，再按 <code>run</code> 归组</td>
+</tr>
+<tr>
+<td>「<code>calc</code> 参数写错、重试了两次」</td>
+<td><code>call</code> 给出两次 <code>failed</code>，<code>step</code> 说明它们分处第 3、4、5 步</td>
+</tr>
+</tbody>
+</table>
+<p>所以不是「日志里恰好有这四把钥匙，顺便拿来用」，而是<strong>六类维度要求树有四个层级，四个层级各需要一个关联键</strong>。少一把，对应那类问题就答不上来；维度 6 不靠新键，靠对账和 <code>incomplete</code> 标注。</p>
+<figure class="viz"><svg xmlns="http://www.w3.org/2000/svg" width="680" viewBox="0 0 680 330" role="img" aria-label="46 行事件经五遍扫描聚合成一棵树的全局地图">
+  <title>一次请求的账：从流水账到账本</title>
+  <desc>左侧是 46 行真实事件，中间是五遍扫描，右侧是聚合后的树；底部列出四个关联键各自负责的层级。</desc>
+  <defs>
+    <marker id="arrowhead" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M2 1L8 5L2 9" fill="none" stroke="context-stroke" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+    </marker>
+  </defs>
+  <style>
+    :root {
+      --fg: #1f2328; --muted: #59636e; --border: #d0d7de;
+      --blue-bg: #ddf4ff; --blue-bd: #54aeff; --blue-fg: #0969da; --blue-sub: #0550ae;
+      --green-bg: #dafbe1; --green-bd: #4ac26b; --green-fg: #1a7f37; --green-sub: #116329;
+      --amber-bg: #fff8c5; --amber-bd: #d4a72c; --amber-fg: #7d4e00; --amber-sub: #633c01;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --fg: #e6edf3; --muted: #9198a1; --border: #3d444d;
+        --blue-bg: #122d44; --blue-bd: #388bfd; --blue-fg: #79c0ff; --blue-sub: #a5d6ff;
+        --green-bg: #12261a; --green-bd: #3fb950; --green-fg: #7ee787; --green-sub: #aff5b4;
+        --amber-bg: #2b2412; --amber-bd: #9e6a03; --amber-fg: #e3b341; --amber-sub: #f2cc60;
+      }
+    }
+    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }
+    .code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+    .th { font-size: 14px; font-weight: 500; }
+    .txs { font-size: 11px; font-weight: 400; }
+    .tree { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; font-weight: 400; }
+  </style>
+
+  <text class="th" x="40" y="30" fill="var(--fg)">一次请求的账：46 行流水账 → 一棵树</text>
+  <text class="txs" x="640" y="30" text-anchor="end" fill="var(--muted)">会话 01a25370…，轮次 t1</text>
+
+  <rect x="40" y="48" width="185" height="142" rx="8" fill="var(--blue-bg)" stroke="var(--blue-bd)" stroke-width="0.5"/>
+  <text class="th" x="54" y="72" dominant-baseline="central" fill="var(--blue-fg)">输入：46 行</text>
+  <text class="txs code" x="54" y="98" dominant-baseline="central" fill="var(--blue-sub)">7 model.step.completed</text>
+  <text class="txs code" x="54" y="120" dominant-baseline="central" fill="var(--blue-sub)">7 usage.updated</text>
+  <text class="txs code" x="54" y="142" dominant-baseline="central" fill="var(--blue-sub)">7 tool.called</text>
+  <text class="txs code" x="54" y="164" dominant-baseline="central" fill="var(--blue-sub)">5 completed / 2 failed</text>
+  <text class="txs" x="54" y="184" dominant-baseline="central" fill="var(--blue-sub)">另有逐字流、会话与轮次事件</text>
+
+  <line x1="226" y1="119" x2="245" y2="119" stroke="var(--border)" stroke-width="1.5" fill="none" marker-end="url(#arrowhead)"/>
+
+  <rect x="247" y="48" width="185" height="142" rx="8" fill="var(--green-bg)" stroke="var(--green-bd)" stroke-width="0.5"/>
+  <text class="th" x="261" y="72" dominant-baseline="central" fill="var(--green-fg)">五遍扫描</text>
+  <text class="txs" x="261" y="98" dominant-baseline="central" fill="var(--green-sub)">1 读盘 + 按 turn 分桶</text>
+  <text class="txs" x="261" y="120" dominant-baseline="central" fill="var(--green-sub)">2 agent.started 建 run</text>
+  <text class="txs" x="261" y="142" dominant-baseline="central" fill="var(--green-sub)">3 call 配对工具起止</text>
+  <text class="txs" x="261" y="164" dominant-baseline="central" fill="var(--green-sub)">4 step 锚点切步重挂</text>
+  <text class="txs" x="261" y="184" dominant-baseline="central" fill="var(--green-sub)">5 求和 + 权威值 + 渲染</text>
+
+  <line x1="433" y1="119" x2="453" y2="119" stroke="var(--border)" stroke-width="1.5" fill="none" marker-end="url(#arrowhead)"/>
+
+  <rect x="455" y="48" width="185" height="142" rx="8" fill="var(--amber-bg)" stroke="var(--amber-bd)" stroke-width="0.5"/>
+  <text class="th" x="469" y="72" dominant-baseline="central" fill="var(--amber-fg)">输出：一棵树</text>
+  <text class="tree" x="469" y="98" dominant-baseline="central" fill="var(--amber-sub)">t1  14.5s / 14.0 万</text>
+  <text class="tree" x="469" y="120" dominant-baseline="central" fill="var(--amber-sub)">└─ t1.main</text>
+  <text class="tree" x="469" y="142" dominant-baseline="central" fill="var(--amber-sub)">   ├─ step 0  1.3 万</text>
+  <text class="tree" x="469" y="164" dominant-baseline="central" fill="var(--amber-sub)">   └─ …step 6</text>
+  <text class="txs" x="469" y="184" dominant-baseline="central" fill="var(--amber-sub)">1 run / 7 步 / 7 次调用</text>
+
+  <rect x="40" y="210" width="600" height="76" rx="8" fill="var(--blue-bg)" stroke="var(--blue-bd)" stroke-width="0.5"/>
+  <text class="th" x="56" y="232" dominant-baseline="central" fill="var(--blue-fg)">四把钥匙，各管一层</text>
+  <text class="txs code" x="56" y="264" dominant-baseline="central" fill="var(--blue-sub)">turn → 分轮</text>
+  <text class="txs code" x="190" y="264" dominant-baseline="central" fill="var(--blue-sub)">run + parent → 建树</text>
+  <text class="txs code" x="352" y="264" dominant-baseline="central" fill="var(--blue-sub)">call → 配对</text>
+  <text class="txs code" x="460" y="264" dominant-baseline="central" fill="var(--blue-sub)">model.step.completed → 切步</text>
+
+  <text class="txs" x="40" y="310" dominant-baseline="central" fill="var(--muted)">统计 = 逐条 usage 求和与 ts 相减；汇总 = 用四把钥匙挂到不同层级，再与 turn.completed 对账</text>
+</svg><figcaption>46 行事件经五遍扫描聚合成一棵树</figcaption></figure>
+<p>一句话总览：<strong>统计是逐条 <code>usage</code> 求和与 <code>ts</code> 相减；汇总是用这四把钥匙把结果挂到树的不同层级，最后拿 <code>turn.completed</code> 的总账核对有没有漏算。</strong></p>
+<hr />
+<h2 id="1-46">1. 输入：46 行长什么样</h2>
+<p>46 行里只有 39 行是事件信封，另外 7 行是 <code>session</code> / <code>turn</code> / <code>evidence</code> 三种落盘记录，<code>parseEnvelope()</code> 会把它们跳过。文本增量（<code>model.text.delta</code> / <code>model.reasoning.delta</code>）占 6 行，给界面显示打字效果，对结构统计没用；真正参与聚合的是下面这些：</p>
+<table>
+<thead>
+<tr>
+<th>事件</th>
+<th>条数</th>
+<th>聚合里干什么</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>model.step.completed</code></td>
+<td>7</td>
+<td><strong>token 的唯一来源</strong>，也是切 step 的锚点</td>
+</tr>
+<tr>
+<td><code>usage.updated</code></td>
+<td>7</td>
+<td>界面实时累计，聚合里<strong>故意不读</strong></td>
+</tr>
+<tr>
+<td><code>tool.called</code></td>
+<td>7</td>
+<td>调用起点</td>
+</tr>
+<tr>
+<td><code>tool.completed</code> / <code>tool.failed</code></td>
+<td>5 / 2</td>
+<td>调用终点与结局</td>
+</tr>
+<tr>
+<td><code>turn.started</code> / <code>turn.completed</code></td>
+<td>1 / 1</td>
+<td>问题文本、权威总账</td>
+</tr>
+<tr>
+<td><code>agent.started</code> / <code>agent.completed</code></td>
+<td>1 / 1</td>
+<td>run 节点的起止</td>
+</tr>
+<tr>
+<td><code>session.started</code></td>
+<td>1</td>
+<td>会话级，不进树</td>
+</tr>
+</tbody>
+</table>
+<p>一行日志长这样（<code>seq=74</code> 那条，展开后的信封）：</p>
+<pre><code class="language-json">{&quot;v&quot;:1,&quot;seq&quot;:74,&quot;ts&quot;:&quot;2026-12-08T02:16:20.730Z&quot;,
+ &quot;session&quot;:&quot;01a25370-0298-7626-95a9-8023b13882b2&quot;,&quot;turn&quot;:&quot;t1&quot;,&quot;run&quot;:&quot;t1.main&quot;,
+ &quot;event&quot;:{&quot;type&quot;:&quot;tool.called&quot;,&quot;call&quot;:&quot;call_00_2hK0QlsPaTZt37AMSnhO2367&quot;,
+          &quot;name&quot;:&quot;quote&quot;,&quot;args&quot;:{&quot;symbols&quot;:[&quot;QQQ&quot;]},&quot;label&quot;:&quot;QQQ&quot;,&quot;kind&quot;:&quot;data&quot;}}
+</code></pre>
+<figure class="viz"><svg xmlns="http://www.w3.org/2000/svg" width="680" viewBox="0 0 680 390" role="img" aria-label="真实事件信封原文与四个关联字段的用途">
+  <title>信封原文与四把钥匙</title>
+  <desc>展示 seq 74 的 tool.called 事件原文，说明 seq、turn、run、event.call 各自在聚合中的用途，并解释 usage.updated 为什么被跳过。</desc>
+  <style>
+    :root {
+      --fg: #1f2328; --muted: #59636e; --border: #d0d7de;
+      --blue-bg: #ddf4ff; --blue-bd: #54aeff; --blue-fg: #0969da; --blue-sub: #0550ae;
+      --green-bg: #dafbe1; --green-bd: #4ac26b; --green-fg: #1a7f37; --green-sub: #116329;
+      --amber-bg: #fff8c5; --amber-bd: #d4a72c; --amber-fg: #7d4e00; --amber-sub: #633c01;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --fg: #e6edf3; --muted: #9198a1; --border: #3d444d;
+        --blue-bg: #122d44; --blue-bd: #388bfd; --blue-fg: #79c0ff; --blue-sub: #a5d6ff;
+        --green-bg: #12261a; --green-bd: #3fb950; --green-fg: #7ee787; --green-sub: #aff5b4;
+        --amber-bg: #2b2412; --amber-bd: #9e6a03; --amber-fg: #e3b341; --amber-sub: #f2cc60;
+      }
+    }
+    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }
+    .code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+    .th { font-size: 14px; font-weight: 500; }
+    .txs { font-size: 11px; font-weight: 400; }
+    .src { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; font-weight: 400; }
+  </style>
+
+  <text class="th" x="40" y="30" fill="var(--fg)">信封原文：seq 74 的一次工具调用</text>
+  <text class="txs" x="640" y="30" text-anchor="end" fill="var(--muted)">日志里的一行，展开成这样</text>
+
+  <rect x="40" y="48" width="600" height="116" rx="8" fill="var(--blue-bg)" stroke="var(--blue-bd)" stroke-width="0.5"/>
+  <text class="src" x="56" y="76" dominant-baseline="central" fill="var(--blue-sub)">{"v":1,"seq":74,"ts":"2026-12-08T02:16:20.730Z",</text>
+  <text class="src" x="56" y="98" dominant-baseline="central" fill="var(--blue-sub)"> "session":"01a25370…","turn":"t1","run":"t1.main",</text>
+  <text class="src" x="56" y="120" dominant-baseline="central" fill="var(--blue-sub)"> "event":{"type":"tool.called","call":"call_00_2hK0…",</text>
+  <text class="src" x="56" y="142" dominant-baseline="central" fill="var(--blue-sub)">          "name":"quote","label":"QQQ"}}</text>
+
+  <rect x="40" y="180" width="140" height="82" rx="8" fill="var(--green-bg)" stroke="var(--green-bd)" stroke-width="0.5"/>
+  <text class="th" x="52" y="202" dominant-baseline="central" fill="var(--green-fg)">seq</text>
+  <text class="txs" x="52" y="226" dominant-baseline="central" fill="var(--green-sub)">唯一的顺序权威</text>
+  <text class="txs" x="52" y="244" dominant-baseline="central" fill="var(--green-sub)">同毫秒也不乱</text>
+
+  <rect x="193" y="180" width="140" height="82" rx="8" fill="var(--green-bg)" stroke="var(--green-bd)" stroke-width="0.5"/>
+  <text class="th" x="205" y="202" dominant-baseline="central" fill="var(--green-fg)">turn</text>
+  <text class="txs" x="205" y="226" dominant-baseline="central" fill="var(--green-sub)">切成一棵棵树</text>
+  <text class="txs" x="205" y="244" dominant-baseline="central" fill="var(--green-sub)">本例只有 t1</text>
+
+  <rect x="346" y="180" width="140" height="82" rx="8" fill="var(--green-bg)" stroke="var(--green-bd)" stroke-width="0.5"/>
+  <text class="th" x="358" y="202" dominant-baseline="central" fill="var(--green-fg)">run / parent</text>
+  <text class="txs" x="358" y="226" dominant-baseline="central" fill="var(--green-sub)">挂出父子层级</text>
+  <text class="txs" x="358" y="244" dominant-baseline="central" fill="var(--green-sub)">子 agent 才用 parent</text>
+
+  <rect x="499" y="180" width="141" height="82" rx="8" fill="var(--green-bg)" stroke="var(--green-bd)" stroke-width="0.5"/>
+  <text class="th" x="511" y="202" dominant-baseline="central" fill="var(--green-fg)">event.call</text>
+  <text class="txs" x="511" y="226" dominant-baseline="central" fill="var(--green-sub)">把起止配成一次</text>
+  <text class="txs" x="511" y="244" dominant-baseline="central" fill="var(--green-sub)">并行也不串线</text>
+
+  <rect x="40" y="278" width="600" height="88" rx="8" fill="var(--amber-bg)" stroke="var(--amber-bd)" stroke-width="0.5"/>
+  <text class="th" x="56" y="300" dominant-baseline="central" fill="var(--amber-fg)">有一类事件故意不参与</text>
+  <text class="txs code" x="56" y="326" dominant-baseline="central" fill="var(--amber-sub)">usage.updated：有 turn，但没有 run</text>
+  <text class="txs" x="56" y="348" dominant-baseline="central" fill="var(--amber-sub)">累计值只有「整轮总数」一个数，拆不到 run 和 step；L1 自己逐条求和，再拿它做核对。</text>
+</svg><figcaption>信封原文与四把钥匙</figcaption></figure>
+<p>七个信封字段里，<code>v</code>、<code>session</code> 对聚合没用；<code>ts</code> 用来算耗时；<strong><code>seq</code> 才是顺序的权威</strong>，因为同一毫秒能发好几个事件（下面 <code>seq=74</code> 和 <code>75</code> 的 <code>ts</code> 就完全相同），按时间排会乱。</p>
+<h3 id="_1">读盘代码</h3>
+<p><code>readEnvelopes()</code>（<code>src/observe/trace.ts:344</code>）把每行还原成信封，再过 <code>parseEnvelope()</code>：认识的事件严格校验，不认识的跳过。所以老版本日志、以后新增的事件类型，都不会让聚合崩掉。</p>
+<pre><code class="language-typescript">const values = await readLog(path);
+for (const value of values) {
+  if (!isRecord(value)) continue;
+  const raw = value.kind === &quot;event&quot; ? value.envelope : value;
+  const parsed = parseEnvelope(raw);
+  if (parsed.ok &amp;&amp; parsed.value) out.push(parsed.value);
+}
+</code></pre>
+<p><strong>一个反直觉但很关键的设计</strong>：日志里现成就有 <code>usage.updated</code> 累计值，L1 却不用。原因是 <code>emitFor</code> 发它时走的是 <code>queue.push(envelope({ type: "usage.updated", ... }))</code>，<strong>没有带 <code>run</code></strong>，只有 <code>turn</code>。它进得了分桶，但后面三遍扫描开头都有 <code>if (!envelope.run) continue</code>，全被跳过。</p>
+<p>累计值只有「整轮总数」一个数，拆不到 run 和 step。L1 选择自己逐条 <code>model.step.completed</code> 求和 —— 既能拆层级，又能反过来拿累计值做核对。</p>
+<hr />
+<h2 id="2-1-root">2. 第 1 遍：分桶与建 root</h2>
+<p><code>buildTrace()</code>（<code>trace.ts:66</code>）用 <code>turn</code> 做 Map 分桶；<code>buildOne()</code> 拿到这一轮的事件后，第一件事是排序：</p>
+<pre><code class="language-typescript">const events = [...list].sort((a, b) =&gt; a.seq - b.seq);
+const questionEvent = events.find((e) =&gt; e.event.type === &quot;turn.started&quot;);
+const question = questionEvent?.event.type === &quot;turn.started&quot; ? questionEvent.event.question : &quot;&quot;;
+const root: TraceNode = {
+  id: turn, kind: &quot;turn&quot;,
+  seq: first?.seq ?? 0, startedAt: first?.ts ?? &quot;&quot;,
+  children: [], calls: [],
+};
+</code></pre>
+<p>本例得到：</p>
+<pre><code class="language-text">turn = &quot;t1&quot;
+question = &quot;用一句话说明当前 QQQ 的趋势&quot;
+root.seq = 1        （turn.started 的 seq）
+root.startedAt = &quot;2026-12-08T02:16:19.359Z&quot;
+</code></pre>
+<p>一个会话日志里可能有多轮，<code>byTurn</code> 会按每轮首事件的 <code>seq</code> 排序，返回 <code>TraceTree[]</code>。没有 <code>turn</code> 字段的会话级事件（<code>session.started</code>）压根不进树。</p>
+<hr />
+<h2 id="3-2-run">3. 第 2 遍：按 run 建树</h2>
+<p><code>runOf()</code>（<code>trace.ts:98</code>）扫描 <code>agent.started</code> 建 run 节点，用信封的 <code>parent</code> 挂父子：</p>
+<pre><code class="language-typescript">const runOf = (id, parent, envelope) =&gt; {
+  const existing = runs.get(id);
+  if (existing) return existing;
+  const node = { id, kind: &quot;run&quot;, ...(parent ? { parent } : {}),
+                 seq: envelope.seq, startedAt: envelope.ts, children: [], calls: [] };
+  runs.set(id, node);
+  const holder = parent ? runs.get(parent) : undefined;
+  (holder ?? root).children.push(node);
+  if (parent &amp;&amp; !holder) incomplete.push(`run ${id} 的 parent ${parent} 没有对应节点，挂到轮次根`);
+  return node;
+};
+</code></pre>
+<p><code>seq=2</code> 的 <code>agent.started</code> 带着 <code>run: "t1.main"</code>、<code>agent: "main"</code>、<code>tier: "deep"</code>、<code>model: "deepseek-flash"</code>，没有 <code>parent</code>，所以直接挂到 root。代码里 <code>node.label = envelope.event.label ?? envelope.event.agent</code>，本例没有 <code>label</code>，标签就取 <code>agent</code> 兜底，于是树上显示 <code>t1.main (main)</code>。没派子 agent，树到这里只有两层：</p>
+<pre><code class="language-text">t1
+└─ t1.main (main)
+</code></pre>
+<p>孤儿节点（找不到 <code>parent</code> 对应节点）不猜也不丢：挂到轮次根并在 <code>incomplete</code> 记一条。真派了子 agent 时，还有第三遍小扫描（<code>trace.ts:229</code>）：<code>agent.started.call</code> 相等的 <code>run_agent</code> 调用，会把子 run 从父 run 的 <code>children</code> 里摘出来，重挂到<strong>那次调用所在的 step</strong> 下面，于是树上能直接看出「step 1 派了 macro 和 quant」。</p>
+<hr />
+<h2 id="4-3-call">4. 第 3 遍：按 <code>call</code> 配对工具起止</h2>
+<p><code>tool.called</code> 时建一个 <code>TraceCall</code>，<code>status: "open"</code>，记下 <code>startedAt</code>，存进 <code>calls: Map&lt;call, TraceCall&gt;</code>，同时先挂到 <code>run.calls</code>。等结束事件出现，用 <code>event.call</code> 取回<strong>同一个对象</strong>补字段（<code>trace.ts:132-164</code>）：</p>
+<pre><code class="language-typescript">if (event.type === &quot;tool.called&quot;) {
+  const item = { call: event.call, name: event.name, status: &quot;open&quot;,
+                 seq: envelope.seq, startedAt: envelope.ts, /* label / kind */ };
+  calls.set(event.call, item);
+  ownerOf.set(event.call, run);
+  run.calls.push(item);
+}
+// …
+const item = calls.get(event.call);
+item.status = event.type === &quot;tool.failed&quot; ? &quot;failed&quot; : &quot;ok&quot;;
+item.endedAt = envelope.ts;
+const given = event.durationMs;                       // L2 才有
+const elapsed = given ?? wallMs(item.startedAt, envelope.ts);
+if (elapsed !== undefined) item.durationMs = elapsed;
+if (event.type === &quot;tool.completed&quot;) item.chars = event.chars;
+</code></pre>
+<p><code>wallMs()</code> 就是 <code>Date.parse(to) - Date.parse(from)</code>（<code>trace.ts:335</code>）。本例的日志还没有 <code>durationMs</code>，所以 7 次调用的耗时全部是这么减出来的：</p>
+<figure class="viz"><svg xmlns="http://www.w3.org/2000/svg" width="680" viewBox="0 0 680 360" role="img" aria-label="按 call 配对两条并行工具调用并计算耗时">
+  <title>按 call 配对：两条并行调用各算各的耗时</title>
+  <desc>quote 与 price_history 在同一毫秒发起，靠 event.call 把各自的 tool.completed 配对回去，用 ts 相减得到 1400ms 与 1569ms。</desc>
+  <defs>
+    <marker id="arrowhead" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M2 1L8 5L2 9" fill="none" stroke="context-stroke" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+    </marker>
+  </defs>
+  <style>
+    :root {
+      --fg: #1f2328; --muted: #59636e; --border: #d0d7de;
+      --blue-bg: #ddf4ff; --blue-bd: #54aeff; --blue-fg: #0969da; --blue-sub: #0550ae;
+      --green-bg: #dafbe1; --green-bd: #4ac26b; --green-fg: #1a7f37; --green-sub: #116329;
+      --amber-bg: #fff8c5; --amber-bd: #d4a72c; --amber-fg: #7d4e00; --amber-sub: #633c01;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --fg: #e6edf3; --muted: #9198a1; --border: #3d444d;
+        --blue-bg: #122d44; --blue-bd: #388bfd; --blue-fg: #79c0ff; --blue-sub: #a5d6ff;
+        --green-bg: #12261a; --green-bd: #3fb950; --green-fg: #7ee787; --green-sub: #aff5b4;
+        --amber-bg: #2b2412; --amber-bd: #9e6a03; --amber-fg: #e3b341; --amber-sub: #f2cc60;
+      }
+    }
+    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }
+    .code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+    .th { font-size: 14px; font-weight: 500; }
+    .txs { font-size: 11px; font-weight: 400; }
+    .mon { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; font-weight: 400; }
+  </style>
+
+  <text class="th" x="40" y="30" fill="var(--fg)">按 call 配对：同时发起，各算各的</text>
+  <text class="txs" x="640" y="30" text-anchor="end" fill="var(--muted)">seq 74/75 → 76/77</text>
+
+  <line x1="100" y1="76" x2="590" y2="76" stroke="var(--border)" stroke-width="0.5" fill="none"/>
+  <text class="mon" x="100" y="60" text-anchor="middle" fill="var(--muted)">20.730</text>
+  <text class="mon" x="500" y="60" text-anchor="middle" fill="var(--muted)">22.130</text>
+  <text class="mon" x="548" y="60" text-anchor="middle" fill="var(--muted)">22.299</text>
+  <line x1="100" y1="76" x2="100" y2="228" stroke="var(--border)" stroke-width="0.5" stroke-dasharray="2 3" fill="none"/>
+  <line x1="500" y1="76" x2="500" y2="228" stroke="var(--border)" stroke-width="0.5" stroke-dasharray="2 3" fill="none"/>
+  <line x1="548" y1="76" x2="548" y2="228" stroke="var(--border)" stroke-width="0.5" stroke-dasharray="2 3" fill="none"/>
+
+  <text class="txs code" x="100" y="106" dominant-baseline="central" fill="var(--blue-sub)">call_00_2hK0…  quote</text>
+  <circle cx="100" cy="134" r="4" fill="var(--blue-fg)"/>
+  <circle cx="500" cy="134" r="4" fill="var(--blue-fg)"/>
+  <line x1="104" y1="134" x2="496" y2="134" stroke="var(--blue-fg)" stroke-width="1.5" fill="none" marker-end="url(#arrowhead)"/>
+  <text class="mon" x="300" y="122" text-anchor="middle" fill="var(--blue-fg)">1400ms</text>
+  <text class="txs" x="500" y="154" text-anchor="middle" fill="var(--blue-sub)">ok · 452 字符</text>
+
+  <text class="txs code" x="100" y="178" dominant-baseline="central" fill="var(--green-sub)">call_01_jzdv…  price_history</text>
+  <circle cx="100" cy="204" r="4" fill="var(--green-fg)"/>
+  <circle cx="548" cy="204" r="4" fill="var(--green-fg)"/>
+  <line x1="104" y1="204" x2="544" y2="204" stroke="var(--green-fg)" stroke-width="1.5" fill="none" marker-end="url(#arrowhead)"/>
+  <text class="mon" x="324" y="192" text-anchor="middle" fill="var(--green-fg)">1569ms</text>
+  <text class="txs" x="548" y="224" text-anchor="middle" fill="var(--green-sub)">ok · 9984 字符</text>
+
+  <rect x="40" y="246" width="600" height="94" rx="8" fill="var(--amber-bg)" stroke="var(--amber-bd)" stroke-width="0.5"/>
+  <text class="mon" x="56" y="270" dominant-baseline="central" fill="var(--amber-sub)">const elapsed = given ?? wallMs(item.startedAt, envelope.ts);</text>
+  <text class="txs" x="56" y="296" dominant-baseline="central" fill="var(--amber-sub)">status、endedAt、chars 写回同一个 TraceCall 对象；起点对象存在 Map&lt;call, TraceCall&gt; 里。</text>
+  <text class="txs" x="56" y="320" dominant-baseline="central" fill="var(--amber-sub)">两个起点都是 20.730。没有 call，22.130 和 22.299 该算给谁就无法确定。</text>
+</svg><figcaption>按 call 配对两条并行调用</figcaption></figure>
+<table>
+<thead>
+<tr>
+<th>step</th>
+<th>工具</th>
+<th>起点 seq</th>
+<th>终点 seq</th>
+<th>ts 差</th>
+<th>结果</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0</td>
+<td>quote</td>
+<td>74</td>
+<td>76</td>
+<td><strong>1400ms</strong></td>
+<td>ok，452 字符</td>
+</tr>
+<tr>
+<td>0</td>
+<td>price_history</td>
+<td>75</td>
+<td>77</td>
+<td><strong>1569ms</strong></td>
+<td>ok，9984 字符</td>
+</tr>
+<tr>
+<td>1</td>
+<td>indicators</td>
+<td>178</td>
+<td>179</td>
+<td>6ms</td>
+<td>ok，2563 字符</td>
+</tr>
+<tr>
+<td>2</td>
+<td>indicators</td>
+<td>272</td>
+<td>273</td>
+<td>2ms</td>
+<td>ok，2030 字符</td>
+</tr>
+<tr>
+<td>3</td>
+<td>calc</td>
+<td>344</td>
+<td>345</td>
+<td>1ms</td>
+<td><strong>failed</strong></td>
+</tr>
+<tr>
+<td>4</td>
+<td>calc</td>
+<td>348</td>
+<td>349</td>
+<td>1ms</td>
+<td><strong>failed</strong></td>
+</tr>
+<tr>
+<td>5</td>
+<td>calc</td>
+<td>432</td>
+<td>433</td>
+<td>2ms</td>
+<td>ok，329 字符</td>
+</tr>
+</tbody>
+</table>
+<p>两个最容易看漏的点：</p>
+<ul>
+<li><code>quote</code> 和 <code>price_history</code> 的起点 <code>ts</code> 完全相同（都是 <code>20.730</code>），是并行的。没有 <code>call</code>，<code>22.130</code> 和 <code>22.299</code> 该算给谁无法确定。</li>
+<li>两次 <code>calc</code> 失败不是聚合器坏了，是模型参数没写对、重试到第三次才成功。树把「同一件事试了 3 次」直接摆出来了。</li>
+</ul>
+<p>如果某个调用只有 <code>tool.called</code> 没有结束事件（被拦截、轮次中断），循环结束后会标 <code>open</code> 并写进 <code>incomplete</code>，不会悄悄当成成功。</p>
+<hr />
+<h2 id="5-4-step">5. 第 4 遍：切 step，再把工具挪进去</h2>
+<p>这一步最容易误解，先把话说在前面：<strong>step 不是「模型思考的时间段」，而是「一次模型请求 + 它提出的工具调用」这个分组</strong>。<code>model.step.completed</code> 是分组锚点，锚点之后出现的 <code>tool.called</code> 归它，直到下一个锚点。</p>
+<p>代码（<code>trace.ts:195-225</code>）：</p>
+<pre><code class="language-typescript">if (event.type === &quot;model.step.completed&quot;) {
+  const index = event.step ?? steps.get(run.id)?.size ?? 0;   // 老日志靠「第几个」推断
+  const node = stepOf(run, index, envelope);
+  node.usage = add(node.usage, event.usage);
+  if (event.setAside) node.usage = add(node.usage, event.setAside);
+  run.usage = add(run.usage, event.usage);
+  if (event.setAside) run.usage = add(run.usage, event.setAside);
+  current.set(run.id, node);
+}
+// …
+if (event.type === &quot;tool.called&quot;) {
+  const target = event.step !== undefined ? stepOf(run, event.step, envelope)
+                                          : current.get(run.id);
+  const at = run.calls.indexOf(item);
+  if (at &gt;= 0) run.calls.splice(at, 1);
+  target.calls.push(item);
+  ownerOf.set(item.call, target);
+}
+</code></pre>
+<p><code>current</code> 是每个 run 的「当前 step」指针。工具先挂 <code>run.calls</code>，再用 <code>splice</code> 摘下来 <code>push</code> 进 <code>step.calls</code>，<code>ownerOf</code> 同步更新（后面挂子 agent 要用）。</p>
+<figure class="viz"><svg xmlns="http://www.w3.org/2000/svg" width="680" viewBox="0 0 680 390" role="img" aria-label="model.step.completed 作为锚点把工具调用归入各 step">
+  <title>step 锚点：一次模型请求和它提出的工具调用</title>
+  <desc>每遇到一个 model.step.completed 就开一个 step 节点并更新 current 指针，之后出现的 tool.called 从 run.calls 挪进该 step.calls，直到下一个锚点。</desc>
+  <defs>
+    <marker id="arrowhead" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M2 1L8 5L2 9" fill="none" stroke="context-stroke" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+    </marker>
+  </defs>
+  <style>
+    :root {
+      --fg: #1f2328; --muted: #59636e; --border: #d0d7de;
+      --blue-bg: #ddf4ff; --blue-bd: #54aeff; --blue-fg: #0969da; --blue-sub: #0550ae;
+      --green-bg: #dafbe1; --green-bd: #4ac26b; --green-fg: #1a7f37; --green-sub: #116329;
+      --amber-bg: #fff8c5; --amber-bd: #d4a72c; --amber-fg: #7d4e00; --amber-sub: #633c01;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --fg: #e6edf3; --muted: #9198a1; --border: #3d444d;
+        --blue-bg: #122d44; --blue-bd: #388bfd; --blue-fg: #79c0ff; --blue-sub: #a5d6ff;
+        --green-bg: #12261a; --green-bd: #3fb950; --green-fg: #7ee787; --green-sub: #aff5b4;
+        --amber-bg: #2b2412; --amber-bd: #9e6a03; --amber-fg: #e3b341; --amber-sub: #f2cc60;
+      }
+    }
+    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }
+    .code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+    .th { font-size: 14px; font-weight: 500; }
+    .txs { font-size: 11px; font-weight: 400; }
+    .mon { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 11px; font-weight: 400; }
+  </style>
+
+  <text class="th" x="40" y="30" fill="var(--fg)">切 step：锚点、current 指针、工具重挂</text>
+  <text class="txs" x="640" y="30" text-anchor="end" fill="var(--muted)">本例共 7 个锚点</text>
+
+  <rect x="40" y="48" width="190" height="190" rx="8" fill="var(--blue-bg)" stroke="var(--blue-bd)" stroke-width="0.5"/>
+  <text class="th" x="54" y="72" dominant-baseline="central" fill="var(--blue-fg)">step 0</text>
+  <text class="mon" x="54" y="100" dominant-baseline="central" fill="var(--blue-sub)">seq 72  锚点</text>
+  <text class="mon" x="54" y="122" dominant-baseline="central" fill="var(--blue-sub)">usage 13036 + 156</text>
+  <text class="mon" x="54" y="146" dominant-baseline="central" fill="var(--blue-sub)">current ← step 0</text>
+  <text class="mon" x="54" y="172" dominant-baseline="central" fill="var(--blue-sub)">seq 74/75 called ×2</text>
+  <text class="mon" x="54" y="194" dominant-baseline="central" fill="var(--blue-sub)">splice → step.calls</text>
+  <text class="txs" x="54" y="220" dominant-baseline="central" fill="var(--blue-sub)">quote / price_history</text>
+
+  <line x1="231" y1="143" x2="243" y2="143" stroke="var(--border)" stroke-width="1.5" fill="none" marker-end="url(#arrowhead)"/>
+
+  <rect x="245" y="48" width="190" height="190" rx="8" fill="var(--green-bg)" stroke="var(--green-bd)" stroke-width="0.5"/>
+  <text class="th" x="259" y="72" dominant-baseline="central" fill="var(--green-fg)">step 1</text>
+  <text class="mon" x="259" y="100" dominant-baseline="central" fill="var(--green-sub)">seq 176  锚点</text>
+  <text class="mon" x="259" y="122" dominant-baseline="central" fill="var(--green-sub)">usage 18793 + 224</text>
+  <text class="mon" x="259" y="146" dominant-baseline="central" fill="var(--green-sub)">current ← step 1</text>
+  <text class="mon" x="259" y="172" dominant-baseline="central" fill="var(--green-sub)">seq 178 called ×1</text>
+  <text class="mon" x="259" y="194" dominant-baseline="central" fill="var(--green-sub)">splice → step.calls</text>
+  <text class="txs" x="259" y="220" dominant-baseline="central" fill="var(--green-sub)">indicators  6ms</text>
+
+  <line x1="436" y1="143" x2="448" y2="143" stroke="var(--border)" stroke-width="1.5" fill="none" marker-end="url(#arrowhead)"/>
+
+  <rect x="450" y="48" width="190" height="190" rx="8" fill="var(--amber-bg)" stroke="var(--amber-bd)" stroke-width="0.5"/>
+  <text class="th" x="464" y="72" dominant-baseline="central" fill="var(--amber-fg)">step 2</text>
+  <text class="mon" x="464" y="100" dominant-baseline="central" fill="var(--amber-sub)">seq 270  锚点</text>
+  <text class="mon" x="464" y="122" dominant-baseline="central" fill="var(--amber-sub)">usage 20081 + 205</text>
+  <text class="mon" x="464" y="146" dominant-baseline="central" fill="var(--amber-sub)">current ← step 2</text>
+  <text class="mon" x="464" y="172" dominant-baseline="central" fill="var(--amber-sub)">seq 272 called ×1</text>
+  <text class="mon" x="464" y="194" dominant-baseline="central" fill="var(--amber-sub)">splice → step.calls</text>
+  <text class="txs" x="464" y="220" dominant-baseline="central" fill="var(--amber-sub)">indicators  2ms</text>
+
+  <rect x="40" y="256" width="600" height="94" rx="8" fill="var(--blue-bg)" stroke="var(--blue-bd)" stroke-width="0.5"/>
+  <text class="mon" x="56" y="278" dominant-baseline="central" fill="var(--blue-sub)">const index = given ?? steps.get(run.id)?.size ?? 0;</text>
+  <text class="txs" x="56" y="302" dominant-baseline="central" fill="var(--blue-sub)">step 不是「模型思考的时间段」，而是「一次模型请求 + 它提出的工具调用」这个分组。</text>
+  <text class="txs" x="56" y="326" dominant-baseline="central" fill="var(--blue-sub)">锚点之后的工具归它，直到下一个锚点；step 6 没有工具，是生成最终答案那一步。</text>
+
+  <text class="txs" x="40" y="370" dominant-baseline="central" fill="var(--muted)">老日志没有 step 字段，所以 index 靠「第几个锚点」推断，这就是 incomplete 里那条提示的来源。</text>
+</svg><figcaption>step 锚点、current 指针与工具重挂</figcaption></figure>
+<p>本例 7 个锚点（<code>seq</code> = 72、176、270、342、346、430、1115）切出 7 个 step。因为老日志没有 <code>step</code> 字段，<code>index</code> 是按「第几个 <code>model.step.completed</code>」推断的 —— 这就是 <code>incomplete</code> 里那条提示的来源。step 6 没有工具调用，那是生成最终答案的一步。</p>
+<p>代码分成两遍扫描不是绕弯子：第 3 遍要先把所有 <code>calls</code> 建立起来并和结束事件配对（结束事件在后面），第 4 遍才能统一决定归属；这样 L2 的 <code>step</code> 字段一旦出现，也能直接覆盖推断结果。</p>
+<hr />
+<h2 id="6-5">6. 第 5 遍：求和、权威值、对账</h2>
+<h3 id="61-add">6.1 <code>add()</code> 求和</h3>
+<p><code>add()</code>（<code>trace.ts:323</code>）在每个锚点被调用两次：一次加到 <code>node.usage</code>，一次加到 <code>run.usage</code>；有 <code>setAside</code> 就再加一次（压缩掉的旧上下文用量也计进账，跟 <code>emitFor</code> 的计费总账口径一致）。</p>
+<pre><code class="language-typescript">function add(total: Usage | undefined, step: Usage): Usage {
+  const out = { inputTokens: (total?.inputTokens ?? 0) + step.inputTokens,
+                outputTokens: (total?.outputTokens ?? 0) + step.outputTokens };
+  for (const key of [&quot;reasoningTokens&quot;, &quot;cacheReadTokens&quot;, &quot;cacheWriteTokens&quot;]) {
+    const value = (total?.[key] ?? 0) + (step[key] ?? 0);
+    if (value) out[key] = value;
+  }
+  return out;
+}
+</code></pre>
+<p>七条 <code>model.step.completed</code> 的 <code>usage</code> 原文与合计：</p>
+<table>
+<thead>
+<tr>
+<th>step</th>
+<th>input</th>
+<th>output</th>
+<th>合计</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0</td>
+<td>13036</td>
+<td>156</td>
+<td>13192</td>
+</tr>
+<tr>
+<td>1</td>
+<td>18793</td>
+<td>224</td>
+<td>19017</td>
+</tr>
+<tr>
+<td>2</td>
+<td>20081</td>
+<td>205</td>
+<td>20286</td>
+</tr>
+<tr>
+<td>3</td>
+<td>21148</td>
+<td>170</td>
+<td>21318</td>
+</tr>
+<tr>
+<td>4</td>
+<td>21352</td>
+<td>147</td>
+<td>21499</td>
+</tr>
+<tr>
+<td>5</td>
+<td>21522</td>
+<td>227</td>
+<td>21749</td>
+</tr>
+<tr>
+<td>6</td>
+<td>21907</td>
+<td>682</td>
+<td>22589</td>
+</tr>
+<tr>
+<td><strong>求和</strong></td>
+<td><strong>137839</strong></td>
+<td><strong>1811</strong></td>
+<td><strong>139650</strong></td>
+</tr>
+</tbody>
+</table>
+<figure class="viz"><svg xmlns="http://www.w3.org/2000/svg" width="680" viewBox="0 0 680 420" role="img" aria-label="七步 usage 逐条求和并与 turn.completed 对账">
+  <title>逐条求和，再和权威总账对账</title>
+  <desc>七个 model.step.completed 各自的 input 加 output 画成条形，add() 求和得 139650，与 turn.completed.usage 的 137839 加 1811 完全一致。</desc>
+  <style>
+    :root {
+      --fg: #1f2328; --muted: #59636e; --border: #d0d7de;
+      --blue-bg: #ddf4ff; --blue-bd: #54aeff; --blue-fg: #0969da; --blue-sub: #0550ae;
+      --green-bg: #dafbe1; --green-bd: #4ac26b; --green-fg: #1a7f37; --green-sub: #116329;
+      --amber-bg: #fff8c5; --amber-bd: #d4a72c; --amber-fg: #7d4e00; --amber-sub: #633c01;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --fg: #e6edf3; --muted: #9198a1; --border: #3d444d;
+        --blue-bg: #122d44; --blue-bd: #388bfd; --blue-fg: #79c0ff; --blue-sub: #a5d6ff;
+        --green-bg: #12261a; --green-bd: #3fb950; --green-fg: #7ee787; --green-sub: #aff5b4;
+        --amber-bg: #2b2412; --amber-bd: #9e6a03; --amber-fg: #e3b341; --amber-sub: #f2cc60;
+      }
+    }
+    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }
+    .code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+    .th { font-size: 14px; font-weight: 500; }
+    .txs { font-size: 11px; font-weight: 400; }
+    .mon { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 11px; font-weight: 400; }
+  </style>
+
+  <text class="th" x="40" y="30" fill="var(--fg)">统计：7 条 usage 怎么变成 14.0 万 token</text>
+  <text class="txs" x="640" y="30" text-anchor="end" fill="var(--muted)">每条 = input + output</text>
+
+  <text class="mon" x="40" y="76" dominant-baseline="central" fill="var(--fg)">step 0</text>
+  <rect x="120" y="70" width="198" height="12" rx="3" fill="var(--blue-bg)" stroke="var(--blue-bd)" stroke-width="0.5"/>
+  <text class="mon" x="326" y="76" dominant-baseline="central" fill="var(--blue-fg)">13192</text>
+
+  <text class="mon" x="40" y="110" dominant-baseline="central" fill="var(--fg)">step 1</text>
+  <rect x="120" y="104" width="286" height="12" rx="3" fill="var(--blue-bg)" stroke="var(--blue-bd)" stroke-width="0.5"/>
+  <text class="mon" x="414" y="110" dominant-baseline="central" fill="var(--blue-fg)">19017</text>
+
+  <text class="mon" x="40" y="144" dominant-baseline="central" fill="var(--fg)">step 2</text>
+  <rect x="120" y="138" width="305" height="12" rx="3" fill="var(--blue-bg)" stroke="var(--blue-bd)" stroke-width="0.5"/>
+  <text class="mon" x="433" y="144" dominant-baseline="central" fill="var(--blue-fg)">20286</text>
+
+  <text class="mon" x="40" y="178" dominant-baseline="central" fill="var(--fg)">step 3</text>
+  <rect x="120" y="172" width="321" height="12" rx="3" fill="var(--blue-bg)" stroke="var(--blue-bd)" stroke-width="0.5"/>
+  <text class="mon" x="449" y="178" dominant-baseline="central" fill="var(--blue-fg)">21318</text>
+
+  <text class="mon" x="40" y="212" dominant-baseline="central" fill="var(--fg)">step 4</text>
+  <rect x="120" y="206" width="323" height="12" rx="3" fill="var(--blue-bg)" stroke="var(--blue-bd)" stroke-width="0.5"/>
+  <text class="mon" x="451" y="212" dominant-baseline="central" fill="var(--blue-fg)">21499</text>
+
+  <text class="mon" x="40" y="246" dominant-baseline="central" fill="var(--fg)">step 5</text>
+  <rect x="120" y="240" width="327" height="12" rx="3" fill="var(--blue-bg)" stroke="var(--blue-bd)" stroke-width="0.5"/>
+  <text class="mon" x="455" y="246" dominant-baseline="central" fill="var(--blue-fg)">21749</text>
+
+  <text class="mon" x="40" y="280" dominant-baseline="central" fill="var(--fg)">step 6</text>
+  <rect x="120" y="274" width="340" height="12" rx="3" fill="var(--blue-bg)" stroke="var(--blue-bd)" stroke-width="0.5"/>
+  <text class="mon" x="468" y="280" dominant-baseline="central" fill="var(--blue-fg)">22589</text>
+
+  <line x1="40" y1="304" x2="640" y2="304" stroke="var(--border)" stroke-width="0.5" fill="none"/>
+
+  <rect x="40" y="316" width="600" height="68" rx="8" fill="var(--green-bg)" stroke="var(--green-bd)" stroke-width="0.5"/>
+  <text class="mon" x="56" y="338" dominant-baseline="central" fill="var(--green-sub)">add() 求和：input 137839 + output 1811 = 139650</text>
+  <text class="mon" x="56" y="362" dominant-baseline="central" fill="var(--green-fg)">turn.completed.usage：137839 + 1811 = 139650    → 差 0</text>
+
+  <text class="txs" x="40" y="400" dominant-baseline="central" fill="var(--muted)">reasoning 405、cacheRead 120960 同样对得上。少发一条 step 事件，这里立刻出现差额。</text>
+</svg><figcaption>逐条求和再与权威总账对账</figcaption></figure>
+<p><code>turn.completed</code> 里写的是：</p>
+<pre><code class="language-json">&quot;usage&quot;:{&quot;inputTokens&quot;:137839,&quot;outputTokens&quot;:1811,&quot;reasoningTokens&quot;:405,&quot;cacheReadTokens&quot;:120960},
+&quot;durationMs&quot;:14464
+</code></pre>
+<p>逐条求和<strong>差 0</strong>；<code>reasoningTokens = 69+98+90+68+0+80+0 = 405</code>、<code>cacheReadTokens</code> 加到 120960，同样对得上。这就是「汇总对账」的价值：哪天引擎漏发了一条 <code>model.step.completed</code>，这棵树自己会暴露差额，而不是悄悄少算。</p>
+<p><strong>别把递增读成累计消耗</strong>：input 从 13036 涨到 21907，是每步请求都带着完整历史、越带越长；这 7 个数是「每次请求各自的用量」，trace 把它们相加才得到总消耗。</p>
+<h3 id="62-root">6.2 权威值覆盖 root</h3>
+<p>最后一扫（<code>trace.ts:247-286</code>）处理终止事件：</p>
+<pre><code class="language-typescript">if (event.type === &quot;turn.completed&quot;) {
+  root.status = &quot;completed&quot;;
+  root.endedAt = envelope.ts;
+  root.usage = event.usage;          // 权威，不自己累加
+  root.durationMs = event.durationMs; // 14464
+}
+// agent.completed 给 run：
+const elapsed = event.durationMs ?? wallMs(node.startedAt, envelope.ts);
+</code></pre>
+<p>所以根节点的 <code>14.5s</code> 是引擎算好、直接搬过来的；<code>t1.main</code> 那个看着一样的 <code>14.5s</code> 其实是 <code>19.359 → 33.822</code> 的墙钟差 <code>14463ms</code>，差 1ms 是事件发射先后造成的。异常结局（<code>capped</code> / <code>failed</code> / <code>cancelled</code>）打 badge，没有终止事件就标 <code>open</code> 并写进 <code>incomplete</code>。</p>
+<h3 id="63">6.3 三个计数是容器大小，不是累加出来的</h3>
+<pre><code class="language-typescript">totals: { durationMs, usage,
+          runs: runs.size,
+          tools: allCalls.length,
+          steps: [...steps.values()].reduce((sum, byIndex) =&gt; sum + byIndex.size, 0) }
+</code></pre>
+<p><code>1 个 run / 7 步 / 7 次调用</code> 就是三个 Map 的 size。</p>
+<hr />
+<h2 id="7">7. 输出：树上的每个数字从哪来</h2>
+<figure class="viz"><svg xmlns="http://www.w3.org/2000/svg" width="680" viewBox="0 0 680 460" role="img" aria-label="最终树形输出与每个数字的来源对照">
+  <title>树上的每个数字，从哪来</title>
+  <desc>给出真实树形输出并标号，下方逐条说明权威值、墙钟推断、add 求和、ts 相减和容器计数五种来源。</desc>
+  <style>
+    :root {
+      --fg: #1f2328; --muted: #59636e; --border: #d0d7de;
+      --blue-bg: #ddf4ff; --blue-bd: #54aeff; --blue-fg: #0969da; --blue-sub: #0550ae;
+      --green-bg: #dafbe1; --green-bd: #4ac26b; --green-fg: #1a7f37; --green-sub: #116329;
+      --amber-bg: #fff8c5; --amber-bd: #d4a72c; --amber-fg: #7d4e00; --amber-sub: #633c01;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --fg: #e6edf3; --muted: #9198a1; --border: #3d444d;
+        --blue-bg: #122d44; --blue-bd: #388bfd; --blue-fg: #79c0ff; --blue-sub: #a5d6ff;
+        --green-bg: #12261a; --green-bd: #3fb950; --green-fg: #7ee787; --green-sub: #aff5b4;
+        --amber-bg: #2b2412; --amber-bd: #9e6a03; --amber-fg: #e3b341; --amber-sub: #f2cc60;
+      }
+    }
+    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }
+    .code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+    .th { font-size: 14px; font-weight: 500; }
+    .txs { font-size: 11px; font-weight: 400; }
+    .tree { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; font-weight: 400; }
+  </style>
+
+  <text class="th" x="40" y="30" fill="var(--fg)">树上的每个数字，从哪来</text>
+  <text class="txs" x="640" y="30" text-anchor="end" fill="var(--muted)">trace &lt;session-id&gt; 的真实输出</text>
+
+  <rect x="40" y="48" width="600" height="250" rx="8" fill="var(--amber-bg)" stroke="var(--amber-bd)" stroke-width="0.5"/>
+  <text class="tree" x="56" y="76" dominant-baseline="central" fill="var(--amber-sub)">t1  「用一句话说明当前 QQQ 的趋势」  14.5s / 14.0 万  [A]</text>
+  <text class="tree" x="56" y="98" dominant-baseline="central" fill="var(--amber-sub)">└─ t1.main (main)  14.5s / 14.0 万  [B]</text>
+  <text class="tree" x="56" y="120" dominant-baseline="central" fill="var(--amber-sub)">   ├─ step 0  1.3 万  [C]</text>
+  <text class="tree" x="56" y="142" dominant-baseline="central" fill="var(--amber-sub)">   │  ├─ quote QQQ  ok  1.4s  452 字符  [D]</text>
+  <text class="tree" x="56" y="164" dominant-baseline="central" fill="var(--amber-sub)">   │  └─ price_history QQQ 1y  ok  1.6s  9984 字符</text>
+  <text class="tree" x="56" y="186" dominant-baseline="central" fill="var(--amber-sub)">   ├─ step 1  1.9 万</text>
+  <text class="tree" x="56" y="208" dominant-baseline="central" fill="var(--amber-sub)">   │  └─ indicators  ok  6ms  2563 字符</text>
+  <text class="tree" x="56" y="230" dominant-baseline="central" fill="var(--amber-sub)">   ├─ step 3  calc  failed  1ms</text>
+  <text class="tree" x="56" y="252" dominant-baseline="central" fill="var(--amber-sub)">   └─ step 6  2.3 万</text>
+  <text class="tree" x="56" y="274" dominant-baseline="central" fill="var(--amber-sub)">合计 1 个 run / 7 步 / 7 次调用  [E]</text>
+
+  <rect x="40" y="314" width="600" height="126" rx="8" fill="var(--blue-bg)" stroke="var(--blue-bd)" stroke-width="0.5"/>
+  <text class="txs code" x="56" y="336" dominant-baseline="central" fill="var(--blue-sub)">[A] turn.completed 的 durationMs / usage —— 权威值，直接覆盖 root</text>
+  <text class="txs code" x="56" y="360" dominant-baseline="central" fill="var(--blue-sub)">[B] agent.started → agent.completed 的 ts 差 = 14463ms（墙钟推断）</text>
+  <text class="txs code" x="56" y="384" dominant-baseline="central" fill="var(--blue-sub)">[C] add() 把 7 条 usage 分别累加到 run 与各 step</text>
+  <text class="txs code" x="56" y="408" dominant-baseline="central" fill="var(--blue-sub)">[D] tool.called → tool.completed 的 ts 差 = 1400ms</text>
+  <text class="txs code" x="56" y="428" dominant-baseline="central" fill="var(--blue-sub)">[E] 三个 Map 的大小：runs.size / steps 各 Map 的 size 之和 / calls.size</text>
+</svg><figcaption>最终树与数字来源对照</figcaption></figure>
+<p><code>renderTree()</code>（<code>trace.ts:388</code>）到这里只做单位换算，不再算任何业务数据：</p>
+<pre><code class="language-typescript">function ms(value: number): string {
+  if (value &lt; 1000) return `${Math.round(value)}ms`;
+  if (value &lt; 60_000) return `${(value / 1000).toFixed(1)}s`;
+  return `${Math.floor(value / 60_000)}m${Math.round((value % 60_000) / 1000)}s`;
+}
+function tokens(usage: Usage): string {
+  const total = usage.inputTokens + usage.outputTokens;
+  return total &gt;= 10_000 ? `${(total / 10_000).toFixed(1)} 万 token` : `${total} token`;
+}
+</code></pre>
+<p><code>14464 → 14.5s</code>，<code>137839 + 1811 = 139650 → 14.0 万 token</code>，<code>1400 → 1.4s</code>。超过 4 个调用的 step 只列前 4 个并写「…还有 N 个调用」，避免长日志刷屏。同一棵 <code>TraceTree</code> 还能输出 <code>json</code>（给脚本和后续指标复用）和 <code>html</code>（单文件、零外部依赖、明暗主题自适应）。</p>
+<hr />
+<h2 id="8-incomplete">8. <code>incomplete</code> 那两条从哪来</h2>
+<pre><code class="language-text">incomplete (2)：
+  - 8 处耗时由墙钟 ts 推断（无 durationMs）
+  - 1 轮 step 边界由 model.step.completed 顺序推断（无 step 字段）
+</code></pre>
+<p><code>8 = 7 次工具调用 + 1 个 run</code>。每一处推断原本都会写一条提示，<code>summarize()</code>（<code>trace.ts:306</code>）把同类提示压成带计数的一条，免得刷掉真正的异常。「1 轮」是压缩后的<strong>提示条数</strong>，不是「只有 1 个 step 靠推断」—— 本例 7 个 step 全是推断的。</p>
+<p>这两条恰好就是 L2 要补的两个可选字段：<code>durationMs</code> 让耗时从事实读取，<code>step</code> 让分组从事实读取。补上后提示消失，但<strong>这棵树的数值基本不会变</strong>，因为这个例子里推断恰好和权威值对得上；老日志仍走推断兜底。</p>
+<p>顺带一提：这份日志的 5 行 <code>evidence</code> 落盘记录里其实带着 <code>step</code> 字段（<code>{"kind":"evidence","id":"e1","turn":"t1","run":"t1.main","step":0,...}</code>），那是证据体系给引用编号用的，不在事件流里。L1 只消费 <code>EventEnvelope</code>，不碰这些记录，所以还是会走推断 —— 这也是为什么 <code>step</code> 值得正式加进事件协议。</p>
+<hr />
+<h2 id="9">9. 这棵树能回答什么，以及自己复现</h2>
+<p>拿到这棵树，这轮请求的三个问题一眼可见：</p>
+<ol>
+<li><strong>耗时大头</strong>：step 0 的 <code>quote</code> 与 <code>price_history</code> 并行 1.4s / 1.6s，两个数据源调用占了工具耗时的绝大部分；后面的 <code>indicators</code>、<code>calc</code> 都是毫秒级。</li>
+<li><strong>token 大头</strong>：7 步反复携带完整历史，input 从 1.3 万涨到 2.2 万，合计 13.8 万 input，其中 12.1 万命中缓存。要省成本，方向是减少步数或裁剪历史，不是换工具。</li>
+<li><strong>执行问题</strong>：<code>calc</code> 参数写错重试了两次，两次都是 1ms 失败；没有卡住的子 agent、没有未结束的调用。</li>
+</ol>
+<p>复现命令（<code>bun</code> 不在 PATH 时用 <code>./node_modules/.bin/bun</code>）：</p>
+<pre><code class="language-bash">./node_modules/.bin/bun src/cli/main.tsx trace 01a25370-0298-7626-95a9-8023b13882b2
+./node_modules/.bin/bun src/cli/main.tsx trace 01a25370-0298-7626-95a9-8023b13882b2 json
+./node_modules/.bin/bun src/cli/main.tsx trace 01a25370-0298-7626-95a9-8023b13882b2 html &gt; /tmp/trace-walk.html
+</code></pre>
+<p>想看完整的原始事件序列，直接对日志做一次过滤即可：</p>
+<pre><code class="language-bash">grep '&quot;kind&quot;:&quot;event&quot;' ~/.tauric/tradingagents/sessions/01a25370-0298-7626-95a9-8023b13882b2.jsonl \
+  | grep -E 'turn.started|turn.completed|agent.started|agent.completed|model.step.completed|tool.called|tool.completed|tool.failed'
+</code></pre>
+<hr />
+<h2 id="10">10. 最容易搞混的五个点</h2>
+<table>
+<thead>
+<tr>
+<th>容易以为是</th>
+<th>实际是</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>trace 会重新跑一遍请求来采集数据</td>
+<td>只读已落盘的日志，不发起任何请求</td>
+</tr>
+<tr>
+<td>总用量直接读 <code>usage.updated</code> 更准</td>
+<td>它有 <code>turn</code> 没有 <code>run</code>，拆不到层级；L1 逐条求和，拿它做核对</td>
+</tr>
+<tr>
+<td>step 是模型思考的一段时间</td>
+<td>是「一次模型请求 + 它提出的工具调用」的分组，锚点是 <code>model.step.completed</code></td>
+</tr>
+<tr>
+<td>各步 input 递增说明累计消耗在涨</td>
+<td>是每步请求携带的历史越来越长，7 个数是各自用量，相加才是总消耗</td>
+</tr>
+<tr>
+<td>根节点的 14.5s 和 run 的 14.5s 是同一个数</td>
+<td>前者来自 <code>turn.completed.durationMs</code>（14464），后者是墙钟差（14463）</td>
+</tr>
+</tbody>
+</table>
+<p>一句话收束：<strong>「统计」是逐条 <code>model.step.completed.usage</code> 用 <code>add()</code> 求和、逐对 <code>tool.called/completed</code> 用 <code>ts</code> 相减；「汇总」是用 <code>turn / run+parent / call / step</code> 四个键把结果挂到树的不同层级，再用 <code>turn.completed</code> 的总账校验没有漏算。</strong></p></main></body></html>

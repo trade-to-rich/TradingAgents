@@ -1,0 +1,70 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="680" viewBox="0 0 680 330" role="img" aria-label="46 行事件经五遍扫描聚合成一棵树的全局地图">
+  <title>一次请求的账：从流水账到账本</title>
+  <desc>左侧是 46 行真实事件，中间是五遍扫描，右侧是聚合后的树；底部列出四个关联键各自负责的层级。</desc>
+  <defs>
+    <marker id="arrowhead" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M2 1L8 5L2 9" fill="none" stroke="context-stroke" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+    </marker>
+  </defs>
+  <style>
+    :root {
+      --fg: #1f2328; --muted: #59636e; --border: #d0d7de;
+      --blue-bg: #ddf4ff; --blue-bd: #54aeff; --blue-fg: #0969da; --blue-sub: #0550ae;
+      --green-bg: #dafbe1; --green-bd: #4ac26b; --green-fg: #1a7f37; --green-sub: #116329;
+      --amber-bg: #fff8c5; --amber-bd: #d4a72c; --amber-fg: #7d4e00; --amber-sub: #633c01;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --fg: #e6edf3; --muted: #9198a1; --border: #3d444d;
+        --blue-bg: #122d44; --blue-bd: #388bfd; --blue-fg: #79c0ff; --blue-sub: #a5d6ff;
+        --green-bg: #12261a; --green-bd: #3fb950; --green-fg: #7ee787; --green-sub: #aff5b4;
+        --amber-bg: #2b2412; --amber-bd: #9e6a03; --amber-fg: #e3b341; --amber-sub: #f2cc60;
+      }
+    }
+    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }
+    .code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+    .th { font-size: 14px; font-weight: 500; }
+    .txs { font-size: 11px; font-weight: 400; }
+    .tree { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; font-weight: 400; }
+  </style>
+
+  <text class="th" x="40" y="30" fill="var(--fg)">一次请求的账：46 行流水账 → 一棵树</text>
+  <text class="txs" x="640" y="30" text-anchor="end" fill="var(--muted)">会话 01a25370…，轮次 t1</text>
+
+  <rect x="40" y="48" width="185" height="142" rx="8" fill="var(--blue-bg)" stroke="var(--blue-bd)" stroke-width="0.5"/>
+  <text class="th" x="54" y="72" dominant-baseline="central" fill="var(--blue-fg)">输入：46 行</text>
+  <text class="txs code" x="54" y="98" dominant-baseline="central" fill="var(--blue-sub)">7 model.step.completed</text>
+  <text class="txs code" x="54" y="120" dominant-baseline="central" fill="var(--blue-sub)">7 usage.updated</text>
+  <text class="txs code" x="54" y="142" dominant-baseline="central" fill="var(--blue-sub)">7 tool.called</text>
+  <text class="txs code" x="54" y="164" dominant-baseline="central" fill="var(--blue-sub)">5 completed / 2 failed</text>
+  <text class="txs" x="54" y="184" dominant-baseline="central" fill="var(--blue-sub)">另有逐字流、会话与轮次事件</text>
+
+  <line x1="226" y1="119" x2="245" y2="119" stroke="var(--border)" stroke-width="1.5" fill="none" marker-end="url(#arrowhead)"/>
+
+  <rect x="247" y="48" width="185" height="142" rx="8" fill="var(--green-bg)" stroke="var(--green-bd)" stroke-width="0.5"/>
+  <text class="th" x="261" y="72" dominant-baseline="central" fill="var(--green-fg)">五遍扫描</text>
+  <text class="txs" x="261" y="98" dominant-baseline="central" fill="var(--green-sub)">1 读盘 + 按 turn 分桶</text>
+  <text class="txs" x="261" y="120" dominant-baseline="central" fill="var(--green-sub)">2 agent.started 建 run</text>
+  <text class="txs" x="261" y="142" dominant-baseline="central" fill="var(--green-sub)">3 call 配对工具起止</text>
+  <text class="txs" x="261" y="164" dominant-baseline="central" fill="var(--green-sub)">4 step 锚点切步重挂</text>
+  <text class="txs" x="261" y="184" dominant-baseline="central" fill="var(--green-sub)">5 求和 + 权威值 + 渲染</text>
+
+  <line x1="433" y1="119" x2="453" y2="119" stroke="var(--border)" stroke-width="1.5" fill="none" marker-end="url(#arrowhead)"/>
+
+  <rect x="455" y="48" width="185" height="142" rx="8" fill="var(--amber-bg)" stroke="var(--amber-bd)" stroke-width="0.5"/>
+  <text class="th" x="469" y="72" dominant-baseline="central" fill="var(--amber-fg)">输出：一棵树</text>
+  <text class="tree" x="469" y="98" dominant-baseline="central" fill="var(--amber-sub)">t1  14.5s / 14.0 万</text>
+  <text class="tree" x="469" y="120" dominant-baseline="central" fill="var(--amber-sub)">└─ t1.main</text>
+  <text class="tree" x="469" y="142" dominant-baseline="central" fill="var(--amber-sub)">   ├─ step 0  1.3 万</text>
+  <text class="tree" x="469" y="164" dominant-baseline="central" fill="var(--amber-sub)">   └─ …step 6</text>
+  <text class="txs" x="469" y="184" dominant-baseline="central" fill="var(--amber-sub)">1 run / 7 步 / 7 次调用</text>
+
+  <rect x="40" y="210" width="600" height="76" rx="8" fill="var(--blue-bg)" stroke="var(--blue-bd)" stroke-width="0.5"/>
+  <text class="th" x="56" y="232" dominant-baseline="central" fill="var(--blue-fg)">四把钥匙，各管一层</text>
+  <text class="txs code" x="56" y="264" dominant-baseline="central" fill="var(--blue-sub)">turn → 分轮</text>
+  <text class="txs code" x="190" y="264" dominant-baseline="central" fill="var(--blue-sub)">run + parent → 建树</text>
+  <text class="txs code" x="352" y="264" dominant-baseline="central" fill="var(--blue-sub)">call → 配对</text>
+  <text class="txs code" x="460" y="264" dominant-baseline="central" fill="var(--blue-sub)">model.step.completed → 切步</text>
+
+  <text class="txs" x="40" y="310" dominant-baseline="central" fill="var(--muted)">统计 = 逐条 usage 求和与 ts 相减；汇总 = 用四把钥匙挂到不同层级，再与 turn.completed 对账</text>
+</svg>

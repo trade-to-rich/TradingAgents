@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="680" viewBox="0 0 680 420" role="img" aria-label="七步 usage 逐条求和并与 turn.completed 对账">
+  <title>逐条求和，再和权威总账对账</title>
+  <desc>七个 model.step.completed 各自的 input 加 output 画成条形，add() 求和得 139650，与 turn.completed.usage 的 137839 加 1811 完全一致。</desc>
+  <style>
+    :root {
+      --fg: #1f2328; --muted: #59636e; --border: #d0d7de;
+      --blue-bg: #ddf4ff; --blue-bd: #54aeff; --blue-fg: #0969da; --blue-sub: #0550ae;
+      --green-bg: #dafbe1; --green-bd: #4ac26b; --green-fg: #1a7f37; --green-sub: #116329;
+      --amber-bg: #fff8c5; --amber-bd: #d4a72c; --amber-fg: #7d4e00; --amber-sub: #633c01;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --fg: #e6edf3; --muted: #9198a1; --border: #3d444d;
+        --blue-bg: #122d44; --blue-bd: #388bfd; --blue-fg: #79c0ff; --blue-sub: #a5d6ff;
+        --green-bg: #12261a; --green-bd: #3fb950; --green-fg: #7ee787; --green-sub: #aff5b4;
+        --amber-bg: #2b2412; --amber-bd: #9e6a03; --amber-fg: #e3b341; --amber-sub: #f2cc60;
+      }
+    }
+    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }
+    .code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+    .th { font-size: 14px; font-weight: 500; }
+    .txs { font-size: 11px; font-weight: 400; }
+    .mon { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 11px; font-weight: 400; }
+  </style>
+
+  <text class="th" x="40" y="30" fill="var(--fg)">统计：7 条 usage 怎么变成 14.0 万 token</text>
+  <text class="txs" x="640" y="30" text-anchor="end" fill="var(--muted)">每条 = input + output</text>
+
+  <text class="mon" x="40" y="76" dominant-baseline="central" fill="var(--fg)">step 0</text>
+  <rect x="120" y="70" width="198" height="12" rx="3" fill="var(--blue-bg)" stroke="var(--blue-bd)" stroke-width="0.5"/>
+  <text class="mon" x="326" y="76" dominant-baseline="central" fill="var(--blue-fg)">13192</text>
+
+  <text class="mon" x="40" y="110" dominant-baseline="central" fill="var(--fg)">step 1</text>
+  <rect x="120" y="104" width="286" height="12" rx="3" fill="var(--blue-bg)" stroke="var(--blue-bd)" stroke-width="0.5"/>
+  <text class="mon" x="414" y="110" dominant-baseline="central" fill="var(--blue-fg)">19017</text>
+
+  <text class="mon" x="40" y="144" dominant-baseline="central" fill="var(--fg)">step 2</text>
+  <rect x="120" y="138" width="305" height="12" rx="3" fill="var(--blue-bg)" stroke="var(--blue-bd)" stroke-width="0.5"/>
+  <text class="mon" x="433" y="144" dominant-baseline="central" fill="var(--blue-fg)">20286</text>
+
+  <text class="mon" x="40" y="178" dominant-baseline="central" fill="var(--fg)">step 3</text>
+  <rect x="120" y="172" width="321" height="12" rx="3" fill="var(--blue-bg)" stroke="var(--blue-bd)" stroke-width="0.5"/>
+  <text class="mon" x="449" y="178" dominant-baseline="central" fill="var(--blue-fg)">21318</text>
+
+  <text class="mon" x="40" y="212" dominant-baseline="central" fill="var(--fg)">step 4</text>
+  <rect x="120" y="206" width="323" height="12" rx="3" fill="var(--blue-bg)" stroke="var(--blue-bd)" stroke-width="0.5"/>
+  <text class="mon" x="451" y="212" dominant-baseline="central" fill="var(--blue-fg)">21499</text>
+
+  <text class="mon" x="40" y="246" dominant-baseline="central" fill="var(--fg)">step 5</text>
+  <rect x="120" y="240" width="327" height="12" rx="3" fill="var(--blue-bg)" stroke="var(--blue-bd)" stroke-width="0.5"/>
+  <text class="mon" x="455" y="246" dominant-baseline="central" fill="var(--blue-fg)">21749</text>
+
+  <text class="mon" x="40" y="280" dominant-baseline="central" fill="var(--fg)">step 6</text>
+  <rect x="120" y="274" width="340" height="12" rx="3" fill="var(--blue-bg)" stroke="var(--blue-bd)" stroke-width="0.5"/>
+  <text class="mon" x="468" y="280" dominant-baseline="central" fill="var(--blue-fg)">22589</text>
+
+  <line x1="40" y1="304" x2="640" y2="304" stroke="var(--border)" stroke-width="0.5" fill="none"/>
+
+  <rect x="40" y="316" width="600" height="68" rx="8" fill="var(--green-bg)" stroke="var(--green-bd)" stroke-width="0.5"/>
+  <text class="mon" x="56" y="338" dominant-baseline="central" fill="var(--green-sub)">add() 求和：input 137839 + output 1811 = 139650</text>
+  <text class="mon" x="56" y="362" dominant-baseline="central" fill="var(--green-fg)">turn.completed.usage：137839 + 1811 = 139650    → 差 0</text>
+
+  <text class="txs" x="40" y="400" dominant-baseline="central" fill="var(--muted)">reasoning 405、cacheRead 120960 同样对得上。少发一条 step 事件，这里立刻出现差额。</text>
+</svg>

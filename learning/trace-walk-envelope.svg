@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="680" viewBox="0 0 680 390" role="img" aria-label="真实事件信封原文与四个关联字段的用途">
+  <title>信封原文与四把钥匙</title>
+  <desc>展示 seq 74 的 tool.called 事件原文，说明 seq、turn、run、event.call 各自在聚合中的用途，并解释 usage.updated 为什么被跳过。</desc>
+  <style>
+    :root {
+      --fg: #1f2328; --muted: #59636e; --border: #d0d7de;
+      --blue-bg: #ddf4ff; --blue-bd: #54aeff; --blue-fg: #0969da; --blue-sub: #0550ae;
+      --green-bg: #dafbe1; --green-bd: #4ac26b; --green-fg: #1a7f37; --green-sub: #116329;
+      --amber-bg: #fff8c5; --amber-bd: #d4a72c; --amber-fg: #7d4e00; --amber-sub: #633c01;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --fg: #e6edf3; --muted: #9198a1; --border: #3d444d;
+        --blue-bg: #122d44; --blue-bd: #388bfd; --blue-fg: #79c0ff; --blue-sub: #a5d6ff;
+        --green-bg: #12261a; --green-bd: #3fb950; --green-fg: #7ee787; --green-sub: #aff5b4;
+        --amber-bg: #2b2412; --amber-bd: #9e6a03; --amber-fg: #e3b341; --amber-sub: #f2cc60;
+      }
+    }
+    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }
+    .code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+    .th { font-size: 14px; font-weight: 500; }
+    .txs { font-size: 11px; font-weight: 400; }
+    .src { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; font-weight: 400; }
+  </style>
+
+  <text class="th" x="40" y="30" fill="var(--fg)">信封原文：seq 74 的一次工具调用</text>
+  <text class="txs" x="640" y="30" text-anchor="end" fill="var(--muted)">日志里的一行，展开成这样</text>
+
+  <rect x="40" y="48" width="600" height="116" rx="8" fill="var(--blue-bg)" stroke="var(--blue-bd)" stroke-width="0.5"/>
+  <text class="src" x="56" y="76" dominant-baseline="central" fill="var(--blue-sub)">{"v":1,"seq":74,"ts":"2026-12-08T02:16:20.730Z",</text>
+  <text class="src" x="56" y="98" dominant-baseline="central" fill="var(--blue-sub)"> "session":"01a25370…","turn":"t1","run":"t1.main",</text>
+  <text class="src" x="56" y="120" dominant-baseline="central" fill="var(--blue-sub)"> "event":{"type":"tool.called","call":"call_00_2hK0…",</text>
+  <text class="src" x="56" y="142" dominant-baseline="central" fill="var(--blue-sub)">          "name":"quote","label":"QQQ"}}</text>
+
+  <rect x="40" y="180" width="140" height="82" rx="8" fill="var(--green-bg)" stroke="var(--green-bd)" stroke-width="0.5"/>
+  <text class="th" x="52" y="202" dominant-baseline="central" fill="var(--green-fg)">seq</text>
+  <text class="txs" x="52" y="226" dominant-baseline="central" fill="var(--green-sub)">唯一的顺序权威</text>
+  <text class="txs" x="52" y="244" dominant-baseline="central" fill="var(--green-sub)">同毫秒也不乱</text>
+
+  <rect x="193" y="180" width="140" height="82" rx="8" fill="var(--green-bg)" stroke="var(--green-bd)" stroke-width="0.5"/>
+  <text class="th" x="205" y="202" dominant-baseline="central" fill="var(--green-fg)">turn</text>
+  <text class="txs" x="205" y="226" dominant-baseline="central" fill="var(--green-sub)">切成一棵棵树</text>
+  <text class="txs" x="205" y="244" dominant-baseline="central" fill="var(--green-sub)">本例只有 t1</text>
+
+  <rect x="346" y="180" width="140" height="82" rx="8" fill="var(--green-bg)" stroke="var(--green-bd)" stroke-width="0.5"/>
+  <text class="th" x="358" y="202" dominant-baseline="central" fill="var(--green-fg)">run / parent</text>
+  <text class="txs" x="358" y="226" dominant-baseline="central" fill="var(--green-sub)">挂出父子层级</text>
+  <text class="txs" x="358" y="244" dominant-baseline="central" fill="var(--green-sub)">子 agent 才用 parent</text>
+
+  <rect x="499" y="180" width="141" height="82" rx="8" fill="var(--green-bg)" stroke="var(--green-bd)" stroke-width="0.5"/>
+  <text class="th" x="511" y="202" dominant-baseline="central" fill="var(--green-fg)">event.call</text>
+  <text class="txs" x="511" y="226" dominant-baseline="central" fill="var(--green-sub)">把起止配成一次</text>
+  <text class="txs" x="511" y="244" dominant-baseline="central" fill="var(--green-sub)">并行也不串线</text>
+
+  <rect x="40" y="278" width="600" height="88" rx="8" fill="var(--amber-bg)" stroke="var(--amber-bd)" stroke-width="0.5"/>
+  <text class="th" x="56" y="300" dominant-baseline="central" fill="var(--amber-fg)">有一类事件故意不参与</text>
+  <text class="txs code" x="56" y="326" dominant-baseline="central" fill="var(--amber-sub)">usage.updated：有 turn，但没有 run</text>
+  <text class="txs" x="56" y="348" dominant-baseline="central" fill="var(--amber-sub)">累计值只有「整轮总数」一个数，拆不到 run 和 step；L1 自己逐条求和，再拿它做核对。</text>
+</svg>

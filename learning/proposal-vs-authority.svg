@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="680" viewBox="0 0 680 304" role="img" aria-label="提案与授权分离的架构边界">
+  <title>提案与授权必须分开</title>
+  <desc>左侧探索区在隔离副本中做推理、生成草稿、调用只读工具；中间是独立核验关卡；右侧提交区经幂等键、显式授权后写入真实状态。底部列出自动执行、需审批、禁止三档动作。</desc>
+  <style>
+    :root {
+      --fg: #1f2328; --muted: #59636e; --border: #d0d7de; --box: #f6f8fa;
+      --blue-bg: #ddf4ff; --blue-bd: #54aeff; --blue-fg: #0969da; --blue-sub: #0550ae;
+      --amber-bg: #fff8c5; --amber-bd: #d4a72c; --amber-fg: #7d4e00; --amber-sub: #633c01;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --fg: #e6edf3; --muted: #9198a1; --border: #3d444d; --box: #161b22;
+        --blue-bg: #122d44; --blue-bd: #388bfd; --blue-fg: #79c0ff; --blue-sub: #a5d6ff;
+        --amber-bg: #2b2412; --amber-bd: #9e6a03; --amber-fg: #e3b341; --amber-sub: #f2cc60;
+      }
+    }
+    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }
+    .code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+    .th { font-size: 14px; font-weight: 500; }
+    .txs { font-size: 11px; font-weight: 400; }
+    .arr { fill: none; stroke: var(--muted); stroke-width: 1.5; marker-end: url(#arrowhead); }
+  </style>
+  <defs>
+    <marker id="arrowhead" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M2 1L8 5L2 9" fill="none" stroke="var(--muted)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+    </marker>
+  </defs>
+
+  <text class="th" x="40" y="28" fill="var(--fg)">模型产提案，代码给授权</text>
+  <text class="txs" x="640" y="28" text-anchor="end" fill="var(--muted)">一次自信的响应，从来不是权限证明</text>
+
+  <rect x="40" y="48" width="230" height="154" rx="20" fill="var(--box)" stroke="var(--border)" stroke-width="0.5"/>
+  <text class="th" x="56" y="70" dominant-baseline="central" fill="var(--blue-fg)">探索区 · 隔离副本 / 只读</text>
+  <rect x="56" y="86" width="198" height="30" rx="6" fill="var(--blue-bg)" stroke="var(--blue-bd)" stroke-width="0.5"/>
+  <text class="txs" x="68" y="101" dominant-baseline="central" fill="var(--blue-sub)">推理与试错，不触碰真实状态</text>
+  <rect x="56" y="122" width="198" height="30" rx="6" fill="var(--blue-bg)" stroke="var(--blue-bd)" stroke-width="0.5"/>
+  <text class="txs" x="68" y="137" dominant-baseline="central" fill="var(--blue-sub)">生成可预览的草稿</text>
+  <rect x="56" y="158" width="198" height="30" rx="6" fill="var(--blue-bg)" stroke="var(--blue-bd)" stroke-width="0.5"/>
+  <text class="txs" x="68" y="173" dominant-baseline="central" fill="var(--blue-sub)">窄工具，读写分离</text>
+
+  <line class="arr" x1="270" y1="125" x2="288" y2="125"/>
+  <rect x="290" y="93" width="100" height="64" rx="8" fill="var(--amber-bg)" stroke="var(--amber-bd)" stroke-width="0.5"/>
+  <text class="th" x="340" y="115" text-anchor="middle" dominant-baseline="central" fill="var(--amber-fg)">独立核验</text>
+  <text class="txs" x="340" y="135" text-anchor="middle" dominant-baseline="central" fill="var(--amber-sub)">规则 / 格式 / 授权</text>
+  <line class="arr" x1="392" y1="125" x2="408" y2="125"/>
+
+  <rect x="410" y="48" width="230" height="154" rx="20" fill="var(--box)" stroke="var(--border)" stroke-width="0.5"/>
+  <text class="th" x="426" y="70" dominant-baseline="central" fill="var(--amber-fg)">提交区 · 真实状态</text>
+  <rect x="426" y="86" width="198" height="30" rx="6" fill="var(--amber-bg)" stroke="var(--amber-bd)" stroke-width="0.5"/>
+  <text class="txs" x="438" y="101" dominant-baseline="central" fill="var(--amber-sub)">幂等键，防重试重复副作用</text>
+  <rect x="426" y="122" width="198" height="30" rx="6" fill="var(--amber-bg)" stroke="var(--amber-bd)" stroke-width="0.5"/>
+  <text class="txs" x="438" y="137" dominant-baseline="central" fill="var(--amber-sub)">显式授权，具名审批人</text>
+  <rect x="426" y="158" width="198" height="30" rx="6" fill="var(--amber-bg)" stroke="var(--amber-bd)" stroke-width="0.5"/>
+  <text class="txs" x="438" y="173" dominant-baseline="central" fill="var(--amber-sub)">写入生效，可停止可回滚</text>
+
+  <rect x="40" y="220" width="600" height="64" rx="8" fill="var(--box)" stroke="var(--border)" stroke-width="0.5"/>
+  <text class="txs" x="56" y="240" dominant-baseline="central" fill="var(--muted)">三档动作，按风险与可逆性分</text>
+  <text class="txs" x="56" y="264" dominant-baseline="central" fill="var(--fg)">低风险可逆 → 自动执行　　不可逆 / 资金 / 删除 / 外部消息 → 人工确认　　高危 → 无论多自信都禁止</text>
+</svg>
