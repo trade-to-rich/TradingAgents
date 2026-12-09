@@ -42,6 +42,7 @@ const ARGUMENTS: Record<string, number> = {
   login: 2,
   logout: 1,
   update: 0,
+  trace: 2,
 };
 /** Flags only a question (a session or -p) reads. */
 const RUN_FLAGS = ["prompt", "limit", "json", "continue", "resume", "model", "reasoning"] as const;

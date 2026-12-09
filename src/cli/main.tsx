@@ -61,6 +61,7 @@ import {
   sessions,
   storeKey,
   sync,
+  trace,
   update,
 } from "./subcommands.js";
 import { themeFrom } from "./theme.js";
@@ -97,6 +98,7 @@ async function main(argv: string[]): Promise<number> {
       ? deleteCommand(rest[1], Boolean(values.yes), paths)
       : sessions(rest[0], paths);
   if (command === "sync") return sync(rest[0], paths);
+  if (command === "trace") return trace(rest[0], rest[1], paths);
   if (command === "update") return update(paths);
   if (command === "login") return loginChatGPT(rest[1], paths);
   if (command === "logout") return logoutChatGPT(paths);

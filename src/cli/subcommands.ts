@@ -19,6 +19,7 @@ import {
 import { APP_NAME, errorText, type HostedProvider, message, VERSION } from "../contracts/index.js";
 import { allSessions, chatgptAuth, deleteSession, SessionError, tauricSessions } from "../engine/index.js";
 import { EXIT } from "../headless/run.js";
+import { buildTrace, readSource, renderHtml, renderTree } from "../observe/trace.js";
 import { EXIT_USAGE, USAGE } from "./args.js";
 import { homePath, print, toErr, toOut } from "./output.js";
 import { hiddenLines, InputCancelledError, readHidden, readPiped } from "./secret.js";
@@ -156,6 +157,40 @@ export async function sessions(extra: string | undefined, paths: Paths): Promise
     return `${s.id}  ${when}  ${title}${s.where === "account" ? `  ${message("cli.inAccount")}` : ""}`;
   });
   return print(`${lines.join("\n")}\n\n${message("cli.continueOne", { app: APP_NAME })}`);
+}
+
+/**
+ * One task's trace. `source` is a session id, a .jsonl path, or absent (then read stdin, as
+ * `headless --jsonl` emits). `format` is tree (default), json or html.
+ */
+export async function trace(
+  source: string | undefined,
+  format: string | undefined,
+  paths: Paths,
+): Promise<number> {
+  if (format !== undefined && format !== "tree" && format !== "json" && format !== "html") {
+    toErr(`unknown trace format: ${format} (use tree, json or html)\n`);
+    return EXIT_USAGE;
+  }
+  if (source === undefined && process.stdin.isTTY) {
+    toErr(`name a session, a .jsonl file, or pipe headless --jsonl output\n\n${USAGE}\n`);
+    return EXIT_USAGE;
+  }
+  try {
+    const envelopes = await readSource(source, paths.home);
+    if (!envelopes.length) return print("(no events)");
+    const trees = buildTrace(envelopes);
+    const out =
+      format === "json"
+        ? JSON.stringify(trees, null, 2)
+        : format === "html"
+          ? renderHtml(trees)
+          : renderTree(trees);
+    return print(out);
+  } catch (error) {
+    toErr(`${message("cli.failed", { reason: errorText(error) })}\n`);
+    return 1;
+  }
 }
 
 export async function storeKey(name: string | undefined, paths: Paths): Promise<number> {
