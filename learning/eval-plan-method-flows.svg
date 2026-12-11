@@ -1,0 +1,70 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="680" viewBox="0 0 680 342" role="img" aria-label="检索对齐、置信度、LLM-as-Judge 三种主流做法的完整流程骨架">
+  <title>三种主流判据的做法流程</title>
+  <desc>检索对齐是拆声明、判蕴含、算比例；置信度是多次采样、语义聚类、算熵；LLM-as-Judge 是写 rubric、人工标注、测 TPR/TNR 再启用。三者产出分别是分数、不确定性排序、相对偏好。</desc>
+  <style>
+    :root {
+      --fg: #1f2328; --muted: #59636e; --border: #d0d7de; --soft: #f6f8fa;
+      --blue-bg: #ddf4ff; --blue-bd: #54aeff; --blue-fg: #0969da; --blue-sub: #0550ae;
+      --teal-bg: #dafbe1; --teal-bd: #4ac26b; --teal-fg: #1a7f37; --teal-sub: #116329;
+      --amber-bg: #fff8c5; --amber-bd: #d4a72c; --amber-fg: #9a6700; --amber-sub: #7d4e00;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --fg: #e6edf3; --muted: #9198a1; --border: #3d444d; --soft: #161b22;
+        --blue-bg: #122d44; --blue-bd: #388bfd; --blue-fg: #79c0ff; --blue-sub: #a5d6ff;
+        --teal-bg: #12261a; --teal-bd: #3fb950; --teal-fg: #7ee787; --teal-sub: #aff5b4;
+        --amber-bg: #3b2e12; --amber-bd: #d29922; --amber-fg: #e3b341; --amber-sub: #f0cc6b;
+      }
+    }
+    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }
+    .th { font-size: 14px; font-weight: 500; }
+    .ts { font-size: 11px; font-weight: 400; }
+    .txs { font-size: 10.5px; font-weight: 400; }
+  </style>
+
+  <text class="th" x="40" y="28" fill="var(--fg)">三种主流判据的做法流程：输入 → 步骤 → 产出</text>
+  <text class="ts" x="640" y="28" text-anchor="end" fill="var(--muted)">4.1 / 4.2 / 4.3 共用骨架</text>
+
+  <g><rect x="40" y="42" width="190" height="30" rx="8" fill="var(--blue-bg)" stroke="var(--blue-bd)" stroke-width="0.5"/>
+    <text class="th" x="54" y="62" fill="var(--blue-fg)">① 检索对齐 / RAGAS</text></g>
+  <g><rect x="245" y="42" width="190" height="30" rx="8" fill="var(--teal-bg)" stroke="var(--teal-bd)" stroke-width="0.5"/>
+    <text class="th" x="259" y="62" fill="var(--teal-fg)">② 置信度 / 语义熵</text></g>
+  <g><rect x="450" y="42" width="190" height="30" rx="8" fill="var(--amber-bg)" stroke="var(--amber-bd)" stroke-width="0.5"/>
+    <text class="th" x="464" y="62" fill="var(--amber-fg)">③ LLM-as-Judge</text></g>
+
+  <g><rect x="40" y="80" width="190" height="28" rx="6" fill="var(--soft)" stroke="var(--border)" stroke-width="0.5"/>
+    <text class="txs" x="52" y="98" fill="var(--muted)">输入 question+answer+contexts</text></g>
+  <g><rect x="245" y="80" width="190" height="28" rx="6" fill="var(--soft)" stroke="var(--border)" stroke-width="0.5"/>
+    <text class="txs" x="257" y="98" fill="var(--muted)">输入 同一 prompt，温度 &gt;0</text></g>
+  <g><rect x="450" y="80" width="190" height="28" rx="6" fill="var(--soft)" stroke="var(--border)" stroke-width="0.5"/>
+    <text class="txs" x="462" y="98" fill="var(--muted)">输入 成对答案 / 单条 trace</text></g>
+
+  <g><rect x="40" y="118" width="190" height="34" rx="6" fill="none" stroke="var(--border)" stroke-width="0.5"/>
+    <text class="txs" x="52" y="139" fill="var(--fg)">1 LLM 拆成原子声明 claims</text>
+    <rect x="40" y="158" width="190" height="34" rx="6" fill="none" stroke="var(--border)" stroke-width="0.5"/>
+    <text class="txs" x="52" y="179" fill="var(--fg)">2 逐条 LLM/NLI 判蕴含</text>
+    <rect x="40" y="198" width="190" height="34" rx="6" fill="none" stroke="var(--border)" stroke-width="0.5"/>
+    <text class="txs" x="52" y="219" fill="var(--fg)">3 被支持数 / 总声明数</text>
+    <rect x="40" y="238" width="190" height="34" rx="6" fill="var(--blue-bg)" stroke="var(--blue-bd)" stroke-width="0.5"/>
+    <text class="txs" x="52" y="259" fill="var(--blue-fg)">产出 0~1 分数 → CI 门槛</text></g>
+  <g><rect x="245" y="118" width="190" height="34" rx="6" fill="none" stroke="var(--border)" stroke-width="0.5"/>
+    <text class="txs" x="257" y="139" fill="var(--fg)">1 采 N 份答案（5~10）</text>
+    <rect x="245" y="158" width="190" height="34" rx="6" fill="none" stroke="var(--border)" stroke-width="0.5"/>
+    <text class="txs" x="257" y="179" fill="var(--fg)">2 NLI 双向蕴含做聚类</text>
+    <rect x="245" y="198" width="190" height="34" rx="6" fill="none" stroke="var(--border)" stroke-width="0.5"/>
+    <text class="txs" x="257" y="219" fill="var(--fg)">3 算簇分布熵 -Σp log p</text>
+    <rect x="245" y="238" width="190" height="34" rx="6" fill="var(--teal-bg)" stroke="var(--teal-bd)" stroke-width="0.5"/>
+    <text class="txs" x="257" y="259" fill="var(--teal-fg)">产出 不确定性 → 排序送人工</text></g>
+  <g><rect x="450" y="118" width="190" height="34" rx="6" fill="none" stroke="var(--border)" stroke-width="0.5"/>
+    <text class="txs" x="462" y="139" fill="var(--fg)">1 写 rubric：一次只判一条</text>
+    <rect x="450" y="158" width="190" height="34" rx="6" fill="none" stroke="var(--border)" stroke-width="0.5"/>
+    <text class="txs" x="462" y="179" fill="var(--fg)">2 人工标 30~50 条 PASS/FAIL</text>
+    <rect x="450" y="198" width="190" height="34" rx="6" fill="none" stroke="var(--border)" stroke-width="0.5"/>
+    <text class="txs" x="462" y="219" fill="var(--fg)">3 测 TPR/TNR，不达标改条目</text>
+    <rect x="450" y="238" width="190" height="34" rx="6" fill="var(--amber-bg)" stroke="var(--amber-bd)" stroke-width="0.5"/>
+    <text class="txs" x="462" y="259" fill="var(--amber-fg)">产出 先理由后判定 → 辅助票</text></g>
+
+  <rect x="40" y="284" width="600" height="36" rx="8" fill="var(--soft)" stroke="var(--border)" stroke-width="0.5"/>
+  <text class="ts" x="54" y="307" fill="var(--fg)">三种产出不是同一种东西：可当门槛的分数 / 只能排序的不确定性 / 只作相对比较的偏好票</text>
+  <text class="ts" x="40" y="336" fill="var(--muted)">流程看清之后才谈得上取舍：本项目只把第 ① 条换成确定性二分，②③ 都不进红线</text>
+</svg>

@@ -1,0 +1,69 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="680" viewBox="0 0 680 308" role="img" aria-label="从改动到放量的三轨门禁链与上线回流闭环">
+  <title>一条能自动跑的门禁链</title>
+  <desc>每次改动先在固定快照上跑同一批 case，A/B/C 三轨同时满足才放量；上线后抽样评测与代理信号筛出可疑样本，人工复核后回流成新 case。</desc>
+  <style>
+    :root {
+      --fg: #1f2328; --muted: #59636e; --border: #d0d7de; --soft: #f6f8fa;
+      --teal-bg: #dafbe1; --teal-bd: #4ac26b; --teal-fg: #1a7f37; --teal-sub: #116329;
+      --blue-bg: #ddf4ff; --blue-bd: #54aeff; --blue-fg: #0969da; --blue-sub: #0550ae;
+      --amber-bg: #fff8c5; --amber-bd: #d4a72c; --amber-fg: #9a6700; --amber-sub: #7d4e00;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --fg: #e6edf3; --muted: #9198a1; --border: #3d444d; --soft: #161b22;
+        --teal-bg: #12261a; --teal-bd: #3fb950; --teal-fg: #7ee787; --teal-sub: #aff5b4;
+        --blue-bg: #122d44; --blue-bd: #388bfd; --blue-fg: #79c0ff; --blue-sub: #a5d6ff;
+        --amber-bg: #3b2e12; --amber-bd: #d29922; --amber-fg: #e3b341; --amber-sub: #f0cc6b;
+      }
+    }
+    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }
+    .th { font-size: 14px; font-weight: 500; }
+    .ts { font-size: 11px; font-weight: 400; }
+    .txs { font-size: 10.5px; font-weight: 400; }
+  </style>
+
+  <text class="th" x="40" y="28" fill="var(--fg)">落地形态：一条能自动跑的门禁链</text>
+  <text class="ts" x="640" y="28" text-anchor="end" fill="var(--muted)">第五节</text>
+
+  <g><rect x="40" y="44" width="200" height="42" rx="8" fill="var(--soft)" stroke="var(--border)" stroke-width="0.5"/>
+    <text class="ts" x="140" y="62" text-anchor="middle" fill="var(--fg)">每次改 prompt / 风格 / 工具 / 模型</text>
+    <text class="txs" x="140" y="78" text-anchor="middle" fill="var(--muted)">一次只改一个变量</text></g>
+  <path d="M 244 65 L 266 65 M 260 59 L 266 65 L 260 71" fill="none" stroke="var(--muted)" stroke-width="0.8"/>
+  <g><rect x="270" y="44" width="200" height="42" rx="8" fill="var(--soft)" stroke="var(--border)" stroke-width="0.5"/>
+    <text class="ts" x="370" y="62" text-anchor="middle" fill="var(--fg)">固定快照上跑同一批 case</text>
+    <text class="txs" x="370" y="78" text-anchor="middle" fill="var(--muted)">FixtureProvider 读 JSON</text></g>
+  <path d="M 474 65 L 496 65 M 490 59 L 496 65 L 490 71" fill="none" stroke="var(--muted)" stroke-width="0.8"/>
+  <g><rect x="500" y="44" width="140" height="42" rx="8" fill="var(--soft)" stroke="var(--border)" stroke-width="0.5"/>
+    <text class="ts" x="570" y="69" text-anchor="middle" fill="var(--fg)">三轨判据 ↓</text></g>
+
+  <g><rect x="40" y="100" width="190" height="76" rx="8" fill="var(--teal-bg)" stroke="var(--teal-bd)" stroke-width="0.5"/>
+    <text class="th" x="56" y="124" fill="var(--teal-fg)">A 轨 · 及格线</text>
+    <text class="ts" x="56" y="146" fill="var(--teal-sub)">不过 = 直接失败</text>
+    <text class="txs" x="56" y="164" fill="var(--teal-sub)">引用级忠实度，零容忍</text></g>
+  <g><rect x="245" y="100" width="190" height="76" rx="8" fill="var(--blue-bg)" stroke="var(--blue-bd)" stroke-width="0.5"/>
+    <text class="th" x="261" y="124" fill="var(--blue-fg)">B 轨 · 质量检查</text>
+    <text class="ts" x="261" y="146" fill="var(--blue-sub)">断言覆盖率不低于基线</text>
+    <text class="txs" x="261" y="164" fill="var(--blue-sub)">支撑 / 反面情形 / 栏目齐全</text></g>
+  <g><rect x="450" y="100" width="190" height="76" rx="8" fill="var(--amber-bg)" stroke="var(--amber-bd)" stroke-width="0.5"/>
+    <text class="th" x="466" y="124" fill="var(--amber-fg)">C 轨 · 相对比较</text>
+    <text class="ts" x="466" y="146" fill="var(--amber-sub)">风格两两对比不退步</text>
+    <text class="txs" x="466" y="164" fill="var(--amber-sub)">到期决策看校准分布</text></g>
+
+  <rect x="40" y="186" width="600" height="30" rx="8" fill="none" stroke="var(--border)" stroke-width="0.5"/>
+  <text class="ts" x="340" y="205" text-anchor="middle" fill="var(--fg)">A 不过即失败、B 不低于基线、C 只报趋势；混成一个总分就退回「婆说婆有理」</text>
+
+  <g><rect x="40" y="228" width="190" height="48" rx="8" fill="var(--soft)" stroke="var(--border)" stroke-width="0.5"/>
+    <text class="ts" x="135" y="248" text-anchor="middle" fill="var(--fg)">上线：1% 抽样评测</text>
+    <text class="txs" x="135" y="266" text-anchor="middle" fill="var(--muted)">+ 代理信号看趋势</text></g>
+  <path d="M 234 252 L 260 252 M 254 246 L 260 252 L 254 258" fill="none" stroke="var(--muted)" stroke-width="0.8"/>
+  <g><rect x="264" y="228" width="180" height="48" rx="8" fill="var(--soft)" stroke="var(--border)" stroke-width="0.5"/>
+    <text class="ts" x="354" y="248" text-anchor="middle" fill="var(--fg)">可疑样本人工复核</text>
+    <text class="txs" x="354" y="266" text-anchor="middle" fill="var(--muted)">判分布、不看单条</text></g>
+  <path d="M 448 252 L 474 252 M 468 246 L 474 252 L 468 258" fill="none" stroke="var(--muted)" stroke-width="0.8"/>
+  <g><rect x="478" y="228" width="162" height="48" rx="8" fill="var(--soft)" stroke="var(--border)" stroke-width="0.5"/>
+    <text class="ts" x="559" y="248" text-anchor="middle" fill="var(--fg)">回流成新 case</text>
+    <text class="txs" x="559" y="266" text-anchor="middle" fill="var(--muted)">评测集越来越准</text></g>
+
+  <path d="M 559 228 L 559 218 L 30 218 L 30 65 L 40 65" fill="none" stroke="var(--muted)" stroke-width="0.8" stroke-dasharray="4 3"/>
+  <text class="ts" x="40" y="298" fill="var(--muted)">虚线是闭环：坏例子回流成下一轮回归标尺的原料</text>
+</svg>

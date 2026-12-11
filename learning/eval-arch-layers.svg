@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="680" viewBox="0 0 680 424" role="img" aria-label="评测系统四层架构与不改动的代码底座">
+  <title>评测系统架构：引擎不动，评测侧四层</title>
+  <desc>从下往上是现有引擎底座与评测侧四层：数据层、装配层、判据层、门禁层。每层标明落点目录与产出的契约对象；评测结果只读引擎产物，不回灌运行时。</desc>
+  <style>
+    :root {
+      --fg: #1f2328; --muted: #59636e; --border: #d0d7de; --soft: #f6f8fa;
+      --blue-bg: #ddf4ff; --blue-bd: #54aeff; --blue-fg: #0969da; --blue-sub: #0550ae;
+      --teal-bg: #dafbe1; --teal-bd: #4ac26b; --teal-fg: #1a7f37; --teal-sub: #116329;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --fg: #e6edf3; --muted: #9198a1; --border: #3d444d; --soft: #161b22;
+        --blue-bg: #122d44; --blue-bd: #388bfd; --blue-fg: #79c0ff; --blue-sub: #a5d6ff;
+        --teal-bg: #12261a; --teal-bd: #3fb950; --teal-fg: #7ee787; --teal-sub: #aff5b4;
+      }
+    }
+    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }
+    .th { font-size: 14px; font-weight: 500; }
+    .ts { font-size: 11px; font-weight: 400; }
+    .txs { font-size: 10.5px; font-weight: 400; }
+  </style>
+
+  <text class="th" x="40" y="28" fill="var(--fg)">评测系统架构：引擎不动，评测侧四层</text>
+  <text class="ts" x="640" y="28" text-anchor="end" fill="var(--muted)">产物向上流，判据不进运行时</text>
+
+  <g><rect x="40" y="44" width="600" height="62" rx="8" fill="var(--blue-bg)" stroke="var(--blue-bd)" stroke-width="0.5"/>
+    <text class="th" x="56" y="68" fill="var(--blue-fg)">④ 门禁层 · report / gate</text>
+    <text class="ts" x="56" y="90" fill="var(--blue-sub)">scripts/eval/report.ts · gate.ts　→　跟批准基线比，给退出码　｜　产出 SuiteReport</text></g>
+  <path d="M 340 110 L 340 122 M 334 116 L 340 122 L 346 116" fill="none" stroke="var(--muted)" stroke-width="0.8"/>
+
+  <g><rect x="40" y="126" width="600" height="62" rx="8" fill="var(--blue-bg)" stroke="var(--blue-bd)" stroke-width="0.5"/>
+    <text class="th" x="56" y="150" fill="var(--blue-fg)">③ 判据层 · 纯函数断言</text>
+    <text class="ts" x="56" y="172" fill="var(--blue-sub)">scripts/eval/assertions/{a,b,c}.ts　→　A 零容忍 / B 覆盖率 / C 两序对比　｜　产出 Verdict[]</text></g>
+  <path d="M 340 192 L 340 204 M 334 198 L 340 204 L 346 198" fill="none" stroke="var(--muted)" stroke-width="0.8"/>
+
+  <g><rect x="40" y="208" width="600" height="62" rx="8" fill="var(--blue-bg)" stroke="var(--blue-bd)" stroke-width="0.5"/>
+    <text class="th" x="56" y="232" fill="var(--blue-fg)">② 装配层 · runner + 回放</text>
+    <text class="ts" x="56" y="254" fill="var(--blue-sub)">scripts/eval/{run-case, replay, collect}.ts　→　注入 providers/today/fetch，收齐事件与 evidence　｜　产出 RunArtifact</text></g>
+  <path d="M 340 274 L 340 286 M 334 280 L 340 286 L 346 280" fill="none" stroke="var(--muted)" stroke-width="0.8"/>
+
+  <g><rect x="40" y="290" width="600" height="62" rx="8" fill="var(--blue-bg)" stroke="var(--blue-bd)" stroke-width="0.5"/>
+    <text class="th" x="56" y="314" fill="var(--blue-fg)">① 数据层 · case 集与固定快照</text>
+    <text class="ts" x="56" y="336" fill="var(--blue-sub)">eval/cases/*.json · eval/fixtures/&lt;id&gt;/　→　问题 + 可验证约束 + 按能力组织的快照　｜　产出 EvalCase</text></g>
+
+  <g><rect x="40" y="362" width="600" height="46" rx="8" fill="var(--teal-bg)" stroke="var(--teal-bd)" stroke-width="0.5"/>
+    <text class="th" x="56" y="382" fill="var(--teal-fg)">现有引擎底座（只读，不改）</text>
+    <text class="ts" x="56" y="400" fill="var(--teal-sub)">createEngine({providers, today, fetch}) · runHeadless(jsonl) · buildTrace · EvidenceStore · decisions.jsonl</text></g>
+
+  <text class="ts" x="40" y="418" fill="var(--muted)">唯一新增目录：scripts/eval/（沿用现有脚本惯例，tsconfig 零改动）与 eval/（纯数据，不参与编译）</text>
+</svg>

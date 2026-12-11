@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="680" viewBox="0 0 680 436" role="img" aria-label="事件信封的解剖：七个统一元信息字段与一个事件体">
+  <title>信封解剖：七个元信息字段 + 一个事件体</title>
+  <desc>外层信封字段由引擎统一补齐，内层 event 是 25 类事件之一、字段各不相同；call 在事件体里，不在信封上。</desc>
+  <style>
+    :root {
+      --fg: #1f2328; --muted: #59636e; --border: #d0d7de;
+      --blue-bg: #ddf4ff; --blue-bd: #54aeff; --blue-fg: #0969da; --blue-sub: #0550ae;
+      --green-bg: #dafbe1; --green-bd: #4ac26b; --green-fg: #1a7f37; --green-sub: #116329;
+      --amber-bg: #fff8c5; --amber-bd: #d4a72c; --amber-fg: #7d4e00; --amber-sub: #633c01;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --fg: #e6edf3; --muted: #9198a1; --border: #3d444d;
+        --blue-bg: #122d44; --blue-bd: #388bfd; --blue-fg: #79c0ff; --blue-sub: #a5d6ff;
+        --green-bg: #12261a; --green-bd: #3fb950; --green-fg: #7ee787; --green-sub: #aff5b4;
+        --amber-bg: #2b2412; --amber-bd: #9e6a03; --amber-fg: #e3b341; --amber-sub: #f2cc60;
+      }
+    }
+    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }
+    .code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+    .th { font-size: 14px; font-weight: 500; }
+    .txs { font-size: 11px; font-weight: 400; }
+    .src { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; font-weight: 400; }
+  </style>
+
+  <text class="th" x="40" y="30" fill="var(--fg)">一个信封 = 统一元信息 + 一个事件体</text>
+  <text class="txs" x="640" y="30" text-anchor="end" fill="var(--muted)">events.ts:267-283 · EventEnvelope</text>
+
+  <rect x="40" y="48" width="600" height="250" rx="8" fill="var(--blue-bg)" stroke="var(--blue-bd)" stroke-width="0.5"/>
+  <text class="th" x="56" y="72" dominant-baseline="central" fill="var(--blue-fg)">信封 envelope · 引擎统一补上的 7 个字段</text>
+
+  <text class="src" x="60" y="102" dominant-baseline="central" fill="var(--blue-sub)">v</text>
+  <text class="txs" x="112" y="102" dominant-baseline="central" fill="var(--blue-sub)">协议版本，当前 1</text>
+  <text class="src" x="350" y="102" dominant-baseline="central" fill="var(--blue-sub)">turn</text>
+  <text class="txs" x="410" y="102" dominant-baseline="central" fill="var(--blue-sub)">轮次 id（可选），分桶用</text>
+
+  <text class="src" x="60" y="130" dominant-baseline="central" fill="var(--blue-sub)">seq</text>
+  <text class="txs" x="112" y="130" dominant-baseline="central" fill="var(--blue-sub)">全局递增序号，顺序权威</text>
+  <text class="src" x="350" y="130" dominant-baseline="central" fill="var(--blue-sub)">run</text>
+  <text class="txs" x="410" y="130" dominant-baseline="central" fill="var(--blue-sub)">运行 id（可选），归属用</text>
+
+  <text class="src" x="60" y="158" dominant-baseline="central" fill="var(--blue-sub)">ts</text>
+  <text class="txs" x="112" y="158" dominant-baseline="central" fill="var(--blue-sub)">ISO 时间，墙钟耗时靠它</text>
+  <text class="src" x="350" y="158" dominant-baseline="central" fill="var(--blue-sub)">parent</text>
+  <text class="txs" x="410" y="158" dominant-baseline="central" fill="var(--blue-sub)">父 run id（可选），挂树用</text>
+
+  <text class="src" x="60" y="186" dominant-baseline="central" fill="var(--blue-sub)">session</text>
+  <text class="txs" x="112" y="186" dominant-baseline="central" fill="var(--blue-sub)">会话 id，指向那个 .jsonl</text>
+  <text class="txs" x="350" y="186" dominant-baseline="central" fill="var(--blue-sub)">后 3 个可缺省：轮次级事件就没有 run</text>
+
+  <rect x="60" y="210" width="560" height="72" rx="8" fill="var(--green-bg)" stroke="var(--green-bd)" stroke-width="0.5"/>
+  <text class="th" x="76" y="234" dominant-baseline="central" fill="var(--green-fg)">event · 事件体</text>
+  <text class="src" x="76" y="258" dominant-baseline="central" fill="var(--green-sub)">{ "type":"tool.called", "call":"call_00_…", "name":"quote", "label":"QQQ" }</text>
+  <text class="txs" x="76" y="274" dominant-baseline="central" fill="var(--green-sub)">25 类事件之一，字段各不相同 —— call 在事件体里，不在信封上</text>
+
+  <rect x="40" y="316" width="600" height="100" rx="8" fill="var(--amber-bg)" stroke="var(--amber-bd)" stroke-width="0.5"/>
+  <text class="th" x="56" y="338" dominant-baseline="central" fill="var(--amber-fg)">谁贴的信封 · 怎么读回来</text>
+  <text class="txs" x="56" y="362" dominant-baseline="central" fill="var(--amber-sub)">engine.ts:298 envelope() 统一补；emitTurn 不带 run/parent，emitFor(run, parent, event) 带。</text>
+  <text class="txs" x="56" y="382" dominant-baseline="central" fill="var(--amber-sub)">parseEnvelope()：先宽松校验信封 → 未知事件类型跳过 → 已知类型再严格校验事件体。</text>
+  <text class="txs" x="56" y="402" dominant-baseline="central" fill="var(--amber-sub)">落盘是 {kind:"event", envelope}；headless --jsonl 每行一个裸信封。</text>
+</svg>

@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="680" viewBox="0 0 680 356" role="img" aria-label="行业信封是控制面，payload 是数据面">
+  <title>行业信封代表什么</title>
+  <desc>信封承载身份、类型、时间、来源、关联、顺序、追踪七类控制信息，让基础设施不读 payload 也能路由、去重、排序、追踪、演进与审计。</desc>
+  <style>
+    :root {
+      --fg: #1f2328; --muted: #59636e; --border: #d0d7de; --card: #ffffff;
+      --blue-bg: #ddf4ff; --blue-bd: #54aeff; --blue-fg: #0969da; --blue-sub: #0550ae;
+      --teal-bg: #dafbe1; --teal-bd: #4ac26b; --teal-fg: #1a7f37; --teal-sub: #116329;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --fg: #e6edf3; --muted: #9198a1; --border: #3d444d; --card: #0d1117;
+        --blue-bg: #122d44; --blue-bd: #388bfd; --blue-fg: #79c0ff; --blue-sub: #a5d6ff;
+        --teal-bg: #12261a; --teal-bd: #3fb950; --teal-fg: #7ee787; --teal-sub: #aff5b4;
+      }
+    }
+    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }
+    .code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+    .th { font-size: 14px; font-weight: 500; }
+    .txs { font-size: 11px; font-weight: 400; }
+    .src { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; font-weight: 400; }
+  </style>
+
+  <rect x="40" y="40" width="300" height="270" rx="20" fill="var(--blue-bg)" stroke="var(--blue-bd)" stroke-width="0.5"/>
+  <text class="th" x="56" y="64" dominant-baseline="central" fill="var(--blue-fg)">信封 envelope · 控制面</text>
+  <text class="src" x="56" y="92" dominant-baseline="central" fill="var(--blue-sub)">id / MessageId    这次消息的身份证</text>
+  <text class="src" x="56" y="116" dominant-baseline="central" fill="var(--blue-sub)">type + version    是什么、按哪版解析</text>
+  <text class="src" x="56" y="140" dominant-baseline="central" fill="var(--blue-sub)">time              什么时候发生</text>
+  <text class="src" x="56" y="164" dominant-baseline="central" fill="var(--blue-sub)">source            谁发出的</text>
+  <text class="src" x="56" y="188" dominant-baseline="central" fill="var(--blue-sub)">correlation       属于哪个请求、谁引起的</text>
+  <text class="src" x="56" y="212" dominant-baseline="central" fill="var(--blue-sub)">seq / key         顺序与分区</text>
+  <text class="src" x="56" y="236" dominant-baseline="central" fill="var(--blue-sub)">traceparent       跨服务追踪</text>
+  <rect x="56" y="258" width="268" height="36" rx="8" fill="var(--teal-bg)" stroke="var(--teal-bd)" stroke-width="0.5"/>
+  <text class="txs" x="68" y="276" dominant-baseline="central" fill="var(--teal-sub)">payload · 业务事实，中间件不读</text>
+
+  <rect x="370" y="40" width="270" height="270" rx="20" fill="var(--card)" stroke="var(--border)" stroke-width="0.5"/>
+  <text class="th" x="386" y="64" dominant-baseline="central" fill="var(--fg)">不拆信也能做到</text>
+  <text class="txs" x="386" y="98" dominant-baseline="central" fill="var(--muted)">路由 / 订阅 → 只看 type</text>
+  <text class="txs" x="386" y="130" dominant-baseline="central" fill="var(--muted)">去重 / 幂等 → 只看 id</text>
+  <text class="txs" x="386" y="162" dominant-baseline="central" fill="var(--muted)">排序 / 分区 → 只看 seq + key</text>
+  <text class="txs" x="386" y="194" dominant-baseline="central" fill="var(--muted)">追踪 / 归因 → 只看 correlation</text>
+  <text class="txs" x="386" y="226" dominant-baseline="central" fill="var(--muted)">版本演进 → 只看 version</text>
+  <text class="txs" x="386" y="258" dominant-baseline="central" fill="var(--muted)">审计 / 重放 → 只看 time + seq</text>
+
+  <text class="txs" x="40" y="336" dominant-baseline="central" fill="var(--muted)">字段不必齐全，按场景裁剪；关键是「控制信息」和「业务内容」分家</text>
+</svg>

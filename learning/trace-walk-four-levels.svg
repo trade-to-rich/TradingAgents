@@ -1,0 +1,67 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="680" viewBox="0 0 680 482" role="img" aria-label="从会话到工具调用的五个层级与四个关联键">
+  <title>四个层级与四把钥匙的对应关系</title>
+  <desc>session 是一整个会话、turn 是其中一次提问、run 是一次 agent 运行、step 是一次模型请求及其工具调用、call 是一次工具调用；parent 是关系不是层级。</desc>
+  <style>
+    :root {
+      --fg: #1f2328; --muted: #59636e; --border: #d0d7de;
+      --gray-bg: #f6f8fa; --gray-bd: #d0d7de; --gray-fg: #59636e; --gray-sub: #59636e;
+      --blue-bg: #ddf4ff; --blue-bd: #54aeff; --blue-fg: #0969da; --blue-sub: #0550ae;
+      --green-bg: #dafbe1; --green-bd: #4ac26b; --green-fg: #1a7f37; --green-sub: #116329;
+      --amber-bg: #fff8c5; --amber-bd: #d4a72c; --amber-fg: #7d4e00; --amber-sub: #633c01;
+      --purple-bg: #fbefff; --purple-bd: #bc8cff; --purple-fg: #8250df; --purple-sub: #6639ba;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --fg: #e6edf3; --muted: #9198a1; --border: #3d444d;
+        --gray-bg: #161b22; --gray-bd: #3d444d; --gray-fg: #9198a1; --gray-sub: #9198a1;
+        --blue-bg: #122d44; --blue-bd: #388bfd; --blue-fg: #79c0ff; --blue-sub: #a5d6ff;
+        --green-bg: #12261a; --green-bd: #3fb950; --green-fg: #7ee787; --green-sub: #aff5b4;
+        --amber-bg: #2b2412; --amber-bd: #9e6a03; --amber-fg: #e3b341; --amber-sub: #f2cc60;
+        --purple-bg: #271a36; --purple-bd: #bc8cff; --purple-fg: #d2a8ff; --purple-sub: #e6ccff;
+      }
+    }
+    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }
+    .code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+    .th { font-size: 14px; font-weight: 500; }
+    .txs { font-size: 11px; font-weight: 400; }
+    .src { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; font-weight: 400; }
+  </style>
+
+  <text class="th" x="40" y="30" fill="var(--fg)">一次请求里，从外到内的五个层级</text>
+  <text class="txs" x="640" y="30" text-anchor="end" fill="var(--muted)">右侧是该层的钥匙与真实基数</text>
+
+  <rect x="40" y="48" width="360" height="56" rx="8" fill="var(--gray-bg)" stroke="var(--gray-bd)" stroke-width="0.5"/>
+  <text class="th" x="56" y="70" dominant-baseline="central" fill="var(--gray-fg)">session</text>
+  <text class="txs" x="56" y="90" dominant-baseline="central" fill="var(--gray-sub)">一整个会话，一个 .jsonl 文件，不进树</text>
+  <text class="src" x="424" y="70" dominant-baseline="central" fill="var(--fg)">session</text>
+  <text class="txs" x="424" y="90" dominant-baseline="central" fill="var(--muted)">1 个文件 · 信封字段</text>
+
+  <rect x="60" y="112" width="340" height="56" rx="8" fill="var(--blue-bg)" stroke="var(--blue-bd)" stroke-width="0.5"/>
+  <text class="th" x="76" y="134" dominant-baseline="central" fill="var(--blue-fg)">turn · 树的根</text>
+  <text class="txs" x="76" y="154" dominant-baseline="central" fill="var(--blue-sub)">其中一次提问，一次 ask()，不是整个会话</text>
+  <text class="src" x="424" y="134" dominant-baseline="central" fill="var(--fg)">turn</text>
+  <text class="txs" x="424" y="154" dominant-baseline="central" fill="var(--muted)">本例 1 轮（t1）· 分桶键</text>
+
+  <rect x="80" y="176" width="320" height="56" rx="8" fill="var(--green-bg)" stroke="var(--green-bd)" stroke-width="0.5"/>
+  <text class="th" x="96" y="198" dominant-baseline="central" fill="var(--green-fg)">run</text>
+  <text class="txs" x="96" y="218" dominant-baseline="central" fill="var(--green-sub)">一次 agent 运行，一个独立主循环与上下文</text>
+  <text class="src" x="424" y="198" dominant-baseline="central" fill="var(--fg)">run + parent</text>
+  <text class="txs" x="424" y="218" dominant-baseline="central" fill="var(--muted)">本例 1 · 5 轮日志 13</text>
+
+  <rect x="100" y="240" width="300" height="56" rx="8" fill="var(--amber-bg)" stroke="var(--amber-bd)" stroke-width="0.5"/>
+  <text class="th" x="116" y="262" dominant-baseline="central" fill="var(--amber-fg)">step</text>
+  <text class="txs" x="116" y="282" dominant-baseline="central" fill="var(--amber-sub)">一次模型请求 + 它提出的工具调用</text>
+  <text class="src" x="424" y="262" dominant-baseline="central" fill="var(--fg)">model.step.completed</text>
+  <text class="txs" x="424" y="282" dominant-baseline="central" fill="var(--muted)">本例 7 步（0–6）· 锚点</text>
+
+  <rect x="120" y="304" width="280" height="56" rx="8" fill="var(--purple-bg)" stroke="var(--purple-bd)" stroke-width="0.5"/>
+  <text class="th" x="136" y="326" dominant-baseline="central" fill="var(--purple-fg)">call · 树的叶子</text>
+  <text class="txs" x="136" y="346" dominant-baseline="central" fill="var(--purple-sub)">一次工具调用，头尾是两条事件</text>
+  <text class="src" x="424" y="326" dominant-baseline="central" fill="var(--fg)">event.call</text>
+  <text class="txs" x="424" y="346" dominant-baseline="central" fill="var(--muted)">本例 7 次 · 事件体字段</text>
+
+  <rect x="40" y="382" width="600" height="80" rx="8" fill="var(--gray-bg)" stroke="var(--gray-bd)" stroke-width="0.5"/>
+  <text class="th" x="56" y="404" dominant-baseline="central" fill="var(--fg)">两处最容易错位</text>
+  <text class="txs" x="56" y="428" dominant-baseline="central" fill="var(--muted)">turn ≠ session：一个会话可以有 t1、t2、t3… 多轮，trace 每轮出一棵树。</text>
+  <text class="txs" x="56" y="448" dominant-baseline="central" fill="var(--muted)">parent 不是第五个层级，它只是把 run 挂到父 run 的关系指针。</text>
+</svg>

@@ -1,0 +1,69 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="680" viewBox="0 0 680 372" role="img" aria-label="一个 case 从契约到判据的数据流">
+  <title>一个 case 从契约到判据的数据流</title>
+  <desc>EvalCase 带固定快照、时钟和回放进入 run-case，经 Session 与 runHeadless 产出事件流和会话文件；collect 拼成 RunArtifact；A/B/C 断言产出 Verdict；report 与 gate 汇总成 SuiteReport。判据不回灌运行时。</desc>
+  <style>
+    :root {
+      --fg: #1f2328; --muted: #59636e; --border: #d0d7de; --soft: #f6f8fa;
+      --blue-bg: #ddf4ff; --blue-bd: #54aeff; --blue-fg: #0969da; --blue-sub: #0550ae;
+      --teal-bg: #dafbe1; --teal-bd: #4ac26b; --teal-fg: #1a7f37; --teal-sub: #116329;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --fg: #e6edf3; --muted: #9198a1; --border: #3d444d; --soft: #161b22;
+        --blue-bg: #122d44; --blue-bd: #388bfd; --blue-fg: #79c0ff; --blue-sub: #a5d6ff;
+        --teal-bg: #12261a; --teal-bd: #3fb950; --teal-fg: #7ee787; --teal-sub: #aff5b4;
+      }
+    }
+    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }
+    .th { font-size: 14px; font-weight: 500; }
+    .ts { font-size: 11px; font-weight: 400; }
+    .txs { font-size: 10.5px; font-weight: 400; }
+  </style>
+
+  <text class="th" x="40" y="28" fill="var(--fg)">一个 case 的完整数据流</text>
+  <text class="ts" x="640" y="28" text-anchor="end" fill="var(--muted)">判据只读产物，不回灌运行时</text>
+
+  <g><rect x="40" y="44" width="180" height="64" rx="8" fill="var(--teal-bg)" stroke="var(--teal-bd)" stroke-width="0.5"/>
+    <text class="th" x="56" y="68" fill="var(--teal-fg)">① EvalCase</text>
+    <text class="ts" x="56" y="88" fill="var(--teal-sub)">question · today</text>
+    <text class="ts" x="56" y="102" fill="var(--teal-sub)">fixture · replay · constraints</text></g>
+  <path d="M 224 76 L 246 76 M 240 70 L 246 76 L 240 82" fill="none" stroke="var(--muted)" stroke-width="0.8"/>
+
+  <g><rect x="250" y="44" width="180" height="64" rx="8" fill="var(--blue-bg)" stroke="var(--blue-bd)" stroke-width="0.5"/>
+    <text class="th" x="266" y="68" fill="var(--blue-fg)">② run-case.ts</text>
+    <text class="ts" x="266" y="88" fill="var(--blue-sub)">Session.start → createEngine</text>
+    <text class="ts" x="266" y="102" fill="var(--blue-sub)">FixtureProvider · replay fetch</text></g>
+  <path d="M 434 76 L 456 76 M 450 70 L 456 76 L 450 82" fill="none" stroke="var(--muted)" stroke-width="0.8"/>
+
+  <g><rect x="460" y="44" width="180" height="64" rx="8" fill="var(--blue-bg)" stroke="var(--blue-bd)" stroke-width="0.5"/>
+    <text class="th" x="476" y="68" fill="var(--blue-fg)">③ 两处落盘</text>
+    <text class="ts" x="476" y="88" fill="var(--blue-sub)">headless stream · *.jsonl</text>
+    <text class="ts" x="476" y="102" fill="var(--blue-sub)">session file · evidence</text></g>
+
+  <path d="M 550 112 L 550 138 M 544 132 L 550 138 L 556 132" fill="none" stroke="var(--muted)" stroke-width="0.8"/>
+
+  <g><rect x="460" y="142" width="180" height="64" rx="8" fill="var(--blue-bg)" stroke="var(--blue-bd)" stroke-width="0.5"/>
+    <text class="th" x="476" y="166" fill="var(--blue-fg)">④ collect.ts</text>
+    <text class="ts" x="476" y="186" fill="var(--blue-sub)">restoreEvidence + parseJsonl</text>
+    <text class="ts" x="476" y="200" fill="var(--blue-sub)">buildTrace → RunArtifact</text></g>
+  <path d="M 454 174 L 432 174 M 438 168 L 432 174 L 438 180" fill="none" stroke="var(--muted)" stroke-width="0.8"/>
+
+  <g><rect x="250" y="142" width="180" height="64" rx="8" fill="var(--blue-bg)" stroke="var(--blue-bd)" stroke-width="0.5"/>
+    <text class="th" x="266" y="166" fill="var(--blue-fg)">⑤ assertions</text>
+    <text class="ts" x="266" y="186" fill="var(--blue-sub)">a-track · b-track · c-track</text>
+    <text class="ts" x="266" y="200" fill="var(--blue-sub)">RunArtifact → Verdict[]</text></g>
+  <path d="M 244 174 L 222 174 M 228 168 L 222 174 L 228 180" fill="none" stroke="var(--muted)" stroke-width="0.8"/>
+
+  <g><rect x="40" y="142" width="180" height="64" rx="8" fill="var(--teal-bg)" stroke="var(--teal-bd)" stroke-width="0.5"/>
+    <text class="th" x="56" y="166" fill="var(--teal-fg)">⑥ report / gate</text>
+    <text class="ts" x="56" y="186" fill="var(--teal-sub)">比基线 → SuiteReport</text>
+    <text class="ts" x="56" y="200" fill="var(--teal-sub)">A 不过即退出 1</text></g>
+
+  <g><rect x="40" y="238" width="600" height="92" rx="8" fill="var(--soft)" stroke="var(--border)" stroke-width="0.5"/>
+    <text class="th" x="56" y="262" fill="var(--fg)">三个固定变量</text>
+    <text class="ts" x="56" y="286" fill="var(--muted)">providers：快照未命中抛 no_data，router 不回退　｜　today：固定 asOf 与到期</text>
+    <text class="ts" x="56" y="308" fill="var(--muted)">fetch：请求哈希命中回放；不命中即失败，绝不静默联网重取</text>
+    <text class="txs" x="56" y="326" fill="var(--muted)">home 指向临时目录：sessions / memory / decisions.jsonl 都不污染真实用户目录</text></g>
+
+  <text class="ts" x="40" y="356" fill="var(--muted)">runner 不知道对错，assertion 不知道怎么跑，gate 不知道怎么判：三者只认数据契约。</text>
+</svg>

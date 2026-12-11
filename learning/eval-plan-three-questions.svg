@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="680" viewBox="0 0 680 262" role="img" aria-label="评测的三个问题：数据有没有用对、输出符不符合规范、方向性承诺的长期校准">
+  <title>三层评测：数据、规范、校准</title>
+  <desc>第一层答案与工具原值比对，二分零容忍，当场可判；第二层答案与 OUTPUT_STYLE 比对，断言不低于基线，当场可判；第三层承诺与事后表现比对，分布只报趋势，需要等待市场。</desc>
+  <style>
+    :root {
+      --fg: #1f2328; --muted: #59636e; --border: #d0d7de; --soft: #f6f8fa;
+      --blue-bg: #ddf4ff; --blue-bd: #54aeff; --blue-fg: #0969da;
+      --teal-bg: #dafbe1; --teal-bd: #4ac26b; --teal-fg: #1a7f37;
+      --amber-bg: #fff8c5; --amber-bd: #d4a72c; --amber-fg: #9a6700;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --fg: #e6edf3; --muted: #9198a1; --border: #3d444d; --soft: #161b22;
+        --blue-bg: #122d44; --blue-bd: #388bfd; --blue-fg: #79c0ff;
+        --teal-bg: #12261a; --teal-bd: #3fb950; --teal-fg: #7ee787;
+        --amber-bg: #3b2e12; --amber-bd: #d29922; --amber-fg: #e3b341;
+      }
+    }
+    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }
+    .th { font-size: 14px; font-weight: 500; }
+    .ts { font-size: 11px; font-weight: 400; }
+    .txs { font-size: 10.5px; font-weight: 400; }
+  </style>
+
+  <text class="th" x="40" y="28" fill="var(--fg)">三层评测：数据、规范、校准</text>
+  <text class="ts" x="640" y="28" text-anchor="end" fill="var(--muted)">第一章</text>
+
+  <g><rect x="40" y="42" width="190" height="30" rx="8" fill="var(--blue-bg)" stroke="var(--blue-bd)" stroke-width="0.5"/>
+    <text class="th" x="54" y="62" fill="var(--blue-fg)">① 数据有没有用对</text></g>
+  <g><rect x="245" y="42" width="190" height="30" rx="8" fill="var(--teal-bg)" stroke="var(--teal-bd)" stroke-width="0.5"/>
+    <text class="th" x="259" y="62" fill="var(--teal-fg)">② 输出符不符合规范</text></g>
+  <g><rect x="450" y="42" width="190" height="30" rx="8" fill="var(--amber-bg)" stroke="var(--amber-bd)" stroke-width="0.5"/>
+    <text class="th" x="464" y="62" fill="var(--amber-fg)">③ 方向承诺的校准</text></g>
+
+  <g><rect x="40" y="82" width="190" height="82" rx="8" fill="none" stroke="var(--border)" stroke-width="0.5"/>
+    <text class="txs" x="54" y="104" fill="var(--muted)">比什么</text>
+    <text class="ts" x="54" y="124" fill="var(--fg)">答案 ↔ 工具原值</text>
+    <text class="txs" x="54" y="148" fill="var(--muted)">判据：二分 · 零容忍</text></g>
+  <g><rect x="245" y="82" width="190" height="82" rx="8" fill="none" stroke="var(--border)" stroke-width="0.5"/>
+    <text class="txs" x="259" y="104" fill="var(--muted)">比什么</text>
+    <text class="ts" x="259" y="124" fill="var(--fg)">答案 ↔ OUTPUT_STYLE</text>
+    <text class="txs" x="259" y="148" fill="var(--muted)">判据：断言 · 不低于基线</text></g>
+  <g><rect x="450" y="82" width="190" height="82" rx="8" fill="none" stroke="var(--border)" stroke-width="0.5"/>
+    <text class="txs" x="464" y="104" fill="var(--muted)">比什么</text>
+    <text class="ts" x="464" y="124" fill="var(--fg)">承诺 ↔ 事后表现</text>
+    <text class="txs" x="464" y="148" fill="var(--muted)">判据：分布 · 只报趋势</text></g>
+
+  <g><rect x="40" y="172" width="190" height="34" rx="6" fill="var(--blue-bg)" stroke="var(--blue-bd)" stroke-width="0.5"/>
+    <text class="ts" x="54" y="194" fill="var(--blue-fg)">能当场判 · A 轨</text></g>
+  <g><rect x="245" y="172" width="190" height="34" rx="6" fill="var(--teal-bg)" stroke="var(--teal-bd)" stroke-width="0.5"/>
+    <text class="ts" x="259" y="194" fill="var(--teal-fg)">能当场判 · B 轨</text></g>
+  <g><rect x="450" y="172" width="190" height="34" rx="6" fill="var(--amber-bg)" stroke="var(--amber-bd)" stroke-width="0.5"/>
+    <text class="ts" x="464" y="194" fill="var(--amber-fg)">不能 · 要等市场</text></g>
+
+  <rect x="40" y="218" width="600" height="26" rx="6" fill="var(--soft)" stroke="var(--border)" stroke-width="0.5"/>
+  <text class="ts" x="340" y="236" text-anchor="middle" fill="var(--fg)">能核对的别打分；不能核对的才比较；比较只报趋势，不守红线</text>
+</svg>

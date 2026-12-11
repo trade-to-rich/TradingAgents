@@ -1,0 +1,67 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="680" viewBox="0 0 680 424" role="img" aria-label="三种业界主流判据在本项目逻辑下的判定与落点">
+  <title>行业对照：主流做法放到这套逻辑里还成立吗</title>
+  <desc>检索对齐方向采用但实现降级为引用级忠实度；置信度降级为在线抽样排序器；LLM-as-Judge 与 C 轨同向但缺人工校准；correctness 类指标明确不采用。</desc>
+  <style>
+    :root {
+      --fg: #1f2328; --muted: #59636e; --border: #d0d7de;
+      --blue-bg: #ddf4ff; --blue-bd: #54aeff; --blue-fg: #0969da; --blue-sub: #0550ae;
+      --teal-bg: #dafbe1; --teal-bd: #4ac26b; --teal-fg: #1a7f37; --teal-sub: #116329;
+      --coral-bg: #ffebe9; --coral-bd: #ff8182; --coral-fg: #cf222e; --coral-sub: #a40e26;
+      --amber-bg: #fff8c5; --amber-bd: #d4a72c; --amber-fg: #9a6700; --amber-sub: #7d4e00;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --fg: #e6edf3; --muted: #9198a1; --border: #3d444d;
+        --blue-bg: #122d44; --blue-bd: #388bfd; --blue-fg: #79c0ff; --blue-sub: #a5d6ff;
+        --teal-bg: #12261a; --teal-bd: #3fb950; --teal-fg: #7ee787; --teal-sub: #aff5b4;
+        --coral-bg: #3b181a; --coral-bd: #f85149; --coral-fg: #ff7b72; --coral-sub: #ffa198;
+        --amber-bg: #3b2e12; --amber-bd: #d29922; --amber-fg: #e3b341; --amber-sub: #f0cc6b;
+      }
+    }
+    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }
+    .th { font-size: 14px; font-weight: 500; }
+    .ts { font-size: 11px; font-weight: 400; }
+    .txs { font-size: 10.5px; font-weight: 400; }
+  </style>
+
+  <text class="th" x="40" y="28" fill="var(--fg)">三种主流判据：不是「都上」，是逐个判是否成立</text>
+  <text class="ts" x="640" y="28" text-anchor="end" fill="var(--muted)">第四节</text>
+  <text class="ts" x="40" y="50" fill="var(--muted)">左：业界怎么做 + 已知局限</text>
+  <text class="ts" x="366" y="50" fill="var(--muted)">右：本逻辑下的判定 + 落到解法顺序哪一步</text>
+
+  <g><rect x="40" y="60" width="290" height="84" rx="8" fill="none" stroke="var(--border)" stroke-width="0.5"/>
+    <text class="th" x="54" y="84" fill="var(--fg)">检索对齐 / faithfulness</text>
+    <text class="ts" x="54" y="106" fill="var(--muted)">RAGAS：LLM 拆声明 + 逐条判蕴含</text>
+    <text class="txs" x="54" y="126" fill="var(--muted)">局限：中间步骤会错 · 口径不可比 · 只证忠于材料</text></g>
+  <path d="M 334 102 L 358 102 M 352 96 L 358 102 L 352 108" fill="none" stroke="var(--muted)" stroke-width="0.8"/>
+  <g><rect x="366" y="60" width="274" height="84" rx="8" fill="var(--teal-bg)" stroke="var(--teal-bd)" stroke-width="0.5"/>
+    <text class="th" x="380" y="84" fill="var(--teal-fg)">方向采用 · 实现降级</text>
+    <text class="ts" x="380" y="106" fill="var(--teal-sub)">引用级忠实度：[eN] 查原值，纯程序二分</text>
+    <text class="ts" x="380" y="126" fill="var(--teal-sub)">落到 ① A 轨（回归红线，零容忍）</text></g>
+
+  <g><rect x="40" y="154" width="290" height="84" rx="8" fill="none" stroke="var(--border)" stroke-width="0.5"/>
+    <text class="th" x="54" y="178" fill="var(--fg)">置信度 / 语义熵</text>
+    <text class="ts" x="54" y="200" fill="var(--muted)">logprobs → 自洽性采样 → 语义熵</text>
+    <text class="txs" x="54" y="220" fill="var(--muted)">局限：过度自信 · 概率常拿不到 · 采样 ×5–10</text></g>
+  <path d="M 334 196 L 358 196 M 352 190 L 358 196 L 352 202" fill="none" stroke="var(--muted)" stroke-width="0.8"/>
+  <g><rect x="366" y="154" width="274" height="84" rx="8" fill="var(--blue-bg)" stroke="var(--blue-bd)" stroke-width="0.5"/>
+    <text class="th" x="380" y="178" fill="var(--blue-fg)">只成立一半 · 降级为排序器</text>
+    <text class="ts" x="380" y="200" fill="var(--blue-sub)">不进任何判据轨，不改模型客户端</text>
+    <text class="ts" x="380" y="220" fill="var(--blue-sub)">落到 ④ 在线抽样复核（挑重点查）</text></g>
+
+  <g><rect x="40" y="248" width="290" height="84" rx="8" fill="none" stroke="var(--border)" stroke-width="0.5"/>
+    <text class="th" x="54" y="272" fill="var(--fg)">LLM-as-Judge</text>
+    <text class="ts" x="54" y="294" fill="var(--muted)">pairwise + 二分 PASS/FAIL + 人工校准</text>
+    <text class="txs" x="54" y="314" fill="var(--muted)">局限：位置 / 冗长 / 自我增强偏差</text></g>
+  <path d="M 334 290 L 358 290 M 352 284 L 358 290 L 352 296" fill="none" stroke="var(--muted)" stroke-width="0.8"/>
+  <g><rect x="366" y="248" width="274" height="84" rx="8" fill="var(--amber-bg)" stroke="var(--amber-bd)" stroke-width="0.5"/>
+    <text class="th" x="380" y="272" fill="var(--amber-fg)">C 轨同向 · 但缺人工校准</text>
+    <text class="ts" x="380" y="294" fill="var(--amber-sub)">两序都跑 · 禁 1–5 分 · 禁同源模型</text>
+    <text class="ts" x="380" y="314" fill="var(--amber-sub)">落到 ⑤ 风格对比 + ④ 回流</text></g>
+
+  <rect x="40" y="346" width="600" height="46" rx="8" fill="var(--coral-bg)" stroke="var(--coral-bd)" stroke-width="0.5"/>
+  <text class="th" x="54" y="366" fill="var(--coral-fg)">明确不采用：correctness / 参考答案类指标</text>
+  <text class="ts" x="54" y="384" fill="var(--coral-sub)">无标准答案 · 裁判有知识截止 · 前瞻金融数据，算不出有意义的数</text>
+
+  <text class="ts" x="40" y="412" fill="var(--muted)">对照后的净改动：A 轨正名为引用级忠实度门禁；C 轨加三条约束并与回流合并；解法顺序不变</text>
+</svg>

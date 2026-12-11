@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="680" viewBox="0 0 680 262" role="img" aria-label="嵌套式、分离式、帧式三种封装形态">
+  <title>三种封装形态</title>
+  <desc>嵌套式把 envelope 与 payload 放在同一个对象里；分离式把 attributes 放传输头、payload 放 body；帧式用固定 schema 的二进制帧承载 bytes payload。</desc>
+  <style>
+    :root {
+      --fg: #1f2328; --muted: #59636e; --border: #d0d7de;
+      --blue-bg: #ddf4ff; --blue-bd: #54aeff; --blue-fg: #0969da; --blue-sub: #0550ae;
+      --teal-bg: #dafbe1; --teal-bd: #4ac26b; --teal-fg: #1a7f37; --teal-sub: #116329;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --fg: #e6edf3; --muted: #9198a1; --border: #3d444d;
+        --blue-bg: #122d44; --blue-bd: #388bfd; --blue-fg: #79c0ff; --blue-sub: #a5d6ff;
+        --teal-bg: #12261a; --teal-bd: #3fb950; --teal-fg: #7ee787; --teal-sub: #aff5b4;
+      }
+    }
+    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }
+    .th { font-size: 14px; font-weight: 500; }
+    .txs { font-size: 11px; font-weight: 400; }
+  </style>
+
+  <text class="th" x="40" y="30" dominant-baseline="central" fill="var(--fg)">逻辑上都是两层，物理上有三种放法</text>
+
+  <text class="th" x="56" y="62" dominant-baseline="central" fill="var(--fg)">嵌套式</text>
+  <rect x="56" y="78" width="154" height="108" rx="8" fill="var(--blue-bg)" stroke="var(--blue-bd)" stroke-width="0.5"/>
+  <text class="txs" x="68" y="98" dominant-baseline="central" fill="var(--blue-sub)">envelope 字段</text>
+  <rect x="68" y="116" width="130" height="54" rx="6" fill="var(--teal-bg)" stroke="var(--teal-bd)" stroke-width="0.5"/>
+  <text class="txs" x="80" y="143" dominant-baseline="central" fill="var(--teal-sub)">payload</text>
+  <text class="txs" x="56" y="208" dominant-baseline="central" fill="var(--muted)">一条 JSON，自包含</text>
+  <text class="txs" x="56" y="228" dominant-baseline="central" fill="var(--muted)">本仓库 · Kafka value</text>
+
+  <text class="th" x="263" y="62" dominant-baseline="central" fill="var(--fg)">分离式</text>
+  <rect x="263" y="88" width="154" height="42" rx="8" fill="var(--blue-bg)" stroke="var(--blue-bd)" stroke-width="0.5"/>
+  <text class="txs" x="275" y="109" dominant-baseline="central" fill="var(--blue-sub)">headers: attributes</text>
+  <rect x="263" y="142" width="154" height="42" rx="8" fill="var(--teal-bg)" stroke="var(--teal-bd)" stroke-width="0.5"/>
+  <text class="txs" x="275" y="163" dominant-baseline="central" fill="var(--teal-sub)">body: payload</text>
+  <text class="txs" x="263" y="208" dominant-baseline="central" fill="var(--muted)">路由只读头，不拆 body</text>
+  <text class="txs" x="263" y="228" dominant-baseline="central" fill="var(--muted)">HTTP binding · Kafka headers</text>
+
+  <text class="th" x="470" y="62" dominant-baseline="central" fill="var(--fg)">帧式</text>
+  <rect x="470" y="78" width="154" height="108" rx="8" fill="var(--blue-bg)" stroke="var(--blue-bd)" stroke-width="0.5"/>
+  <text class="txs" x="482" y="98" dominant-baseline="central" fill="var(--blue-sub)">frame header</text>
+  <rect x="482" y="116" width="130" height="54" rx="6" fill="var(--teal-bg)" stroke="var(--teal-bd)" stroke-width="0.5"/>
+  <text class="txs" x="494" y="143" dominant-baseline="central" fill="var(--teal-sub)">bytes payload</text>
+  <text class="txs" x="470" y="208" dominant-baseline="central" fill="var(--muted)">紧凑强类型，要注册表</text>
+  <text class="txs" x="470" y="228" dominant-baseline="central" fill="var(--muted)">gRPC / Protobuf · AMQP</text>
+</svg>

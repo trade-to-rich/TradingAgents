@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Agent 高频考点 · 阅读版</title>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>agent知识梳理学习</title>
 <script>try{document.documentElement.dataset.theme=localStorage.getItem('wb-reader-theme')||'light'}catch(e){}</script>
 <style>
 :root{--bg:#fff;--fg:#1f2328;--muted:#59636e;--border:#d0d7de;--panel:#f6f8fa;--panel2:#fff;--code:#f6f8fa;--link:#0969da;--mark:#fff8c5;--shadow:0 1px 3px rgba(0,0,0,.08)}
@@ -18,8 +18,7 @@ details{border:1px solid var(--border);border-radius:8px;background:var(--panel2
 @media(max-width:900px){#sidebar{position:static;width:100%;height:auto;max-height:42vh;border-right:0;border-bottom:1px solid var(--border)}#toc{max-height:30vh}main{margin-left:0;padding:24px 18px 60px}#toolbar{position:static;justify-content:flex-end;padding:10px}}
 @media print{#sidebar,#toolbar,#backtop{display:none!important}main{margin:0;padding:0;max-width:none}body{font-size:11pt;line-height:1.5}h2{page-break-after:avoid}table,pre,img{page-break-inside:avoid}details{border:0;padding:0}summary{display:none}}
 </style></head><body>
-<aside id="sidebar"><header><h1>Agent 高频考点 · 阅读版</h1><input id="search" type="search" placeholder="搜索章节标题（按 / 聚焦）" autocomplete="off"><div id="tocmeta">239 个章节标题</div></header><nav id="toc"><a class="toc-l1" href="#sec-1" data-title="Agent 高频考点：先懂原理，再谈实现">Agent 高频考点：先懂原理，再谈实现</a>
-<a class="toc-l2" href="#sec-2" data-title="怎么读这份文档（按需跳读，不用通读）">怎么读这份文档（按需跳读，不用通读）</a>
+<aside id="sidebar"><header><h1>agent知识梳理学习</h1><input id="search" type="search" placeholder="搜索章节标题（按 / 聚焦）" autocomplete="off"><div id="tocmeta">238 个章节标题</div></header><nav id="toc"><a class="toc-l1" href="#sec-1" data-title="agent知识梳理学习">agent知识梳理学习</a>
 <a class="toc-l2" href="#sec-3" data-title="0. 贯穿全局的一条主线">0. 贯穿全局的一条主线</a>
 <a class="toc-l2" href="#sec-4" data-title="1. 什么时候不该用 agent（送分题，答好加分）">1. 什么时候不该用 agent（送分题，答好加分）</a>
 <a class="toc-l3" href="#sec-5" data-title="一句话立场">一句话立场</a>
@@ -29,7 +28,7 @@ details{border:1px solid var(--border);border-radius:8px;background:var(--panel2
 <a class="toc-l3" href="#sec-9" data-title="标准回答模板">标准回答模板</a>
 <a class="toc-l2" href="#sec-10" data-title="2. 工具层">2. 工具层</a>
 <a class="toc-l3" href="#sec-11" data-title="schema：模型的工具说明书">schema：模型的工具说明书</a>
-<a class="toc-l4" href="#sec-12" data-title="schema 不控制发给谁">schema 不控制发给谁</a>
+<a class="toc-l4" href="#sec-12" data-title="schema 不决定发给谁">schema 不决定发给谁</a>
 <a class="toc-l4" href="#sec-13" data-title="自测题：schema 是什么？会被哪些地方消费">自测题：schema 是什么？会被哪些地方消费</a>
 <a class="toc-l4" href="#sec-14" data-title="设计要点（五条）">设计要点（五条）</a>
 <a class="toc-l3" href="#sec-15" data-title="参数校验">参数校验</a>
@@ -258,56 +257,13 @@ details{border:1px solid var(--border);border-radius:8px;background:var(--panel2
 <a class="toc-l2" href="#sec-238" data-title="15. 面试速答表（临场速查）">15. 面试速答表（临场速查）</a>
 <a class="toc-l2" href="#sec-239" data-title="16. Your demo 进度对照（全文唯一的进度总表）">16. Your demo 进度对照（全文唯一的进度总表）</a></nav>
 </aside>
-<main><article><h1 id="sec-1">Agent 高频考点：先懂原理，再谈实现</h1>
+<main><article><h1 id="sec-1">agent知识梳理学习</h1>
 <blockquote>
 <p>2026-12-05。一份"面试向 + 工程向"的思维地图。<br />
 目标不是背答案，而是每个主题都能回答三件事：<strong>为什么需要、核心机制是什么、怎么验证做对了</strong>。</p>
 <p>本文引用的 demo 实现都在 <code>/Users/aurelzhong/trade/agent-demo</code>。</p>
 <p><strong>配套</strong>：<code>docs/self-test.md</code>（37 道知识点自测题）；<code>docs/scenario-questions.md</code>（19 道场景题）；<code>docs/code-walkthrough.md</code>（TS 版代码逐段解析）。</p>
 </blockquote>
-<h2 id="sec-2">怎么读这份文档（按需跳读，不用通读）</h2>
-<table>
-<thead>
-<tr>
-<th>你的目的</th>
-<th>读哪里</th>
-<th>大约</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td><strong>临面试，只有 20 分钟</strong></td>
-<td>§14 一句话速查 + §15 速答表</td>
-<td>5 分钟</td>
-</tr>
-<tr>
-<td><strong>补某个具体盲点</strong></td>
-<td>按目录跳到对应章节，只看那一节</td>
-<td>10 分钟/节</td>
-</tr>
-<tr>
-<td><strong>系统过一遍</strong></td>
-<td>§1→§12 顺序读，跳过 2 处标 <code>&gt; demo 现状</code> 的引用块</td>
-<td>2~3 小时</td>
-</tr>
-<tr>
-<td><strong>检验掌握度</strong></td>
-<td>去做 <code>self-test.md</code>，做不出的回来查</td>
-<td>1 小时</td>
-</tr>
-<tr>
-<td><strong>想读代码</strong></td>
-<td>转 <code>code-walkthrough.md</code></td>
-<td>单独 1 小时</td>
-</tr>
-</tbody>
-</table>
-<p><strong>三个降低阅读负担的约定</strong>：</p>
-<pre><code class="language-text">① 每节都以「一句话」开头 —— 只看这句就知道这节讲什么
-② 标 `&gt; demo 现状` 的引用块（全文仅 2 处）可整段跳过 —— 那是项目进度，不是知识点；完整进度见 §16
-③ **不做「两代对比」式内容** —— 只保留能讲清机制的结论，不列谁选了什么
-</code></pre>
-<p><strong>如果时间极紧，只读这四节</strong>：§1（什么时候不该用 agent）、§3.4（循环控制与体面收尾）、§10（权限隔离）、§11（关系权限）、§12.1（成本）。</p>
 <table>
 <thead>
 <tr>
@@ -465,64 +421,33 @@ details{border:1px solid var(--border);border-radius:8px;background:var(--panel2
 <p><strong>demo 已实现</strong>：<code>tools/guard.py</code>（六道防线）+ <code>tools/registry.py</code>（调度）。<br />
 设计文档：<code>docs/tool-layer.md</code>。</p>
 <h3 id="sec-11">schema：模型的工具说明书</h3>
-<p><strong>一句话</strong>：schema 是声明式的「参数形状说明」，只描述长什么样、不含执行逻辑；agent 语境里几乎总指 <strong>JSON Schema</strong>。</p>
+<p><strong>一句话</strong>：schema 是声明式的「参数形状说明」——只描述参数长什么样、不含执行逻辑；agent 语境里几乎总指 JSON Schema。它是<strong>模型和代码之间关于参数的公共契约</strong>（厂商协议只收 JSON Schema，函数签名机器读不了）。</p>
 <pre><code class="language-python">@tool(&quot;calculator&quot;, &quot;计算数学表达式&quot;, {
     &quot;type&quot;: &quot;object&quot;,
     &quot;properties&quot;: {&quot;expression&quot;: {&quot;type&quot;: &quot;string&quot;, &quot;description&quot;: &quot;例如 (12+8)*3&quot;}},
     &quot;required&quot;: [&quot;expression&quot;],
 })
 </code></pre>
-<p>中间那段 dict 就是 schema：<code>object</code>、一个 <code>expression</code> 字段是 <code>string</code>、必填。<strong>怎么算在函数体里，schema 不管。</strong></p>
-<p>要记住的是<strong>它被三处消费</strong>：拼进 <code>payload["tools"]</code> 给模型看（<code>model/openai_compat.py</code>）；<code>validate_args()</code> 拿它校验模型填的参数（<code>tools/registry.py</code>）；被 <code>get_tool_schemas(ctx)</code> 按角色筛选后决定哪些进 <code>tools</code> 数组。<strong>一份定义三处用，所以校验绝不能另写一套规则</strong>——两套必然不同步，迟早出现「校验通过但模型看不懂」。</p>
-<p><strong>为什么不直接给函数签名</strong>：厂商协议只收 JSON Schema，函数签名机器读不了。所以 schema 本质是<strong>模型和代码之间关于参数的公共契约</strong>。</p>
-<h4 id="sec-12">schema 不控制发给谁</h4>
-<p>上面的表述容易读成「schema 自己决定发给谁」，这是错的。<strong>schema 是静态说明书，不知道谁在调用；分发是代码在发请求前做的选择。</strong></p>
+<p>中间那段 dict 就是 schema：<code>object</code>、一个 <code>expression</code> 是 <code>string</code>、必填；怎么算在函数体里，schema 不管。</p>
+<p><strong>一份定义，三处消费</strong>：拼进 <code>payload["tools"]</code> 给模型看（<code>model/openai_compat.py</code>）；<code>validate_args()</code> 拿它校验参数（<code>tools/registry.py</code>）；<code>get_tool_schemas(ctx)</code> 按角色筛选哪些进 <code>tools</code>。所以校验绝不能另写一套规则——两套必然不同步，迟早出现「校验通过但模型看不懂」。</p>
+<h4 id="sec-12">schema 不决定发给谁</h4>
+<p>schema 是静态说明书，不知道谁在调用。<strong>分发是代码在发请求前查白名单做的</strong>：</p>
 <pre><code class="language-python">TOOLS_FOR_ROLE = {
     &quot;cs_agent&quot;:   [&quot;search_order&quot;, &quot;refund&quot;],
     &quot;cs_manager&quot;: [&quot;search_order&quot;, &quot;refund&quot;, &quot;approve_refund&quot;],
 }
 schemas = [t.schema for t in TOOLS if t.name in TOOLS_FOR_ROLE[ctx.role]]
 </code></pre>
-<table>
-<thead>
-<tr>
-<th>谁</th>
-<th>做什么</th>
-<th>什么时候</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td>白名单表 <code>TOOLS_FOR_ROLE</code></td>
-<td>声明每个角色可见哪些工具名</td>
-<td>写代码时定</td>
-</tr>
-<tr>
-<td><code>get_tool_schemas(ctx)</code></td>
-<td>读 <code>ctx.role</code> 查表，取出对应 schema 拼成 <code>tools</code> 数组</td>
-<td>每次发请求前</td>
-</tr>
-<tr>
-<td>模型</td>
-<td>只看收到的 <code>tools</code>，挑一个填参数</td>
-<td>请求发出后</td>
-</tr>
-</tbody>
-</table>
-<p>这里过滤的是<strong>可见性</strong>：<code>cs_agent</code> 的请求里根本没有 <code>approve_refund</code> 的 schema，模型连名字都不知道，想调也调不出来——权限从一开始就不在牌桌上。它和执行前的 <code>check_permission()</code>（第 10 章）是两道不同的闸。</p>
-<p><strong>为什么容易搞混</strong>：发给模型的工具清单本身就是一份 schema 列表，过滤清单 = 过滤 schema。看起来像 schema 在控制分发，其实是代码挑了哪些 schema 发出去——schema 是被挑的货物，不是挑货的人。</p>
+
+<p>过滤的是<strong>可见性</strong>：<code>cs_agent</code> 的请求里根本没有 <code>approve_refund</code> 的 schema，模型连名字都不知道，想调也调不出来——权限从一开始就不在牌桌上。它和执行前的 <code>check_permission()</code>（第 10 章）是两道不同的闸。schema 是被挑的货物，不是挑货的人。</p>
 <p><img alt="schema 按角色过滤：代码在发请求前挑选" src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI2ODAiIHZpZXdCb3g9IjAgMCA2ODAgMzUwIiByb2xlPSJpbWciIGFyaWEtbGFiZWw9InNjaGVtYSDmjInop5LoibLov4fmu6TnmoTnnJ/lrp7mnLrliLYiPgogIDx0aXRsZT5zY2hlbWEg5oyJ6KeS6Imy5YiG5Y+R55qE5py65Yi2PC90aXRsZT4KICA8ZGVzYz7nmb3lkI3ljZXooajlo7DmmI7op5LoibLlj6/op4Hlt6XlhbfvvIxnZXRfdG9vbF9zY2hlbWFzIOivu+inkuiJsuafpeihqOaMkeWHuiBzY2hlbWEg5ou85oiQIHRvb2xzIOaVsOe7hO+8jOaooeWei+WPqueci+WIsOiiq+aMkeWHuueahOW3peWFt+OAgjwvZGVzYz4KICA8c3R5bGU+CiAgICA6cm9vdCB7CiAgICAgIC0tZmc6ICMxZjIzMjg7IC0tbXV0ZWQ6ICM1OTYzNmU7IC0tYm9yZGVyOiAjZDBkN2RlOyAtLXN1cmZhY2U6ICNmNmY4ZmE7CiAgICAgIC0tYmx1ZS1iZzogI2RkZjRmZjsgLS1ibHVlLWJkOiAjNTRhZWZmOyAtLWJsdWUtZmc6ICMwOTY5ZGE7IC0tYmx1ZS1zdWI6ICMwNTUwYWU7CiAgICAgIC0tZ3JlZW4tYmc6ICNkYWZiZTE7IC0tZ3JlZW4tYmQ6ICM0YWMyNmI7IC0tZ3JlZW4tZmc6ICMxYTdmMzc7IC0tZ3JlZW4tc3ViOiAjMTE2MzI5OwogICAgICAtLWFtYmVyLWJnOiAjZmZmOGM1OyAtLWFtYmVyLWJkOiAjZDRhNzJjOyAtLWFtYmVyLWZnOiAjOWE2NzAwOyAtLWFtYmVyLXN1YjogIzdkNGUwMDsKICAgICAgLS1yZWQtYmc6ICNmZmViZTk7IC0tcmVkLWJkOiAjZmY4MTgyOyAtLXJlZC1mZzogI2NmMjIyZTsgLS1yZWQtc3ViOiAjYTQwZTI2OwogICAgICAtLWdyYXktYmc6ICNmMGYzZjY7IC0tZ3JheS1iZDogI2FmYjhjMTsgLS1ncmF5LWZnOiAjNTc2MDZhOyAtLWdyYXktc3ViOiAjM2Q0NDRkOwogICAgICAtLXRlYWwtYmc6ICNkYWY1ZjI7IC0tdGVhbC1iZDogIzRhYzdiODsgLS10ZWFsLWZnOiAjMGY3NjZlOyAtLXRlYWwtc3ViOiAjMTE1ZTU5OwogICAgfQogICAgQG1lZGlhIChwcmVmZXJzLWNvbG9yLXNjaGVtZTogZGFyaykgewogICAgICA6cm9vdCB7CiAgICAgICAgLS1mZzogI2U2ZWRmMzsgLS1tdXRlZDogIzkxOThhMTsgLS1ib3JkZXI6ICMzZDQ0NGQ7IC0tc3VyZmFjZTogIzE1MWIyMzsKICAgICAgICAtLWJsdWUtYmc6ICMxMjJkNDQ7IC0tYmx1ZS1iZDogIzM4OGJmZDsgLS1ibHVlLWZnOiAjNzljMGZmOyAtLWJsdWUtc3ViOiAjYTVkNmZmOwogICAgICAgIC0tZ3JlZW4tYmc6ICMxMjI2MWE7IC0tZ3JlZW4tYmQ6ICMzZmI5NTA7IC0tZ3JlZW4tZmc6ICM3ZWU3ODc7IC0tZ3JlZW4tc3ViOiAjYWZmNWI0OwogICAgICAgIC0tYW1iZXItYmc6ICMyYjIwMGM7IC0tYW1iZXItYmQ6ICM5ZTZhMDM7IC0tYW1iZXItZmc6ICNlM2IzNDE7IC0tYW1iZXItc3ViOiAjZjBjYzdhOwogICAgICAgIC0tcmVkLWJnOiAjMmQxMzE1OyAtLXJlZC1iZDogI2Y4NTE0OTsgLS1yZWQtZmc6ICNmZjdiNzI7IC0tcmVkLXN1YjogI2ZmYTE5ODsKICAgICAgICAtLWdyYXktYmc6ICMxYzIxMjg7IC0tZ3JheS1iZDogIzQ4NGY1ODsgLS1ncmF5LWZnOiAjOGI5NDllOyAtLWdyYXktc3ViOiAjYjFiYWM0OwogICAgICAgIC0tdGVhbC1iZzogIzBkMmIyODsgLS10ZWFsLWJkOiAjMmRkNGJmOyAtLXRlYWwtZmc6ICM1ZWVhZDQ7IC0tdGVhbC1zdWI6ICM5OWY2ZTQ7CiAgICAgIH0KICAgIH0KICAgIHRleHQgeyBmb250LWZhbWlseTogLWFwcGxlLXN5c3RlbSwgQmxpbmtNYWNTeXN0ZW1Gb250LCAiU2Vnb2UgVUkiLCAiUGluZ0ZhbmcgU0MiLCAiTWljcm9zb2Z0IFlhSGVpIiwgc2Fucy1zZXJpZjsgfQogICAgLnRoIHsgZm9udC1zaXplOiAxNHB4OyBmb250LXdlaWdodDogNTAwOyBmaWxsOiB2YXIoLS1mZyk7IH0KICAgIC50IHsgZm9udC1zaXplOiAxM3B4OyBmb250LXdlaWdodDogNDAwOyBmaWxsOiB2YXIoLS1mZyk7IH0KICAgIC50cyB7IGZvbnQtc2l6ZTogMTJweDsgZm9udC13ZWlnaHQ6IDQwMDsgZmlsbDogdmFyKC0tbXV0ZWQpOyB9CiAgICAuYm94IHsgZmlsbDogdmFyKC0tc3VyZmFjZSk7IHN0cm9rZTogdmFyKC0tYm9yZGVyKTsgc3Ryb2tlLXdpZHRoOiAwLjU7IH0KICAgIC5hcnIgeyBmaWxsOiBub25lOyBzdHJva2U6IHZhcigtLW11dGVkKTsgc3Ryb2tlLXdpZHRoOiAxLjU7IG1hcmtlci1lbmQ6IHVybCgjYXJyb3doZWFkKTsgfQogIDwvc3R5bGU+CiAgPGRlZnM+CiAgICA8bWFya2VyIGlkPSJhcnJvd2hlYWQiIHZpZXdCb3g9IjAgMCAxMCAxMCIgcmVmWD0iOCIgcmVmWT0iNSIgbWFya2VyV2lkdGg9IjYiIG1hcmtlckhlaWdodD0iNiIgb3JpZW50PSJhdXRvLXN0YXJ0LXJldmVyc2UiPgogICAgICA8cGF0aCBkPSJNMiAxTDggNUwyIDkiIGZpbGw9Im5vbmUiIHN0cm9rZT0idmFyKC0tbXV0ZWQpIiBzdHJva2Utd2lkdGg9IjEuNSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8+CiAgICA8L21hcmtlcj4KICA8L2RlZnM+CgogIDx0ZXh0IGNsYXNzPSJ0aCIgeD0iNDAiIHk9IjM2Ij5zY2hlbWEg5LiN5o6n5Yi25Y+R57uZ6LCB77ya5Luj56CB5Zyo5Y+R6K+35rGC5YmN5oyJ6KeS6Imy5oyR6YCJPC90ZXh0PgogIDxyZWN0IHg9IjQwIiB5PSI1MiIgd2lkdGg9IjE4MCIgaGVpZ2h0PSI1NiIgcng9IjgiIGZpbGw9InZhcigtLWJsdWUtYmcpIiBzdHJva2U9InZhcigtLWJsdWUtYmQpIiBzdHJva2Utd2lkdGg9IjAuNSIvPgogIDx0ZXh0IGNsYXNzPSJ0aCIgeD0iMTMwLjAiIHk9IjcyLjAiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGRvbWluYW50LWJhc2VsaW5lPSJjZW50cmFsIiBmaWxsPSJ2YXIoLS1ibHVlLWZnKSI+55m95ZCN5Y2V6KGoPC90ZXh0PgogIDx0ZXh0IGNsYXNzPSJ0cyIgeD0iMTMwLjAiIHk9IjkyLjAiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGRvbWluYW50LWJhc2VsaW5lPSJjZW50cmFsIiBmaWxsPSJ2YXIoLS1ibHVlLXN1YikiPuinkuiJsiDihpIg5bel5YW35ZCNPC90ZXh0PgogIDxyZWN0IHg9IjI1MCIgeT0iNTIiIHdpZHRoPSIxODAiIGhlaWdodD0iNTYiIHJ4PSI4IiBmaWxsPSJ2YXIoLS1ibHVlLWJnKSIgc3Ryb2tlPSJ2YXIoLS1ibHVlLWJkKSIgc3Ryb2tlLXdpZHRoPSIwLjUiLz4KICA8dGV4dCBjbGFzcz0idGgiIHg9IjM0MC4wIiB5PSI3Mi4wIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBkb21pbmFudC1iYXNlbGluZT0iY2VudHJhbCIgZmlsbD0idmFyKC0tYmx1ZS1mZykiPmdldF90b29sX3NjaGVtYXM8L3RleHQ+CiAgPHRleHQgY2xhc3M9InRzIiB4PSIzNDAuMCIgeT0iOTIuMCIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZG9taW5hbnQtYmFzZWxpbmU9ImNlbnRyYWwiIGZpbGw9InZhcigtLWJsdWUtc3ViKSI+5p+l6KGo5oyR5Ye6IHNjaGVtYTwvdGV4dD4KICA8cmVjdCB4PSI0NjAiIHk9IjUyIiB3aWR0aD0iMTgwIiBoZWlnaHQ9IjU2IiByeD0iOCIgZmlsbD0idmFyKC0tYmx1ZS1iZykiIHN0cm9rZT0idmFyKC0tYmx1ZS1iZCkiIHN0cm9rZS13aWR0aD0iMC41Ii8+CiAgPHRleHQgY2xhc3M9InRoIiB4PSI1NTAuMCIgeT0iNzIuMCIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZG9taW5hbnQtYmFzZWxpbmU9ImNlbnRyYWwiIGZpbGw9InZhcigtLWJsdWUtZmcpIj7mqKHlnos8L3RleHQ+CiAgPHRleHQgY2xhc3M9InRzIiB4PSI1NTAuMCIgeT0iOTIuMCIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZG9taW5hbnQtYmFzZWxpbmU9ImNlbnRyYWwiIGZpbGw9InZhcigtLWJsdWUtc3ViKSI+5Y+q5pS25YiwIHRvb2xzIOaVsOe7hDwvdGV4dD4KICA8bGluZSBjbGFzcz0iYXJyIiB4MT0iMjI0IiB5MT0iODAiIHgyPSIyNDYiIHkyPSI4MCIvPgogIDxsaW5lIGNsYXNzPSJhcnIiIHgxPSI0MzQiIHkxPSI4MCIgeDI9IjQ1NiIgeTI9IjgwIi8+CiAgPHRleHQgY2xhc3M9InRzIiB4PSIxMzAiIHk9IjEyNiIgdGV4dC1hbmNob3I9Im1pZGRsZSI+5YaZ5Luj56CB5pe25a6aPC90ZXh0PgogIDx0ZXh0IGNsYXNzPSJ0cyIgeD0iMzQwIiB5PSIxMjYiIHRleHQtYW5jaG9yPSJtaWRkbGUiPuavj+asoeWPkeivt+axguWJjTwvdGV4dD4KICA8dGV4dCBjbGFzcz0idHMiIHg9IjU1MCIgeT0iMTI2IiB0ZXh0LWFuY2hvcj0ibWlkZGxlIj7or7fmsYLlj5Hlh7rlkI48L3RleHQ+CiAgPHRleHQgY2xhc3M9InQiIHg9IjQwIiB5PSIxNjAiPnNjaGVtYSDmmK/ooqvliqjor7TmmI7kuabvvIzliIblj5HnlLHku6PnoIHlnKjlj5Hor7fmsYLliY3lhrPlrpo8L3RleHQ+CiAgPHRleHQgY2xhc3M9InRoIiB4PSI0MCIgeT0iMTk0Ij7lkIzkuIDku73lt6XlhbfooajvvIzkuKTnp43lj6/op4HmgKc8L3RleHQ+CiAgPHJlY3QgeD0iNDAiIHk9IjIxMCIgd2lkdGg9IjI4NSIgaGVpZ2h0PSI5NiIgcng9IjgiIGZpbGw9InZhcigtLWJsdWUtYmcpIiBzdHJva2U9InZhcigtLWJsdWUtYmQpIiBzdHJva2Utd2lkdGg9IjAuNSIvPgogIDx0ZXh0IGNsYXNzPSJ0aCIgeD0iMTgyLjUiIHk9IjI1OC4wIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBkb21pbmFudC1iYXNlbGluZT0iY2VudHJhbCIgZmlsbD0idmFyKC0tYmx1ZS1mZykiPmNzX2FnZW50IMK3IOWPr+ingSAyIOS4qjwvdGV4dD4KICA8dGV4dCBjbGFzcz0idHMiIHg9IjU4IiB5PSIyNTYiIGZpbGw9InZhcigtLWJsdWUtc3ViKSI+c2VhcmNoX29yZGVyIMK3IHJlZnVuZDwvdGV4dD4KICA8dGV4dCBjbGFzcz0idHMiIHg9IjU4IiB5PSIyNzgiIGZpbGw9InZhcigtLWJsdWUtc3ViKSI+55yL5LiN5YiwIGFwcHJvdmVfcmVmdW5k77yM5qih5Z6L5LiN55+l6YGT5a6D5a2Y5ZyoPC90ZXh0PgogIDxyZWN0IHg9IjM1NSIgeT0iMjEwIiB3aWR0aD0iMjg1IiBoZWlnaHQ9Ijk2IiByeD0iOCIgZmlsbD0idmFyKC0tdGVhbC1iZykiIHN0cm9rZT0idmFyKC0tdGVhbC1iZCkiIHN0cm9rZS13aWR0aD0iMC41Ii8+CiAgPHRleHQgY2xhc3M9InRoIiB4PSI0OTcuNSIgeT0iMjU4LjAiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGRvbWluYW50LWJhc2VsaW5lPSJjZW50cmFsIiBmaWxsPSJ2YXIoLS10ZWFsLWZnKSI+Y3NfbWFuYWdlciDCtyDlj6/op4EgMyDkuKo8L3RleHQ+CiAgPHRleHQgY2xhc3M9InRzIiB4PSIzNzMiIHk9IjI1NiIgZmlsbD0idmFyKC0tdGVhbC1zdWIpIj5zZWFyY2hfb3JkZXIgwrcgcmVmdW5kIMK3IGFwcHJvdmVfcmVmdW5kPC90ZXh0PgogIDx0ZXh0IGNsYXNzPSJ0cyIgeD0iMzczIiB5PSIyNzgiIGZpbGw9InZhcigtLXRlYWwtc3ViKSI+55yL5b6X6KeB77yM5L2G6L+Y6KaB6L+H5omn6KGM5YmN55qE6Ze46ZeoPC90ZXh0PgogIDx0ZXh0IGNsYXNzPSJ0cyIgeD0iNDAiIHk9IjMzMCI+6L+H5ruk5Y+R55Sf5Zyo5Y+R6K+35rGC5YmN77yM5LiN5piv5omn6KGM5pe25ouS57ud77yM5pu05LiN5pivIHNjaGVtYSDoh6rlt7HlhrPlrpo8L3RleHQ+Cjwvc3ZnPgo=" /></p>
 <h4 id="sec-13">自测题：schema 是什么？会被哪些地方消费</h4>
-<p>先自己答，再看下面。</p>
 <details>
 <summary>参考答案</summary>
 <ul>
-<li><strong>是什么</strong>：声明式的参数形状说明——只描述数据长什么样、不含执行逻辑；agent 语境里通常指 JSON Schema。本质是<strong>模型和代码之间关于参数的公共契约</strong>。</li>
-<li><strong>三处消费</strong>：
-  1. 拼进 <code>payload["tools"]</code> 给模型看（<code>model/openai_compat.py</code>）——模型靠 <code>description</code> 决定调不调、靠类型决定怎么填
-  2. <code>validate_args()</code> 拿它校验模型填的参数（<code>tools/registry.py</code>）——一份定义多处用，校验绝不能另写一套规则
-  3. <code>get_tool_schemas(ctx)</code> 按角色筛选哪些进 <code>tools</code> 数组——过滤的是<strong>可见性</strong>，不是执行时拒绝</li>
-<li><strong>易错点</strong>：schema 不控制发给谁。它是被动说明书，分发是代码在发请求前查白名单表做的选择。</li>
+<li><strong>是什么</strong>：声明式的参数形状说明（通常指 JSON Schema），模型与代码之间的公共契约；只描述形状，不含执行逻辑。</li>
+<li><strong>三处消费</strong>：给模型看（<code>payload["tools"]</code>）、校验参数（<code>validate_args()</code>）、按角色筛选（<code>get_tool_schemas()</code>）。</li>
+<li><strong>易错点</strong>：schema 不控制分发；分发是代码查白名单做的。</li>
 </ul>
 </details>
 <h4 id="sec-14">设计要点（五条）</h4>

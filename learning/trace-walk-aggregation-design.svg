@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="680" viewBox="0 0 680 372" role="img" aria-label="统计侧四个设计决策">
+  <title>统计侧四个设计决策</title>
+  <desc>纯读侧零侵入可反复重算、分遍扫描每遍一个键、只用求和相减直取三种算法、缺口如实标注。</desc>
+  <style>
+    :root {
+      --fg: #1f2328; --muted: #59636e; --border: #d0d7de;
+      --teal-bg: #dafbe1; --teal-bd: #4ac26b; --teal-fg: #1a7f37; --teal-sub: #116329;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --fg: #e6edf3; --muted: #9198a1; --border: #3d444d;
+        --teal-bg: #12261a; --teal-bd: #3fb950; --teal-fg: #7ee787; --teal-sub: #aff5b4;
+      }
+    }
+    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }
+    .th { font-size: 14px; font-weight: 500; }
+    .ts { font-size: 11px; font-weight: 400; }
+  </style>
+
+  <rect x="40" y="40" width="600" height="70" rx="12" fill="none" stroke="var(--border)" stroke-width="0.5"/>
+  <text class="th" x="56" y="64" dominant-baseline="central" fill="var(--fg)">决策 1 · 纯读侧，零侵入</text>
+  <text class="ts" x="56" y="90" dominant-baseline="central" fill="var(--muted)">日志写完再算；不动引擎、不发请求，可反复重算、可补算老日志</text>
+
+  <rect x="40" y="122" width="600" height="70" rx="12" fill="var(--teal-bg)" stroke="var(--teal-bd)" stroke-width="0.5"/>
+  <text class="th" x="56" y="146" dominant-baseline="central" fill="var(--teal-fg)">决策 2 · 分遍扫描，每遍只认一种键</text>
+  <text class="ts" x="56" y="172" dominant-baseline="central" fill="var(--teal-sub)">seq 排序 → turn 分桶 → run 建树 → call 配对 → step 切段 → 终止事件对账</text>
+
+  <rect x="40" y="204" width="600" height="70" rx="12" fill="none" stroke="var(--border)" stroke-width="0.5"/>
+  <text class="th" x="56" y="228" dominant-baseline="central" fill="var(--fg)">决策 3 · 数据最小化：只有三种算法</text>
+  <text class="ts" x="56" y="254" dominant-baseline="central" fill="var(--muted)">求和 add（usage）· 相减 wallMs（耗时）· 直取（权威值）—— 任何数字都能追溯出处</text>
+
+  <rect x="40" y="286" width="600" height="70" rx="12" fill="none" stroke="var(--border)" stroke-width="0.5"/>
+  <text class="th" x="56" y="310" dominant-baseline="central" fill="var(--fg)">决策 4 · 缺口如实标注，不假装完整</text>
+  <text class="ts" x="56" y="336" dominant-baseline="central" fill="var(--muted)">推断项写进 incomplete，同类压成一条计数；L2 补字段后提示自然消失</text>
+</svg>

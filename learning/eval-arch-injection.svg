@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="680" viewBox="0 0 680 306" role="img" aria-label="三个注入点固定三个变量，让一次评测严格可复现">
+  <title>可复现性要固定三个变量，不是一个</title>
+  <desc>providers 注入 FixtureProvider 固定数据，today 固定时钟，fetch 回放固定模型输出；三者一起进 createEngine，再跑出 RunArtifact。固定快照只解决第一个。</desc>
+  <style>
+    :root {
+      --fg: #1f2328; --muted: #59636e; --border: #d0d7de; --soft: #f6f8fa;
+      --teal-bg: #dafbe1; --teal-bd: #4ac26b; --teal-fg: #1a7f37; --teal-sub: #116329;
+      --coral-bg: #ffebe9; --coral-bd: #ff8182; --coral-fg: #cf222e; --coral-sub: #a40e26;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --fg: #e6edf3; --muted: #9198a1; --border: #3d444d; --soft: #161b22;
+        --teal-bg: #12261a; --teal-bd: #3fb950; --teal-fg: #7ee787; --teal-sub: #aff5b4;
+        --coral-bg: #3b181a; --coral-bd: #f85149; --coral-fg: #ff7b72; --coral-sub: #ffa198;
+      }
+    }
+    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }
+    .th { font-size: 14px; font-weight: 500; }
+    .ts { font-size: 11px; font-weight: 400; }
+    .txs { font-size: 10.5px; font-weight: 400; }
+  </style>
+
+  <text class="th" x="40" y="28" fill="var(--fg)">可复现性要固定三个变量，不是一个</text>
+  <text class="ts" x="640" y="28" text-anchor="end" fill="var(--muted)">EngineSettings 已留好三个口子</text>
+
+  <g><rect x="40" y="48" width="250" height="58" rx="8" fill="var(--teal-bg)" stroke="var(--teal-bd)" stroke-width="0.5"/>
+    <text class="th" x="54" y="70" fill="var(--teal-fg)">providers ← FixtureProvider</text>
+    <text class="ts" x="54" y="90" fill="var(--teal-sub)">固定数据：快照 JSON，未命中抛 no_data</text></g>
+  <g><rect x="40" y="118" width="250" height="58" rx="8" fill="var(--teal-bg)" stroke="var(--teal-bd)" stroke-width="0.5"/>
+    <text class="th" x="54" y="140" fill="var(--teal-fg)">today ← 固定 clock</text>
+    <text class="ts" x="54" y="160" fill="var(--teal-sub)">固定时间：asOf、决策到期都一样</text></g>
+  <g><rect x="40" y="188" width="250" height="58" rx="8" fill="var(--coral-bg)" stroke="var(--coral-bd)" stroke-width="0.5"/>
+    <text class="th" x="54" y="210" fill="var(--coral-fg)">fetch ← 请求回放（容易漏）</text>
+    <text class="ts" x="54" y="230" fill="var(--coral-sub)">固定模型输出：不回放则采样仍在变</text></g>
+
+  <path d="M 292 77 L 322 147 M 292 147 L 322 147 M 292 217 L 322 147" fill="none" stroke="var(--muted)" stroke-width="0.8"/>
+
+  <g><rect x="326" y="112" width="160" height="70" rx="8" fill="var(--soft)" stroke="var(--border)" stroke-width="0.5"/>
+    <text class="th" x="406" y="136" text-anchor="middle" fill="var(--fg)">createEngine</text>
+    <text class="ts" x="406" y="156" text-anchor="middle" fill="var(--muted)">settings 显式装配</text></g>
+  <path d="M 490 147 L 514 147 M 508 141 L 514 147 L 508 153" fill="none" stroke="var(--muted)" stroke-width="0.8"/>
+  <g><rect x="518" y="112" width="122" height="70" rx="8" fill="var(--soft)" stroke="var(--border)" stroke-width="0.5"/>
+    <text class="th" x="579" y="136" text-anchor="middle" fill="var(--fg)">RunArtifact</text>
+    <text class="ts" x="579" y="156" text-anchor="middle" fill="var(--muted)">事件 + evidence</text></g>
+
+  <rect x="40" y="258" width="600" height="34" rx="8" fill="none" stroke="var(--border)" stroke-width="0.5"/>
+  <text class="ts" x="54" y="279" fill="var(--fg)">验收：同一 case 连跑两次，除 ts / seq 外产物逐字相同；只固定前两个变量做不到这一点</text>
+</svg>

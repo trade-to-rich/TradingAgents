@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="680" viewBox="0 0 680 320" role="img" aria-label="可证伪承诺的字段结构">
+  <title>可证伪承诺的字段结构</title>
+  <desc>一条能自动结算的承诺要回答赌什么、赌多久怎么算赢、什么情况算错三组问题；理由保留自由文本给人读，不参与机器判定。</desc>
+  <style>
+    :root {
+      --fg: #1f2328; --muted: #59636e; --border: #d0d7de; --soft: #f6f8fa;
+      --blue-bg: #ddf4ff; --blue-bd: #54aeff; --blue-fg: #0969da; --blue-sub: #0550ae;
+      --gray-bg: #f6f8fa; --gray-bd: #d0d7de; --gray-fg: #59636e; --gray-sub: #59636e;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --fg: #e6edf3; --muted: #9198a1; --border: #3d444d; --soft: #161b22;
+        --blue-bg: #122d44; --blue-bd: #388bfd; --blue-fg: #79c0ff; --blue-sub: #a5d6ff;
+        --gray-bg: #161b22; --gray-bd: #3d444d; --gray-fg: #9198a1; --gray-sub: #9198a1;
+      }
+    }
+    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }
+    .th { font-size: 14px; font-weight: 500; }
+    .ts { font-size: 11px; font-weight: 400; }
+  </style>
+
+  <text class="th" x="40" y="28" fill="var(--fg)">一条承诺 = 能对账的赌约</text>
+  <text class="ts" x="640" y="28" text-anchor="end" fill="var(--muted)">到期前锁定，机器只判数字</text>
+
+  <g><rect x="40" y="60" width="186" height="150" rx="10" fill="var(--blue-bg)" stroke="var(--blue-bd)" stroke-width="0.5"/>
+    <text class="th" x="56" y="84" fill="var(--blue-fg)">赌什么</text>
+    <text class="ts" x="56" y="116" fill="var(--blue-sub)">direction 方向</text>
+    <text class="ts" x="56" y="142" fill="var(--blue-sub)">minAlpha 赢的幅度</text>
+    <text class="ts" x="56" y="182" fill="var(--blue-sub)">治：涨 1% 也算赢</text></g>
+
+  <g><rect x="247" y="60" width="186" height="150" rx="10" fill="var(--blue-bg)" stroke="var(--blue-bd)" stroke-width="0.5"/>
+    <text class="th" x="263" y="84" fill="var(--blue-fg)">赌多久 · 怎么算赢</text>
+    <text class="ts" x="263" y="116" fill="var(--blue-sub)">sessions 按期限换算</text>
+    <text class="ts" x="263" y="142" fill="var(--blue-sub)">benchmark 基准</text>
+    <text class="ts" x="263" y="182" fill="var(--blue-sub)">治：5 日错配 / 大盘 beta</text></g>
+
+  <g><rect x="454" y="60" width="186" height="150" rx="10" fill="var(--blue-bg)" stroke="var(--blue-bd)" stroke-width="0.5"/>
+    <text class="th" x="470" y="84" fill="var(--blue-fg)">什么情况算错</text>
+    <text class="ts" x="470" y="116" fill="var(--blue-sub)">confidence 置信度</text>
+    <text class="ts" x="470" y="142" fill="var(--blue-sub)">invalidation 失效条件</text>
+    <text class="ts" x="470" y="182" fill="var(--blue-sub)">治：事后挑分支</text></g>
+
+  <g><rect x="40" y="234" width="600" height="40" rx="8" fill="var(--gray-bg)" stroke="var(--gray-bd)" stroke-width="0.5"/>
+    <text class="ts" x="56" y="259" fill="var(--gray-fg)">thesis 理由 — 保留自由文本，给人读和 judge 看，不参与机器判定</text></g>
+
+  <text class="ts" x="40" y="300" fill="var(--muted)">方向 / 窗口 / 基准 / 门槛 / 置信度 / 失效条件 → 结算 → 校准分布（胜率 · Brier · 漂移），只报趋势不进门禁</text>
+</svg>

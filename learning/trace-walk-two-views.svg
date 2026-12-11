@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="680" viewBox="0 0 680 330" role="img" aria-label="照搬运行时结构与 trace 重排后结构的对比">
+  <title>为什么排查视图要重排子 run</title>
+  <desc>照搬运行时 parent 结构只显示归属，看不到第几步派的、和哪些调用同批；trace 重排后能回答何时为何派，parent 仍保存在节点里没有丢失。</desc>
+  <style>
+    :root {
+      --fg: #1f2328; --muted: #59636e; --border: #d0d7de;
+      --teal-bg: #dafbe1; --teal-bd: #4ac26b; --teal-fg: #1a7f37; --teal-sub: #116329;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --fg: #e6edf3; --muted: #9198a1; --border: #3d444d;
+        --teal-bg: #12261a; --teal-bd: #3fb950; --teal-fg: #7ee787; --teal-sub: #aff5b4;
+      }
+    }
+    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }
+    .code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+    .th { font-size: 14px; font-weight: 500; }
+    .ts { font-size: 11px; font-weight: 400; }
+    .src { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; font-weight: 400; }
+    .arr { stroke: var(--border); stroke-width: 1.5; fill: none; marker-end: url(#arrowhead); }
+  </style>
+  <defs>
+    <marker id="arrowhead" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M2 1L8 5L2 9" fill="none" stroke="context-stroke" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+    </marker>
+  </defs>
+
+  <text class="th" x="40" y="28" dominant-baseline="central" fill="var(--fg)">照搬运行时结构</text>
+  <text class="ts" x="40" y="50" dominant-baseline="central" fill="var(--muted)">只回答「谁派的」</text>
+  <rect x="40" y="64" width="260" height="196" rx="12" fill="none" stroke="var(--border)" stroke-width="0.5"/>
+  <text class="src" x="58" y="94" dominant-baseline="central" fill="var(--fg)">t1.main</text>
+  <text class="src" x="58" y="124" dominant-baseline="central" fill="var(--fg)">├─ t1.macro.1</text>
+  <text class="src" x="58" y="154" dominant-baseline="central" fill="var(--fg)">└─ t1.quant.2</text>
+  <text class="ts" x="58" y="202" dominant-baseline="central" fill="var(--muted)">看不到：哪一步派的</text>
+  <text class="ts" x="58" y="226" dominant-baseline="central" fill="var(--muted)">看不到：和哪些调用同批</text>
+
+  <text class="th" x="340" y="28" dominant-baseline="central" fill="var(--fg)">trace 重排后</text>
+  <text class="ts" x="340" y="50" dominant-baseline="central" fill="var(--muted)">能回答「何时、为何派」</text>
+  <rect x="340" y="64" width="300" height="196" rx="12" fill="var(--teal-bg)" stroke="var(--teal-bd)" stroke-width="0.5"/>
+  <text class="src" x="356" y="92" dominant-baseline="central" fill="var(--teal-sub)">t1.main</text>
+  <text class="src" x="356" y="120" dominant-baseline="central" fill="var(--teal-sub)">├─ step 0  行情</text>
+  <text class="src" x="356" y="148" dominant-baseline="central" fill="var(--teal-sub)">├─ step 1  指标</text>
+  <text class="src" x="356" y="172" dominant-baseline="central" fill="var(--teal-sub)">│  ├─ run_agent macro</text>
+  <text class="src" x="356" y="192" dominant-baseline="central" fill="var(--teal-sub)">│  └─ t1.macro.1</text>
+  <text class="src" x="356" y="216" dominant-baseline="central" fill="var(--teal-sub)">└─ step 2  用报告作答</text>
+  <line class="arr" x1="304" y1="160" x2="334" y2="160"/>
+
+  <text class="ts" x="40" y="296" dominant-baseline="central" fill="var(--muted)">parent 仍在节点里保存，归属信息没丢；只是展示位置换到 step 下，换来决策时序可见</text>
+  <text class="ts" x="40" y="318" dominant-baseline="central" fill="var(--muted)">类比：组织架构图告诉你谁归谁管，项目时间线告诉你事情什么时候发生 —— 同一批人，两张图</text>
+</svg>

@@ -34,8 +34,21 @@ hr{border:none;border-top:1px solid var(--line);margin:28px 0}
 <ul>
 <li><a href="#trace">Trace 聚合逐步讲解：一次真实请求是怎么被算出来的</a><ul>
 <li><a href="#0">0. 先立一个心智模型</a><ul>
+<li><a href="#00">0.0 先走一遍推导链：这四把钥匙是怎么被逼出来的</a></li>
 <li><a href="#01">0.1 先想清楚：要监控哪些维度</a></li>
 <li><a href="#02">0.2 再想清楚：这些维度需要哪些钥匙</a></li>
+<li><a href="#03">0.3 载体：信封是什么</a></li>
+<li><a href="#04">0.4 四个层级分别对应什么</a><ul>
+<li><a href="#041-id">0.4.1 每个 id 什么时候赋值、什么时候"更新"</a></li>
+</ul>
+</li>
+<li><a href="#05">0.5 如何实现：埋点与统计</a><ul>
+<li><a href="#051">0.5.1 四层埋点清单：每层记什么、在哪记</a></li>
+<li><a href="#052">0.5.2 埋点侧：引擎发事件时的四个决策</a></li>
+<li><a href="#053">0.5.3 统计侧：读日志时的四个决策</a></li>
+<li><a href="#054">0.5.4 两侧合起来：一条主线</a></li>
+</ul>
+</li>
 </ul>
 </li>
 <li><a href="#1-46">1. 输入：46 行长什么样</a><ul>
@@ -43,7 +56,10 @@ hr{border:none;border-top:1px solid var(--line);margin:28px 0}
 </ul>
 </li>
 <li><a href="#2-1-root">2. 第 1 遍：分桶与建 root</a></li>
-<li><a href="#3-2-run">3. 第 2 遍：按 run 建树</a></li>
+<li><a href="#3-2-run">3. 第 2 遍：按 run 建树</a><ul>
+<li><a href="#31">3.1 为什么要重挂：两个视角看同一件事</a></li>
+</ul>
+</li>
 <li><a href="#4-3-call">4. 第 3 遍：按 call 配对工具起止</a></li>
 <li><a href="#5-4-step">5. 第 4 遍：切 step，再把工具挪进去</a></li>
 <li><a href="#6-5">6. 第 5 遍：求和、权威值、对账</a><ul>
@@ -55,7 +71,14 @@ hr{border:none;border-top:1px solid var(--line);margin:28px 0}
 <li><a href="#7">7. 输出：树上的每个数字从哪来</a></li>
 <li><a href="#8-incomplete">8. incomplete 那两条从哪来</a></li>
 <li><a href="#9">9. 这棵树能回答什么，以及自己复现</a></li>
-<li><a href="#10">10. 最容易搞混的五个点</a></li>
+<li><a href="#10">10. 最容易搞混的六个点</a></li>
+<li><a href="#11-envelope">11. 延伸阅读：行业视角——envelope 代表什么，怎么传</a><ul>
+<li><a href="#111">11.1 本质：控制面与数据面</a></li>
+<li><a href="#112">11.2 三种封装形态</a></li>
+<li><a href="#113">11.3 本仓库的五站传递</a></li>
+<li><a href="#114-cloudevents-kafka">11.4 行业小例子：CloudEvents 风格 + Kafka</a></li>
+</ul>
+</li>
 </ul>
 </li>
 </ul>
@@ -68,8 +91,87 @@ hr{border:none;border-top:1px solid var(--line);margin:28px 0}
 </blockquote>
 <hr />
 <h2 id="0">0. 先立一个心智模型</h2>
+<p>先看 0.0 的推导链（五分钟），再看下面三段：</p>
+<table>
+<thead>
+<tr>
+<th>段</th>
+<th>解决什么</th>
+<th>小节</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>先 · 推导链</strong></td>
+<td>四步看清「为什么是这些维度、这些键、这些字段」——串起后面所有内容</td>
+<td>0.0</td>
+</tr>
+<tr>
+<td><strong>一 · 为什么监控</strong></td>
+<td>先定「跑完一次请求要能回答什么」，不然后面算出来的数没有意义</td>
+<td>0.1</td>
+</tr>
+<tr>
+<td><strong>二 · 需要什么钥匙</strong></td>
+<td>前六类维度倒推出树要有四个层级，每层各要一个关联键；信封是这些键的载体（第七类结果质量暂不在树上）</td>
+<td>0.2–0.4</td>
+</tr>
+<tr>
+<td><strong>三 · 如何实现</strong></td>
+<td>埋点侧把运行时事实写成带归属的事件，统计侧把事件重建成可核对的账本</td>
+<td>0.5</td>
+</tr>
+</tbody>
+</table>
+<p>三段之后才是逐帧演示（第 1–10 节）：拿一份真实日志，看每个数字具体怎么算出来。envelope 在行业里处于什么位置、怎么传，放到文末「延伸阅读」；主线里只留够用的部分。</p>
+<h4 id="00">0.0 先走一遍推导链：这四把钥匙是怎么被逼出来的</h4>
+<p>整个第 0 节看着像四五个并列的概念，其实是一条链上的四步——<strong>上一步的问题逼出下一行的答案</strong>。先把这条线看清，后面每一节为什么存在就都知道了。</p>
+<table>
+<thead>
+<tr>
+<th>步骤</th>
+<th>被什么逼出来</th>
+<th>定下什么</th>
+<th>落到哪节</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>1 定问题</strong></td>
+<td>跑完一次请求，要能回答什么</td>
+<td>七类维度：结果、结构、时间、token、执行、可信、结果质量（前六类驱动树的四把钥匙）</td>
+<td>0.1</td>
+</tr>
+<tr>
+<td><strong>2 定分组</strong></td>
+<td>要回答这些问题，得把流水账切成一棵树</td>
+<td><code>turn</code> / <code>run</code> / <code>step</code> / <code>call</code> 四把钥匙</td>
+<td>0.2、0.4</td>
+</tr>
+<tr>
+<td><strong>3 定字段</strong></td>
+<td>要按四个键归组，每条事件就得带上归属</td>
+<td>埋点写「发生了什么」，envelope 补「属于谁」</td>
+<td>0.3、0.5.2</td>
+</tr>
+<tr>
+<td><strong>4 定算法与缺口</strong></td>
+<td>每个数得说清从哪来、算不出怎么办</td>
+<td>求和 / 相减 / 直取权威值；缺口如实标注</td>
+<td>0.5.3、0.5.4</td>
+</tr>
+</tbody>
+</table>
+<p>每一步跳过去都会留下一个具体的坑：</p>
+<ul>
+<li><strong>跳过 1</strong>：不知道该记什么。字段拍脑袋定，最后发现关键问题答不上——比如没记 <code>setAside</code>，就永远解释不了总账里多出来的那笔钱。</li>
+<li><strong>跳过 2</strong>：有一堆事件但拼不出结构。「哪个慢」只能答「这次请求慢」，定位不到具体 step。</li>
+<li><strong>跳过 3</strong>：归属散在几十处埋点里。子 run id 是派发时才生成的（<code>t1.quant.1</code>），埋点执行时根本拿不到，漏一处就串线。</li>
+<li><strong>跳过 4</strong>：同一个数有五种算法，对不上账也不知道该信哪个——这是「数据可信」维度落不了地的直接原因。</li>
+</ul>
+<p>一句话：<strong>结构体不是设计的起点，是这四步的终点</strong>。下面 0.1–0.5 就是这四步的展开——<code>usage</code> 的五个字段、<code>envelope</code> 的七个字段，每个都能回答「当初是为了让哪个问题可答」。</p>
 <h3 id="01">0.1 先想清楚：要监控哪些维度</h3>
-<p>别从字段开始，从「跑完一次请求，我要能回答什么」开始。L1 的定位是<strong>单次任务的离线回溯</strong>（tracing），不是在线监控。一次请求结束之后，该能回答下面六类问题：</p>
+<p>别从字段开始，从「跑完一次请求，我要能回答什么」开始。L1 的定位是<strong>单次任务的离线回溯</strong>（tracing），不是在线监控。一次请求结束之后，该能回答下面七类问题：</p>
 <table>
 <thead>
 <tr>
@@ -116,10 +218,49 @@ hr{border:none;border-top:1px solid var(--line);margin:28px 0}
 <td>缺失的终止事件、推断项、<code>incomplete</code>、逐条求和与权威总账的差额</td>
 <td>树外附注</td>
 </tr>
+<tr>
+<td><strong>7 结果质量</strong>（L1 未覆盖）</td>
+<td>答案引用的数据真不真、新不新？判断兑现了吗？</td>
+<td>evidence 条目、<code>asOf</code> / <code>stale</code>、决策与结算记录</td>
+<td>目前<strong>不在树里</strong>，散落在 <code>.jsonl</code></td>
+</tr>
 </tbody>
 </table>
-<p>前五个维度看「这次请求发生了什么」，第六个看「这份诊断本身有多可靠」。少了第六个，前五个算出来的数容易被当成事实，而实际上不少是墙钟推断。</p>
-<p><strong>明确不做的维度</strong>：跨任务的 p50/p90、capped 率、每成功任务成本、趋势图，以及 SLO 与告警。这些要有足够的在线请求量才有意义，属于 L3 指标层和 L4 在线监控，当前不做（见 <code>可观测性实施方案-L1L2.md</code> 第六节）。</p>
+<p>前五个维度看「这次请求发生了什么」，第六个看「这份诊断本身有多可靠」，第七个看「<strong>这次请求产出的结果靠不靠谱</strong>」——前六个全是过程维度，只有第七个关心输出。</p>
+<p><strong>为什么第七个要单列，还要标"未覆盖"</strong>：这棵树能告诉你「step 4 调了 <code>quote</code>、花了 1.4 秒」，却答不了「拿回来的数据是三天前的、报告当最新的用了」。后者才是金融 agent 真正会出事的地方。而素材你其实已经有，只是没接进 trace：</p>
+<table>
+<thead>
+<tr>
+<th>已有素材</th>
+<th>代码位置</th>
+<th>当前状态</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>evidence 记录（<code>e1</code>…）</td>
+<td><code>evidence-store.ts:197</code></td>
+<td>落在 <code>.jsonl</code>，trace 明确跳过</td>
+</tr>
+<tr>
+<td>引用 <code>asOf</code></td>
+<td><code>citations.ts:23</code></td>
+<td>能标「数据是哪一时刻的」，未进树</td>
+</tr>
+<tr>
+<td>数据源 <code>stale</code> 字段</td>
+<td><code>longbridge/provider.ts:145</code></td>
+<td>目前恒为 <code>null</code>，没真正填</td>
+</tr>
+<tr>
+<td>决策与结算</td>
+<td><code>memory.ts:234,315</code> 的 <code>decisions.jsonl</code></td>
+<td>有闭环，但不和某次请求关联</td>
+</tr>
+</tbody>
+</table>
+<p>补法很轻：让 evidence 事件也带 <code>turn/run/step</code>，trace 挂到对应 step 下，就能看到「这一步产出哪几条证据、带不带 asOf」。不依赖规模，纯粹把已有数据接进来——这是七个维度里唯一现在就该补的。</p>
+<p><strong>明确不做的维度</strong>：跨请求的 p50/p90、capped 率、每成功任务成本、趋势图、按 agent / 问题类型的成本归因，以及 SLO 与告警。这些要有足够的在线请求量才有意义，属于 L3 指标层和 L4 在线监控，当前不做（见 <code>可观测性实施方案-L1L2.md</code> 第六节）。<strong>要认清代价</strong>：现在只能一次看一棵树，无法回答「最近一周是不是在变慢 / 变贵」；这不是做不做的问题，是有没有数据喂的问题。</p>
 <h3 id="02">0.2 再想清楚：这些维度需要哪些钥匙</h3>
 <p>日志是<strong>流水账</strong>：引擎按顺序往下写，一行一个事件，不写「谁属于谁」。trace 是<strong>账本</strong>：把流水账按几个键重新分组，算出每组的耗时与用量，再拼成一棵树。</p>
 <p>引擎侧一行代码都不用改。请求结束时日志已经写完了，<code>trace</code> 命令不发起任何请求、不进模型上下文、不影响会话恢复，它只是读文件。这就是「纯读侧、零侵入」的实际含义。</p>
@@ -136,7 +277,7 @@ hr{border:none;border-top:1px solid var(--line);margin:28px 0}
 <tbody>
 <tr>
 <td><code>turn</code></td>
-<td>一个会话多轮，切成一棵棵树</td>
+<td>一个会话里的多轮提问，一轮一棵树</td>
 <td><code>turn.started</code> / <code>turn.completed</code></td>
 <td>1、6（权威总账）</td>
 </tr>
@@ -247,7 +388,7 @@ hr{border:none;border-top:1px solid var(--line);margin:28px 0}
   <text class="txs" x="511" y="350" dominant-baseline="central" fill="var(--green-sub)">维度 3 / 5</text>
 
   <text class="txs" x="40" y="398" dominant-baseline="central" fill="var(--muted)">维度 6 不靠新键，靠对账与 incomplete 标注；少一把钥匙，就有一类问题答不上来。</text>
-</svg><figcaption>六类监控维度决定四把钥匙</figcaption></figure>
+</svg><figcaption>前六类过程维度决定四把钥匙</figcaption></figure>
 <p>把维度、钥匙、结论串起来看，都是同一份日志里的问题：</p>
 <table>
 <thead>
@@ -271,7 +412,7 @@ hr{border:none;border-top:1px solid var(--line);margin:28px 0}
 </tr>
 </tbody>
 </table>
-<p>所以不是「日志里恰好有这四把钥匙，顺便拿来用」，而是<strong>六类维度要求树有四个层级，四个层级各需要一个关联键</strong>。少一把，对应那类问题就答不上来；维度 6 不靠新键，靠对账和 <code>incomplete</code> 标注。</p>
+<p>所以不是「日志里恰好有这四把钥匙，顺便拿来用」，而是<strong>前六类维度要求树有四个层级，四个层级各需要一个关联键</strong>。少一把，对应那类问题就答不上来；维度 6 不靠新键，靠对账和 <code>incomplete</code> 标注；维度 7 连树外都还没有位置，是下一步要接的。</p>
 <figure class="viz"><svg xmlns="http://www.w3.org/2000/svg" width="680" viewBox="0 0 680 330" role="img" aria-label="46 行事件经五遍扫描聚合成一棵树的全局地图">
   <title>一次请求的账：从流水账到账本</title>
   <desc>左侧是 46 行真实事件，中间是五遍扫描，右侧是聚合后的树；底部列出四个关联键各自负责的层级。</desc>
@@ -342,7 +483,537 @@ hr{border:none;border-top:1px solid var(--line);margin:28px 0}
 
   <text class="txs" x="40" y="310" dominant-baseline="central" fill="var(--muted)">统计 = 逐条 usage 求和与 ts 相减；汇总 = 用四把钥匙挂到不同层级，再与 turn.completed 对账</text>
 </svg><figcaption>46 行事件经五遍扫描聚合成一棵树</figcaption></figure>
+<h3 id="03">0.3 载体：信封是什么</h3>
+<p>一行日志不是裸事件，而是<strong>一个信封（envelope）包着一个事件</strong>：信封是贴在外面的元信息（第几封、何时、属于哪轮哪次运行），事件才是信纸内容。引擎发裸事件，信封由 <code>envelope()</code> 一处统一补（<code>engine.ts:298</code>）：</p>
+<pre><code class="language-typescript">const envelope = (event, run?, parent?) =&gt; ({
+  v: 1, seq: this.seq++, ts: ..., session, turn,
+  ...(run ? { run } : {}), ...(parent ? { parent } : {}),
+  event,
+});
+</code></pre>
+<p><code>envelopeFields</code>（<code>events.ts:267-283</code>）就是这几个字段，聚合各取所需：</p>
+<table>
+<thead>
+<tr>
+<th>字段</th>
+<th>聚合里干什么</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>v</code></td>
+<td>协议版本，解析时校验</td>
+</tr>
+<tr>
+<td><code>seq</code></td>
+<td><strong>顺序权威</strong>，同毫秒也不乱，跳号能发现丢包</td>
+</tr>
+<tr>
+<td><code>ts</code></td>
+<td>墙钟耗时的来源</td>
+</tr>
+<tr>
+<td><code>session</code></td>
+<td>指向 <code>.jsonl</code>，不进树</td>
+</tr>
+<tr>
+<td><code>turn</code></td>
+<td>分桶，决定有几棵树</td>
+</tr>
+<tr>
+<td><code>run</code> / <code>parent</code></td>
+<td>归属哪次运行 / 挂到哪个父 run（可缺省）</td>
+</tr>
+</tbody>
+</table>
+<p>三个出口的区别只在带不带 <code>run/parent</code>：<code>emitTurn</code> 都不带、<code>emitRun</code> 只带 run、<code>emitFor</code> 两个都带——所以 <code>usage.updated</code> 没 <code>run</code>，后面三遍扫描直接跳过它（设计动机见 0.5.2 决策 3）。读回时 <code>parseEnvelope()</code> 先宽松校验、未知事件跳过，再严格校验事件体（见 0.5.2 决策 4）；落盘形态见 11.3。</p>
+<figure class="viz"><svg xmlns="http://www.w3.org/2000/svg" width="680" viewBox="0 0 680 436" role="img" aria-label="事件信封的解剖：七个统一元信息字段与一个事件体">
+  <title>信封解剖：七个元信息字段 + 一个事件体</title>
+  <desc>外层信封字段由引擎统一补齐，内层 event 是 25 类事件之一、字段各不相同；call 在事件体里，不在信封上。</desc>
+  <style>
+    :root {
+      --fg: #1f2328; --muted: #59636e; --border: #d0d7de;
+      --blue-bg: #ddf4ff; --blue-bd: #54aeff; --blue-fg: #0969da; --blue-sub: #0550ae;
+      --green-bg: #dafbe1; --green-bd: #4ac26b; --green-fg: #1a7f37; --green-sub: #116329;
+      --amber-bg: #fff8c5; --amber-bd: #d4a72c; --amber-fg: #7d4e00; --amber-sub: #633c01;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --fg: #e6edf3; --muted: #9198a1; --border: #3d444d;
+        --blue-bg: #122d44; --blue-bd: #388bfd; --blue-fg: #79c0ff; --blue-sub: #a5d6ff;
+        --green-bg: #12261a; --green-bd: #3fb950; --green-fg: #7ee787; --green-sub: #aff5b4;
+        --amber-bg: #2b2412; --amber-bd: #9e6a03; --amber-fg: #e3b341; --amber-sub: #f2cc60;
+      }
+    }
+    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }
+    .code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+    .th { font-size: 14px; font-weight: 500; }
+    .txs { font-size: 11px; font-weight: 400; }
+    .src { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; font-weight: 400; }
+  </style>
+
+  <text class="th" x="40" y="30" fill="var(--fg)">一个信封 = 统一元信息 + 一个事件体</text>
+  <text class="txs" x="640" y="30" text-anchor="end" fill="var(--muted)">events.ts:267-283 · EventEnvelope</text>
+
+  <rect x="40" y="48" width="600" height="250" rx="8" fill="var(--blue-bg)" stroke="var(--blue-bd)" stroke-width="0.5"/>
+  <text class="th" x="56" y="72" dominant-baseline="central" fill="var(--blue-fg)">信封 envelope · 引擎统一补上的 7 个字段</text>
+
+  <text class="src" x="60" y="102" dominant-baseline="central" fill="var(--blue-sub)">v</text>
+  <text class="txs" x="112" y="102" dominant-baseline="central" fill="var(--blue-sub)">协议版本，当前 1</text>
+  <text class="src" x="350" y="102" dominant-baseline="central" fill="var(--blue-sub)">turn</text>
+  <text class="txs" x="410" y="102" dominant-baseline="central" fill="var(--blue-sub)">轮次 id（可选），分桶用</text>
+
+  <text class="src" x="60" y="130" dominant-baseline="central" fill="var(--blue-sub)">seq</text>
+  <text class="txs" x="112" y="130" dominant-baseline="central" fill="var(--blue-sub)">全局递增序号，顺序权威</text>
+  <text class="src" x="350" y="130" dominant-baseline="central" fill="var(--blue-sub)">run</text>
+  <text class="txs" x="410" y="130" dominant-baseline="central" fill="var(--blue-sub)">运行 id（可选），归属用</text>
+
+  <text class="src" x="60" y="158" dominant-baseline="central" fill="var(--blue-sub)">ts</text>
+  <text class="txs" x="112" y="158" dominant-baseline="central" fill="var(--blue-sub)">ISO 时间，墙钟耗时靠它</text>
+  <text class="src" x="350" y="158" dominant-baseline="central" fill="var(--blue-sub)">parent</text>
+  <text class="txs" x="410" y="158" dominant-baseline="central" fill="var(--blue-sub)">父 run id（可选），挂树用</text>
+
+  <text class="src" x="60" y="186" dominant-baseline="central" fill="var(--blue-sub)">session</text>
+  <text class="txs" x="112" y="186" dominant-baseline="central" fill="var(--blue-sub)">会话 id，指向那个 .jsonl</text>
+  <text class="txs" x="350" y="186" dominant-baseline="central" fill="var(--blue-sub)">后 3 个可缺省：轮次级事件就没有 run</text>
+
+  <rect x="60" y="210" width="560" height="72" rx="8" fill="var(--green-bg)" stroke="var(--green-bd)" stroke-width="0.5"/>
+  <text class="th" x="76" y="234" dominant-baseline="central" fill="var(--green-fg)">event · 事件体</text>
+  <text class="src" x="76" y="258" dominant-baseline="central" fill="var(--green-sub)">{ "type":"tool.called", "call":"call_00_…", "name":"quote", "label":"QQQ" }</text>
+  <text class="txs" x="76" y="274" dominant-baseline="central" fill="var(--green-sub)">25 类事件之一，字段各不相同 —— call 在事件体里，不在信封上</text>
+
+  <rect x="40" y="316" width="600" height="100" rx="8" fill="var(--amber-bg)" stroke="var(--amber-bd)" stroke-width="0.5"/>
+  <text class="th" x="56" y="338" dominant-baseline="central" fill="var(--amber-fg)">谁贴的信封 · 怎么读回来</text>
+  <text class="txs" x="56" y="362" dominant-baseline="central" fill="var(--amber-sub)">engine.ts:298 envelope() 统一补；emitTurn 不带 run/parent，emitFor(run, parent, event) 带。</text>
+  <text class="txs" x="56" y="382" dominant-baseline="central" fill="var(--amber-sub)">parseEnvelope()：先宽松校验信封 → 未知事件类型跳过 → 已知类型再严格校验事件体。</text>
+  <text class="txs" x="56" y="402" dominant-baseline="central" fill="var(--amber-sub)">落盘是 {kind:"event", envelope}；headless --jsonl 每行一个裸信封。</text>
+</svg><figcaption>信封解剖：七个元信息字段加一个事件体</figcaption></figure>
+<p><strong>别看错</strong>：<code>call</code> 在<strong>事件体</strong>里，不在信封上。四把钥匙三把在信封、一把在事件体。</p>
+<h3 id="04">0.4 四个层级分别对应什么</h3>
+<p>把「树有四个层级」对回运行时的东西，先纠正一处：</p>
+<blockquote>
+<p><strong><code>turn</code> 不是一整个会话，是会话里的一次提问。</strong> 一整个会话是 <code>session</code>（一个 <code>.jsonl</code> 文件），用户在里面可以连着问好几轮，引擎每次 <code>ask()</code> 就 <code>++this.turns</code> 生成 <code>t1</code>、<code>t2</code>、<code>t3</code>…（<code>engine.ts:280</code>）。<code>buildTrace()</code> 返回的是 <code>TraceTree[]</code>，<strong>一轮一棵树</strong>，不是一会话一棵树。</p>
+<p>两份真实日志可以对照：验收用的 <code>01a25362-4379-…</code> 是 5 轮、13 个 run、360 次调用，trace 会输出 5 棵树；<code>01a25370-5338-…</code>（「分析 QQQ 走势」）只有 1 轮、3 个 run，里面能看到 <code>t1.main</code> 派出 <code>t1.macro.1</code> 和 <code>t1.quant.2</code>。</p>
+</blockquote>
+<table>
+<thead>
+<tr>
+<th>层级</th>
+<th>一次是什么</th>
+<th>钥匙在哪</th>
+<th>本例基数</th>
+<th>树上的形态</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>session</code></td>
+<td>一整个会话，一个 <code>.jsonl</code> 文件</td>
+<td>信封 <code>session</code></td>
+<td>1 个文件</td>
+<td><strong>不进树</strong></td>
+</tr>
+<tr>
+<td><code>turn</code></td>
+<td>一次提问 / 一次 <code>ask()</code></td>
+<td>信封 <code>turn</code></td>
+<td>本例 1（<code>t1</code>）；5 轮日志 5</td>
+<td>根节点 <code>t1</code></td>
+</tr>
+<tr>
+<td><code>run</code></td>
+<td>一次 agent 运行：一个独立主循环、一份独立 <code>messages</code></td>
+<td>信封 <code>run</code> + <code>parent</code></td>
+<td>本例 1（<code>t1.main</code>）；5 轮日志 13</td>
+<td><code>run</code> 节点</td>
+</tr>
+<tr>
+<td><code>step</code></td>
+<td>一次模型请求 + 它提出的工具调用</td>
+<td>事件 <code>model.step.completed</code></td>
+<td>7（0–6）</td>
+<td><code>step</code> 节点</td>
+</tr>
+<tr>
+<td><code>call</code></td>
+<td>一次工具调用，头尾是两条事件</td>
+<td>事件体 <code>event.call</code></td>
+<td>7</td>
+<td><code>TraceCall</code> 叶子</td>
+</tr>
+</tbody>
+</table>
+<p>逐条对着你的理解说：</p>
+<ul>
+<li><strong><code>run + parent</code> = 一次运行</strong> —— 基本对，但更精确：<code>run</code> 才是「一次运行」，<code>parent</code> 不是层级而是<strong>关系指针</strong>，用来把这次运行挂到父运行下。<code>t1.macro.1</code> 是一次运行，<code>parent: "t1.main"</code> 只说明它是主 agent 派出去的。当前引擎只有两级，<code>parent</code> 恒为 <code>&lt;turn&gt;.main</code>。</li>
+<li><strong><code>step</code> = 单次 step 循环</strong> —— 对，但要记住它同时是「一次模型请求」。<code>for (let step = 0; ; step++)</code> 每转一圈先请求模型，再执行模型提的工具调用；<code>model.step.completed</code> 是这次模型请求结束的标志，token 的 <code>usage</code> 就记在它上面。所以 trace 拿它当<strong>分段锚点</strong>，而不是拿它当一段时间。</li>
+<li><strong><code>call</code> = 单次工具调用</strong> —— 对。<code>tool.called</code> 是头、<code>tool.completed</code> / <code>tool.failed</code> 是尾，靠 <code>event.call</code> 配成一次；两个工具并行发起时，就靠这个键不串线。</li>
+</ul>
+<p>嵌套关系是：<code>session 1 → turn 1..N → run 1..N → step 0..N → call 0..N</code>。前三层靠信封字段，后两层靠事件体里的锚点和 id。</p>
+<figure class="viz"><svg xmlns="http://www.w3.org/2000/svg" width="680" viewBox="0 0 680 482" role="img" aria-label="从会话到工具调用的五个层级与四个关联键">
+  <title>四个层级与四把钥匙的对应关系</title>
+  <desc>session 是一整个会话、turn 是其中一次提问、run 是一次 agent 运行、step 是一次模型请求及其工具调用、call 是一次工具调用；parent 是关系不是层级。</desc>
+  <style>
+    :root {
+      --fg: #1f2328; --muted: #59636e; --border: #d0d7de;
+      --gray-bg: #f6f8fa; --gray-bd: #d0d7de; --gray-fg: #59636e; --gray-sub: #59636e;
+      --blue-bg: #ddf4ff; --blue-bd: #54aeff; --blue-fg: #0969da; --blue-sub: #0550ae;
+      --green-bg: #dafbe1; --green-bd: #4ac26b; --green-fg: #1a7f37; --green-sub: #116329;
+      --amber-bg: #fff8c5; --amber-bd: #d4a72c; --amber-fg: #7d4e00; --amber-sub: #633c01;
+      --purple-bg: #fbefff; --purple-bd: #bc8cff; --purple-fg: #8250df; --purple-sub: #6639ba;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --fg: #e6edf3; --muted: #9198a1; --border: #3d444d;
+        --gray-bg: #161b22; --gray-bd: #3d444d; --gray-fg: #9198a1; --gray-sub: #9198a1;
+        --blue-bg: #122d44; --blue-bd: #388bfd; --blue-fg: #79c0ff; --blue-sub: #a5d6ff;
+        --green-bg: #12261a; --green-bd: #3fb950; --green-fg: #7ee787; --green-sub: #aff5b4;
+        --amber-bg: #2b2412; --amber-bd: #9e6a03; --amber-fg: #e3b341; --amber-sub: #f2cc60;
+        --purple-bg: #271a36; --purple-bd: #bc8cff; --purple-fg: #d2a8ff; --purple-sub: #e6ccff;
+      }
+    }
+    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }
+    .code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+    .th { font-size: 14px; font-weight: 500; }
+    .txs { font-size: 11px; font-weight: 400; }
+    .src { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; font-weight: 400; }
+  </style>
+
+  <text class="th" x="40" y="30" fill="var(--fg)">一次请求里，从外到内的五个层级</text>
+  <text class="txs" x="640" y="30" text-anchor="end" fill="var(--muted)">右侧是该层的钥匙与真实基数</text>
+
+  <rect x="40" y="48" width="360" height="56" rx="8" fill="var(--gray-bg)" stroke="var(--gray-bd)" stroke-width="0.5"/>
+  <text class="th" x="56" y="70" dominant-baseline="central" fill="var(--gray-fg)">session</text>
+  <text class="txs" x="56" y="90" dominant-baseline="central" fill="var(--gray-sub)">一整个会话，一个 .jsonl 文件，不进树</text>
+  <text class="src" x="424" y="70" dominant-baseline="central" fill="var(--fg)">session</text>
+  <text class="txs" x="424" y="90" dominant-baseline="central" fill="var(--muted)">1 个文件 · 信封字段</text>
+
+  <rect x="60" y="112" width="340" height="56" rx="8" fill="var(--blue-bg)" stroke="var(--blue-bd)" stroke-width="0.5"/>
+  <text class="th" x="76" y="134" dominant-baseline="central" fill="var(--blue-fg)">turn · 树的根</text>
+  <text class="txs" x="76" y="154" dominant-baseline="central" fill="var(--blue-sub)">其中一次提问，一次 ask()，不是整个会话</text>
+  <text class="src" x="424" y="134" dominant-baseline="central" fill="var(--fg)">turn</text>
+  <text class="txs" x="424" y="154" dominant-baseline="central" fill="var(--muted)">本例 1 轮（t1）· 分桶键</text>
+
+  <rect x="80" y="176" width="320" height="56" rx="8" fill="var(--green-bg)" stroke="var(--green-bd)" stroke-width="0.5"/>
+  <text class="th" x="96" y="198" dominant-baseline="central" fill="var(--green-fg)">run</text>
+  <text class="txs" x="96" y="218" dominant-baseline="central" fill="var(--green-sub)">一次 agent 运行，一个独立主循环与上下文</text>
+  <text class="src" x="424" y="198" dominant-baseline="central" fill="var(--fg)">run + parent</text>
+  <text class="txs" x="424" y="218" dominant-baseline="central" fill="var(--muted)">本例 1 · 5 轮日志 13</text>
+
+  <rect x="100" y="240" width="300" height="56" rx="8" fill="var(--amber-bg)" stroke="var(--amber-bd)" stroke-width="0.5"/>
+  <text class="th" x="116" y="262" dominant-baseline="central" fill="var(--amber-fg)">step</text>
+  <text class="txs" x="116" y="282" dominant-baseline="central" fill="var(--amber-sub)">一次模型请求 + 它提出的工具调用</text>
+  <text class="src" x="424" y="262" dominant-baseline="central" fill="var(--fg)">model.step.completed</text>
+  <text class="txs" x="424" y="282" dominant-baseline="central" fill="var(--muted)">本例 7 步（0–6）· 锚点</text>
+
+  <rect x="120" y="304" width="280" height="56" rx="8" fill="var(--purple-bg)" stroke="var(--purple-bd)" stroke-width="0.5"/>
+  <text class="th" x="136" y="326" dominant-baseline="central" fill="var(--purple-fg)">call · 树的叶子</text>
+  <text class="txs" x="136" y="346" dominant-baseline="central" fill="var(--purple-sub)">一次工具调用，头尾是两条事件</text>
+  <text class="src" x="424" y="326" dominant-baseline="central" fill="var(--fg)">event.call</text>
+  <text class="txs" x="424" y="346" dominant-baseline="central" fill="var(--muted)">本例 7 次 · 事件体字段</text>
+
+  <rect x="40" y="382" width="600" height="80" rx="8" fill="var(--gray-bg)" stroke="var(--gray-bd)" stroke-width="0.5"/>
+  <text class="th" x="56" y="404" dominant-baseline="central" fill="var(--fg)">两处最容易错位</text>
+  <text class="txs" x="56" y="428" dominant-baseline="central" fill="var(--muted)">turn ≠ session：一个会话可以有 t1、t2、t3… 多轮，trace 每轮出一棵树。</text>
+  <text class="txs" x="56" y="448" dominant-baseline="central" fill="var(--muted)">parent 不是第五个层级，它只是把 run 挂到父 run 的关系指针。</text>
+</svg><figcaption>从会话到工具调用的五个层级与四把钥匙</figcaption></figure>
 <p>一句话总览：<strong>统计是逐条 <code>usage</code> 求和与 <code>ts</code> 相减；汇总是用这四把钥匙把结果挂到树的不同层级，最后拿 <code>turn.completed</code> 的总账核对有没有漏算。</strong></p>
+<h4 id="041-id">0.4.1 每个 id 什么时候赋值、什么时候"更新"</h4>
+<p>0.2 说了每个键管什么，这里补一个更容易卡住的点：<code>turn</code> 唯一所以好理解，但 <code>run</code> / <code>call</code> / <code>step</code> 都不唯一——那它们是不是"一个字段被反复改"？<strong>不是。四个 id 里没有一个是被更新的，只有"创建时赋一次值"；每条事件现贴一个当时生效的标签，不存在"把上一张单子的 run 从 <code>t1.main</code> 改成 <code>t1.quant.1</code>"。</strong></p>
+<p><strong>① <code>turn</code> 和主 <code>run</code>：在 <code>ask()</code> 开头各算一次</strong>（<code>engine.ts:280-281</code>）</p>
+<pre><code class="language-typescript">const turn = `t${++this.turns}`;   // this.turns 从 0 开始，这里变 1 → &quot;t1&quot;
+const run  = `${turn}.main`;       // → &quot;t1.main&quot;
+</code></pre>
+<p>两个 <code>const</code>，本轮再也不碰。真实日志前三条印证（同一个 <code>t1</code>，从 <code>agent.started</code> 起带上 <code>t1.main</code>）：</p>
+<pre><code class="language-text">seq=0  turn=t1  run=-         type=session.started
+seq=1  turn=t1  run=-         type=turn.started
+seq=2  turn=t1  run=t1.main   type=agent.started
+</code></pre>
+<p>seq=0/1 没有 run，不是被清空，是从没写进去——<code>emitTurn</code> 调 <code>envelope(event)</code> 只传第一个参数（<code>engine.ts:312</code>），<code>run</code>/<code>parent</code> 是 <code>undefined</code>，<code>engine.ts:304-305</code> 的 <code>...(run ? { run } : {})</code> 就不放进这个 key。</p>
+<p><strong>⚠️ 别把「值定下来」和「值写进日志」当成一回事。</strong> 这是最容易把自己绕晕的地方：</p>
+<ul>
+<li>① 说的是<strong>值定下来</strong>：<code>const turn = "t1"</code> 只发生一次，<code>t1</code> 这个字符串本轮不再变；</li>
+<li>② 说的是<strong>把值搬到每条事件上</strong>：每发一条事件就调一次 <code>envelope()</code>，把那个已经定好的 <code>t1</code> 写进这一条的信封——写很多次。</li>
+</ul>
+<p>所以"ask 开头赋值"和"envelope 统一贴"不矛盾：<strong>envelope 不决定 turn/run 是什么，它只负责把定好的值搬到每条事件上</strong>。前者定"是什么"，后者做"每条都带上"。少了这句桥接，两句话看起来就像在打架。</p>
+<p><strong>② 四个值怎么进信封：<code>envelope()</code> 每调一次现拼一个对象</strong>（<code>engine.ts:298-307</code>；0.3 列过字段用途，这里补的是逐行的赋值时机）</p>
+<pre><code class="language-typescript">const envelope = (event, run?, parent?) =&gt; ({
+  v: EVENT_SCHEMA_VERSION,
+  seq: this.seq++,                       // ← 每次调用 +1
+  ts: (this.options.now?.() ?? new Date()).toISOString(),  // ← 每次现取
+  session: this.session,
+  turn,                                  // ← 闭包里的 t1，本轮恒定
+  ...(run ? { run } : {}),                // ← 这次传了才有
+  ...(parent ? { parent } : {}),
+  event,
+});
+</code></pre>
+<p>每发一条事件调一次、建一个对象。<code>turn</code> 是闭包变量（本轮恒定），<code>seq</code>/<code>ts</code> 每次现取，<code>run</code>/<code>parent</code> 看这次谁调的。</p>
+<p><strong>③ <code>call</code>：模型给的，引擎不生成</strong>（<code>ai-sdk.ts:222</code> → <code>loop.ts:568</code>）</p>
+<pre><code class="language-typescript">// ai-sdk.ts:222 —— 从服务商的流里读
+yield { type: &quot;tool-call&quot;, callId: part.toolCallId, name: part.toolName, args: part.input };
+
+// loop.ts:568 —— 埋点时原样抄进事件体
+deps.emit({ type: &quot;tool.called&quot;, call: call.callId, name: call.name, ... });
+</code></pre>
+<p>真实日志四条，头尾 callId 完全一致，靠它配对（74/75 是同批并行调用，交错出现但不串线）：</p>
+<pre><code class="language-text">seq=74  run=t1.main  call=call_00_2hK0QlsPaTZt37AMSnhO2367  tool.called
+seq=75  run=t1.main  call=call_01_jzdvbpfMwDJsIQgmWbwi6905  tool.called
+seq=76  run=t1.main  call=call_00_2hK0QlsPaTZt37AMSnhO2367  tool.completed   ← 和 74 配
+seq=77  run=t1.main  call=call_01_jzdvbpfMwDJsIQgmWbwi6905  tool.completed   ← 和 75 配
+</code></pre>
+<p><strong>④ 子 <code>run</code>：每次派发创建一个新变量，绑进闭包</strong>（<code>delegation.ts:258-301</code>）</p>
+<pre><code class="language-typescript">const run = `${this.options.turn}.${agentFile.name}.${++this.started}`;  // → &quot;t1.quant.1&quot;
+emit(run, main, { type: &quot;agent.started&quot;, ... });
+runAgent(child, ..., {
+  emit: (event) =&gt; { if (!this.closed) emit(run, main, event); },  // ← 闭包捕获
+});
+</code></pre>
+<p>每派一次子 agent 就有一个新的 <code>const run</code> 和新的 <code>emit</code> 闭包。子 agent 内部所有事件贴同一个值——它自己内部固定，只是和别的子 agent 不同。本例没有子 agent，5 轮那份日志才有。</p>
+<p><strong>⑤ <code>step</code>：运行时根本没有，trace 读日志时现数</strong>（<code>trace.ts:199-203</code>）</p>
+<pre><code class="language-typescript">if (event.type === &quot;model.step.completed&quot;) {
+  const given = (event as { step?: number }).step;   // L2 才有，L1 日志里是 undefined
+  const index = given ?? steps.get(run.id)?.size ?? 0;
+  //                    ↑ 这个 run 已经见过几个 step，就是第几个
+  if (given === undefined) infers++;
+  const node = stepOf(run, index, envelope);
+}
+</code></pre>
+<p>日志里没有 step 字段。扫到第一个 <code>model.step.completed</code>，<code>size</code> 是 <code>undefined</code> → index=0 → step 0；第二个 size=1 → step 1。所以 step 没有"赋值时刻"——它是读侧派生的，只在 trace 内存里存在。这就是第 8 节 <code>incomplete</code> 里"step 边界靠推断"的由来。</p>
+<p><strong>汇总：每个值到底什么时候定</strong></p>
+<table>
+<thead>
+<tr>
+<th>值</th>
+<th>定的时刻</th>
+<th>代码位置</th>
+<th>日志证据</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>turn="t1"</code></td>
+<td><code>ask()</code> 开头一次</td>
+<td><code>engine.ts:280</code></td>
+<td>seq 0–77 全是 t1</td>
+</tr>
+<tr>
+<td><code>run="t1.main"</code></td>
+<td><code>ask()</code> 开头一次</td>
+<td><code>engine.ts:281</code></td>
+<td>seq 2 起出现</td>
+</tr>
+<tr>
+<td>子 <code>run="t1.quant.1"</code></td>
+<td>每次派发一次</td>
+<td><code>delegation.ts:258</code></td>
+<td>本例无，5 轮日志有</td>
+</tr>
+<tr>
+<td><code>call=call_00_…</code></td>
+<td>模型返回工具调用时</td>
+<td><code>ai-sdk.ts:222</code></td>
+<td>seq 74/76 同值配对</td>
+</tr>
+<tr>
+<td><code>step=0,1,2…</code></td>
+<td>trace 读日志时现数</td>
+<td><code>trace.ts:201</code></td>
+<td>日志里没这个字段</td>
+</tr>
+</tbody>
+</table>
+<p><strong>没有一个是"被更新"的</strong>：前四个各自创建时定死、之后每条事件现贴；第五个压根不在运行时。</p>
+<h3 id="05">0.5 如何实现：埋点与统计</h3>
+<h4 id="051">0.5.1 四层埋点清单：每层记什么、在哪记</h4>
+<p>推导完设计，先看已经落地的埋点长什么样。四层各埋各的，字段不重复：</p>
+<table>
+<thead>
+<tr>
+<th>层级</th>
+<th>关键事件</th>
+<th>埋点位置</th>
+<th>关联键</th>
+<th>统计侧拿它算什么</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>turn</code></td>
+<td><code>turn.started</code> / <code>turn.completed</code> / <code>usage.updated</code></td>
+<td><code>engine.ts:397</code>、<code>engine.ts:590/600/620</code>、<code>engine.ts:355/384</code></td>
+<td>信封 <code>turn</code></td>
+<td>权威 <code>durationMs</code> 与总 <code>usage</code>，作对账基准</td>
+</tr>
+<tr>
+<td><code>run</code></td>
+<td><code>agent.started</code> / <code>agent.completed</code> / <code>agent.capped</code> / <code>agent.failed</code></td>
+<td>主 <code>engine.ts:398,589,599,609/616</code>；子 <code>delegation.ts:261</code></td>
+<td>信封 <code>run</code> + <code>parent</code></td>
+<td>每个 run 的墙钟耗时、终止状态、父子归属</td>
+</tr>
+<tr>
+<td><code>step</code></td>
+<td><code>model.step.completed</code></td>
+<td><code>loop.ts:313</code></td>
+<td>事件序列 <code>seq</code></td>
+<td>切出 7 步；逐条累加 <code>usage</code>（含 <code>setAside</code>）</td>
+</tr>
+<tr>
+<td><code>call</code></td>
+<td><code>tool.called</code> / <code>tool.completed</code> / <code>tool.failed</code></td>
+<td><code>loop.ts:567</code>、<code>loop.ts:606</code>、<code>loop.ts:597</code></td>
+<td>事件体 <code>event.call</code></td>
+<td>配对头尾算耗时，记结果字符数与失败原因</td>
+</tr>
+</tbody>
+</table>
+<p>四个容易漏看的点：</p>
+<ul>
+<li><strong>turn 层不挂 <code>run</code></strong>：<code>usage.updated</code> 由 <code>emitFor()</code> 在 <code>engine.ts:355</code> 补发，却走 <code>emitTurn</code>，只有 <code>turn</code> 没有 <code>run</code>。它是「整轮累计」，拆不到具体 run——这正是 L1 自己逐条求和、只拿它对账的原因。</li>
+<li><strong>主 run 与子 run 的 <code>agent.started</code> 不在一处</strong>：主 run 在 <code>engine.ts:398</code>，子 run 在 <code>delegation.ts:261</code>，后者多带一个 <code>call</code> 字段，标明「是哪一步的哪个工具调用派出的」。trace 重挂子 run 就靠它。</li>
+<li><strong><code>setAside</code> 是放弃的重试</strong>：钱花了但不算成功的一步，记在 <code>model.step.completed.setAside</code> 里，<code>engine.ts:354</code> 也把它计进总账。</li>
+<li><strong>call 层三种结局要分清</strong>：<code>completed</code> 成功，<code>failed</code> 执行失败，<code>capped</code> 在 run 层表示触顶没跑——「没跑」不算「失败」。</li>
+</ul>
+<p>前面 0.1–0.4 讲的是「看什么、用什么键」。这一节讲「具体怎么落地」：先看清单，再讲取舍。</p>
+<h4 id="052">0.5.2 埋点侧：引擎发事件时的四个决策</h4>
+<figure class="viz"><svg xmlns="http://www.w3.org/2000/svg" width="680" viewBox="0 0 680 368" role="img" aria-label="埋点侧四个设计决策">
+  <title>埋点侧四个设计决策</title>
+  <desc>定协议隔离消费者、裸事件加统一信封集中归属、四条出口按归属分流、忽略未知保证老日志可读。</desc>
+  <style>
+    :root {
+      --fg: #1f2328; --muted: #59636e; --border: #d0d7de;
+      --blue-bg: #ddf4ff; --blue-bd: #54aeff; --blue-fg: #0969da; --blue-sub: #0550ae;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --fg: #e6edf3; --muted: #9198a1; --border: #3d444d;
+        --blue-bg: #122d44; --blue-bd: #388bfd; --blue-fg: #79c0ff; --blue-sub: #a5d6ff;
+      }
+    }
+    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }
+    .th { font-size: 14px; font-weight: 500; }
+    .ts { font-size: 11px; font-weight: 400; }
+  </style>
+
+  <rect x="40" y="40" width="600" height="70" rx="12" fill="none" stroke="var(--border)" stroke-width="0.5"/>
+  <text class="th" x="56" y="64" dominant-baseline="central" fill="var(--fg)">决策 1 · 定协议，不让消费者读内部对象</text>
+  <text class="ts" x="56" y="90" dominant-baseline="central" fill="var(--muted)">界面 / headless / 测试读同一份事件；引擎内部怎么改都行，事件形状不变</text>
+
+  <rect x="40" y="122" width="600" height="70" rx="12" fill="none" stroke="var(--border)" stroke-width="0.5"/>
+  <text class="th" x="56" y="146" dominant-baseline="central" fill="var(--fg)">决策 2 · 裸事件 + 统一信封</text>
+  <text class="ts" x="56" y="172" dominant-baseline="central" fill="var(--muted)">埋点只写「发生了什么」；turn / run / parent / seq / ts 由 envelope() 一处贴</text>
+
+  <rect x="40" y="204" width="600" height="70" rx="12" fill="var(--blue-bg)" stroke="var(--blue-bd)" stroke-width="0.5"/>
+  <text class="th" x="56" y="228" dominant-baseline="central" fill="var(--blue-fg)">决策 3 · 四条出口按归属分流</text>
+  <text class="ts" x="56" y="254" dominant-baseline="central" fill="var(--blue-sub)">emitTurn 轮次级 · emitRun 主运行 · emitFor 子运行 · emitAside 只算钱不产生 run</text>
+
+  <rect x="40" y="286" width="600" height="70" rx="12" fill="none" stroke="var(--border)" stroke-width="0.5"/>
+  <text class="th" x="56" y="310" dominant-baseline="central" fill="var(--fg)">决策 4 · 忽略未知，而不是报错</text>
+  <text class="ts" x="56" y="336" dominant-baseline="central" fill="var(--muted)">v 只在破坏性改动时变；加字段/加事件不算破坏；老日志永远可读</text>
+</svg><figcaption>埋点侧四个设计决策</figcaption></figure>
+<p><strong>决策 1：定协议，不让消费者读内部对象。</strong> <code>events.ts:3-19</code> 的注释把动机写死了：界面、脚本、测试是三个完全不同的消费者，看的是同一次运行；各自读引擎内部状态，引擎一改内部结构三处全崩。定一层事件协议，内部随便改，只要事件形状不变。<strong>埋点不是在记日志，是在维护一个对外契约。</strong></p>
+<p><strong>决策 2：裸事件 + 统一信封（关注点分离）。</strong> 埋点只写「发生了什么」：</p>
+<pre><code class="language-typescript">// loop.ts:566 —— 只有事件自己的字段
+deps.emit({ type: &quot;tool.called&quot;, call: call.callId, name: call.name, args, label, kind });
+</code></pre>
+<p><code>turn</code> / <code>run</code> / <code>parent</code> / <code>seq</code> / <code>ts</code> 由 <code>envelope()</code>（<code>engine.ts:298</code>）一处贴。<strong>归属信息不散落在几十个埋点里</strong>——否则每个埋点都要记「我是哪轮哪次运行发的」，漏一个就串线。</p>
+<p><strong>决策 3：四条出口按归属分流。</strong> <code>emitTurn</code> 轮次级、<code>emitRun</code> 主 agent、<code>emitFor(run,parent)</code> 子 agent、<code>emitAside</code> 只算钱不产生 run 事件。最后这条最能说明设计态度（<code>engine.ts:377-381</code>）：压缩摘要、写教训也花钱，但不是「主 agent 的一步」，硬塞进 run 会污染步数和历史估算。<strong>宁可多一个出口，也不让事件语义含糊。</strong></p>
+<p><strong>决策 4：忽略未知，而不是报错。</strong> <code>v</code> 只在破坏性改动时变（删字段、改含义、改枚举）；加字段、加新事件类型都不算破坏，因为客户端被要求忽略不认识的。<code>parseEnvelope()</code> 落地成两层校验（<code>events.ts:310</code>）：loose 校验信封 + <code>type</code>，未知类型返回 <code>null</code> 跳过；认识的才严格校验事件体。<strong>老日志必须永远可读。</strong></p>
+<p>还有一条隐含原则：<strong>事件是事实，不是命令</strong>。<code>deps.emit</code> 给人看，不进 <code>messages</code>、不影响模型上下文，埋点失败也不该让主流程崩——它是旁路信号。</p>
+<h4 id="053">0.5.3 统计侧：读日志时的四个决策</h4>
+<figure class="viz"><svg xmlns="http://www.w3.org/2000/svg" width="680" viewBox="0 0 680 372" role="img" aria-label="统计侧四个设计决策">
+  <title>统计侧四个设计决策</title>
+  <desc>纯读侧零侵入可反复重算、分遍扫描每遍一个键、只用求和相减直取三种算法、缺口如实标注。</desc>
+  <style>
+    :root {
+      --fg: #1f2328; --muted: #59636e; --border: #d0d7de;
+      --teal-bg: #dafbe1; --teal-bd: #4ac26b; --teal-fg: #1a7f37; --teal-sub: #116329;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --fg: #e6edf3; --muted: #9198a1; --border: #3d444d;
+        --teal-bg: #12261a; --teal-bd: #3fb950; --teal-fg: #7ee787; --teal-sub: #aff5b4;
+      }
+    }
+    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }
+    .th { font-size: 14px; font-weight: 500; }
+    .ts { font-size: 11px; font-weight: 400; }
+  </style>
+
+  <rect x="40" y="40" width="600" height="70" rx="12" fill="none" stroke="var(--border)" stroke-width="0.5"/>
+  <text class="th" x="56" y="64" dominant-baseline="central" fill="var(--fg)">决策 1 · 纯读侧，零侵入</text>
+  <text class="ts" x="56" y="90" dominant-baseline="central" fill="var(--muted)">日志写完再算；不动引擎、不发请求，可反复重算、可补算老日志</text>
+
+  <rect x="40" y="122" width="600" height="70" rx="12" fill="var(--teal-bg)" stroke="var(--teal-bd)" stroke-width="0.5"/>
+  <text class="th" x="56" y="146" dominant-baseline="central" fill="var(--teal-fg)">决策 2 · 分遍扫描，每遍只认一种键</text>
+  <text class="ts" x="56" y="172" dominant-baseline="central" fill="var(--teal-sub)">seq 排序 → turn 分桶 → run 建树 → call 配对 → step 切段 → 终止事件对账</text>
+
+  <rect x="40" y="204" width="600" height="70" rx="12" fill="none" stroke="var(--border)" stroke-width="0.5"/>
+  <text class="th" x="56" y="228" dominant-baseline="central" fill="var(--fg)">决策 3 · 数据最小化：只有三种算法</text>
+  <text class="ts" x="56" y="254" dominant-baseline="central" fill="var(--muted)">求和 add（usage）· 相减 wallMs（耗时）· 直取（权威值）—— 任何数字都能追溯出处</text>
+
+  <rect x="40" y="286" width="600" height="70" rx="12" fill="none" stroke="var(--border)" stroke-width="0.5"/>
+  <text class="th" x="56" y="310" dominant-baseline="central" fill="var(--fg)">决策 4 · 缺口如实标注，不假装完整</text>
+  <text class="ts" x="56" y="336" dominant-baseline="central" fill="var(--muted)">推断项写进 incomplete，同类压成一条计数；L2 补字段后提示自然消失</text>
+</svg><figcaption>统计侧四个设计决策</figcaption></figure>
+<p><strong>决策 1：纯读侧，零侵入。</strong> 日志在请求结束时已经写完，trace 只是重新读一遍；不发请求、不改引擎、不进上下文。好处是<strong>可反复重算、可给老日志补算、算错了改代码重跑</strong>，不会污染正在跑的任务。代价是只能事后看——对离线诊断完全可接受。</p>
+<p><strong>决策 2：分遍扫描，每遍只认一种键。</strong> 不写成一个大而全的循环，而是 <code>buildOne()</code> 里五遍各管一件事：</p>
+<pre><code class="language-text">第 0 遍  seq 排序         → 统一顺序
+第 1 遍  turn 分桶        → 一轮一棵树
+第 2 遍  run + parent     → 建 run 节点
+第 3 遍  call             → 配对工具起止
+第 4 遍  step 锚点 + call → 切步、重挂工具与子 run
+第 5 遍  终止事件         → 状态、权威值、对账
+</code></pre>
+<p><strong>每个关联键单独解决一类归属问题</strong>。任何一遍出问题只看那一遍；想加新维度插一遍就行，不动其余——把复杂关联拆成可验证的小步骤。</p>
+<p><strong>决策 3：数据最小化，只有三种算法。</strong></p>
+<pre><code class="language-typescript">// 求和：add() —— 只有 usage 用
+const out = { inputTokens: total.inputTokens + step.inputTokens, ... };
+// 相减：wallMs() —— 只有耗时用
+return Math.max(0, Date.parse(to) - Date.parse(from));
+// 直取：权威值不自己算
+root.usage = event.usage;  root.durationMs = event.durationMs;
+</code></pre>
+<p><strong>数值来源越少，可信度越容易审计。</strong> 一棵树上几十个数字只有这三种出处。看到任何一个数都能立刻回答「它是加出来的、减出来的、还是抄权威值的」——这正是 0.1 第六维度「数据可信」能落地的前提。第七维度「结果质量」也依赖这一点：只有先把诊断数据本身算清楚，才有资格拿它去核对证据的可信度。</p>
+<p><strong>决策 4：缺口如实标注，不假装完整。</strong></p>
+<pre><code class="language-typescript">if (given === undefined) incomplete.push(`工具 ${event.call} 的耗时由墙钟 ts 推断（无 durationMs）`);
+</code></pre>
+<p><code>summarize()</code>（<code>trace.ts:303</code>）把同类提示压成一条计数，免得 8 条「墙钟推断」刷掉真正的异常。<strong>宁可承认不知道，也不要给出看似完整的错误答案</strong>；L2 补了字段，提示自然消失，升级路径也清晰。</p>
+<h4 id="054">0.5.4 两侧合起来：一条主线</h4>
+<p>八个决策围着同一个目标——<strong>让一次不确定的推理过程，产出可核对的确定记录</strong>：</p>
+<pre><code class="language-text">埋点侧：运行时事实 → 标准化成事件（协议隔离、归属集中、语义分流、前向兼容）
+统计侧：事件 → 重建成可核对的账本（只读、分遍、三种算法、缺口自曝）
+</code></pre>
+<p><strong>分界线在「日志落盘」</strong>：线左边是引擎的责任（发什么、带什么字段），线右边是读侧的责任（怎么拼、怎么算）。这条线画对了，两边就能各自演化——L2 只改左边加两个字段，trace 只读右边就自动兼容老日志。</p>
+<p>换一个项目要设计过程可观测，按这个顺序问自己四个问题：</p>
+<table>
+<thead>
+<tr>
+<th>问题</th>
+<th>对应决策</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>谁消费？</td>
+<td>定协议，别让消费者读内部对象</td>
+</tr>
+<tr>
+<td>归属谁？</td>
+<td>统一封装归属信息，埋点处不重复写</td>
+</tr>
+<tr>
+<td>算什么？</td>
+<td>数值来源收敛到最少几种算法，能直取就别推算</td>
+</tr>
+<tr>
+<td>缺什么？</td>
+<td>推断和缺失必须可见，别假装完整</td>
+</tr>
+</tbody>
+</table>
+<p>这四个问题答完，埋点和统计的设计基本就定了，剩下的是工程量。要说明的是：这些思想在代码注释里写得比多数项目清楚（<code>events.ts:3-19</code>、<code>engine.ts:294-297,377-381</code>、<code>trace.ts:303</code>），这一节是把它们提炼出来、配上四层框架重新组织。</p>
 <hr />
 <h2 id="1-46">1. 输入：46 行长什么样</h2>
 <p>46 行里只有 39 行是事件信封，另外 7 行是 <code>session</code> / <code>turn</code> / <code>evidence</code> 三种落盘记录，<code>parseEnvelope()</code> 会把它们跳过。文本增量（<code>model.text.delta</code> / <code>model.reasoning.delta</code>）占 6 行，给界面显示打字效果，对结构统计没用；真正参与聚合的是下面这些：</p>
@@ -457,7 +1128,7 @@ hr{border:none;border-top:1px solid var(--line);margin:28px 0}
   <text class="txs code" x="56" y="326" dominant-baseline="central" fill="var(--amber-sub)">usage.updated：有 turn，但没有 run</text>
   <text class="txs" x="56" y="348" dominant-baseline="central" fill="var(--amber-sub)">累计值只有「整轮总数」一个数，拆不到 run 和 step；L1 自己逐条求和，再拿它做核对。</text>
 </svg><figcaption>信封原文与四把钥匙</figcaption></figure>
-<p>七个信封字段里，<code>v</code>、<code>session</code> 对聚合没用；<code>ts</code> 用来算耗时；<strong><code>seq</code> 才是顺序的权威</strong>，因为同一毫秒能发好几个事件（下面 <code>seq=74</code> 和 <code>75</code> 的 <code>ts</code> 就完全相同），按时间排会乱。</p>
+<p>七个信封字段逐字段的用途见 0.3。这里只强调一句：<strong><code>seq</code> 才是顺序的权威</strong>，因为同一毫秒能发好几个事件（下面 <code>seq=74</code> 和 <code>75</code> 的 <code>ts</code> 就完全相同），按时间排会乱；<code>ts</code> 只用来算耗时。</p>
 <h3 id="_1">读盘代码</h3>
 <p><code>readEnvelopes()</code>（<code>src/observe/trace.ts:344</code>）把每行还原成信封，再过 <code>parseEnvelope()</code>：认识的事件严格校验，不认识的跳过。所以老版本日志、以后新增的事件类型，都不会让聚合崩掉。</p>
 <pre><code class="language-typescript">const values = await readLog(path);
@@ -509,6 +1180,71 @@ root.startedAt = &quot;2026-12-08T02:16:19.359Z&quot;
 └─ t1.main (main)
 </code></pre>
 <p>孤儿节点（找不到 <code>parent</code> 对应节点）不猜也不丢：挂到轮次根并在 <code>incomplete</code> 记一条。真派了子 agent 时，还有第三遍小扫描（<code>trace.ts:229</code>）：<code>agent.started.call</code> 相等的 <code>run_agent</code> 调用，会把子 run 从父 run 的 <code>children</code> 里摘出来，重挂到<strong>那次调用所在的 step</strong> 下面，于是树上能直接看出「step 1 派了 macro 和 quant」。</p>
+<h4 id="31">3.1 为什么要重挂：两个视角看同一件事</h4>
+<p>这里最容易被绕晕，因为两句话听着像打架：</p>
+<ul>
+<li>「子 run 内部有自己的 step」—— 说的是<strong>运行时</strong>：子 run 是一台完整的机器，它自己也要跑 step 0、step 1、step 2。</li>
+<li>「子 run 挂在 step 下面」—— 说的是 <strong>trace 树上的展示位置</strong>：它被画在发起它的那一步下面。</li>
+</ul>
+<p>两个都对，问的不是同一个问题。前者问「它内部有什么」，后者问「它是谁、在什么时候派出来的」。</p>
+<p>为什么不照搬运行时的 <code>parent</code> 结构？照搬只能得到：</p>
+<pre><code class="language-text">t1.main
+├─ t1.macro.1
+└─ t1.quant.2
+</code></pre>
+<p>这只回答了「谁派的」，丢掉了排查时最想看的情报：<strong>主 agent 在第几步决定找外援？当时它已经拿到了什么数据？和哪些工具调用同批？</strong> 决策时序恰恰藏着性能与判断是否合理的关键。重挂之后，树上直接显示「step 0 取行情 → step 1 看指标并派出 macro / quant → step 2 拿报告作答」，一眼就能看出它是有了依据才派人。</p>
+<p><strong>信息一点没丢</strong>：<code>parent</code> 在 <code>runOf()</code> 建节点时就写进了 <code>TraceNode</code>（<code>trace.ts:105</code>），重挂只改 <code>children</code> 里的展示位置，不删归属字段。你既知道 macro 是 main 派的，又额外知道它在 step 1 派的。</p>
+<figure class="viz"><svg xmlns="http://www.w3.org/2000/svg" width="680" viewBox="0 0 680 330" role="img" aria-label="照搬运行时结构与 trace 重排后结构的对比">
+  <title>为什么排查视图要重排子 run</title>
+  <desc>照搬运行时 parent 结构只显示归属，看不到第几步派的、和哪些调用同批；trace 重排后能回答何时为何派，parent 仍保存在节点里没有丢失。</desc>
+  <style>
+    :root {
+      --fg: #1f2328; --muted: #59636e; --border: #d0d7de;
+      --teal-bg: #dafbe1; --teal-bd: #4ac26b; --teal-fg: #1a7f37; --teal-sub: #116329;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --fg: #e6edf3; --muted: #9198a1; --border: #3d444d;
+        --teal-bg: #12261a; --teal-bd: #3fb950; --teal-fg: #7ee787; --teal-sub: #aff5b4;
+      }
+    }
+    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }
+    .code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+    .th { font-size: 14px; font-weight: 500; }
+    .ts { font-size: 11px; font-weight: 400; }
+    .src { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; font-weight: 400; }
+    .arr { stroke: var(--border); stroke-width: 1.5; fill: none; marker-end: url(#arrowhead); }
+  </style>
+  <defs>
+    <marker id="arrowhead" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M2 1L8 5L2 9" fill="none" stroke="context-stroke" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+    </marker>
+  </defs>
+
+  <text class="th" x="40" y="28" dominant-baseline="central" fill="var(--fg)">照搬运行时结构</text>
+  <text class="ts" x="40" y="50" dominant-baseline="central" fill="var(--muted)">只回答「谁派的」</text>
+  <rect x="40" y="64" width="260" height="196" rx="12" fill="none" stroke="var(--border)" stroke-width="0.5"/>
+  <text class="src" x="58" y="94" dominant-baseline="central" fill="var(--fg)">t1.main</text>
+  <text class="src" x="58" y="124" dominant-baseline="central" fill="var(--fg)">├─ t1.macro.1</text>
+  <text class="src" x="58" y="154" dominant-baseline="central" fill="var(--fg)">└─ t1.quant.2</text>
+  <text class="ts" x="58" y="202" dominant-baseline="central" fill="var(--muted)">看不到：哪一步派的</text>
+  <text class="ts" x="58" y="226" dominant-baseline="central" fill="var(--muted)">看不到：和哪些调用同批</text>
+
+  <text class="th" x="340" y="28" dominant-baseline="central" fill="var(--fg)">trace 重排后</text>
+  <text class="ts" x="340" y="50" dominant-baseline="central" fill="var(--muted)">能回答「何时、为何派」</text>
+  <rect x="340" y="64" width="300" height="196" rx="12" fill="var(--teal-bg)" stroke="var(--teal-bd)" stroke-width="0.5"/>
+  <text class="src" x="356" y="92" dominant-baseline="central" fill="var(--teal-sub)">t1.main</text>
+  <text class="src" x="356" y="120" dominant-baseline="central" fill="var(--teal-sub)">├─ step 0  行情</text>
+  <text class="src" x="356" y="148" dominant-baseline="central" fill="var(--teal-sub)">├─ step 1  指标</text>
+  <text class="src" x="356" y="172" dominant-baseline="central" fill="var(--teal-sub)">│  ├─ run_agent macro</text>
+  <text class="src" x="356" y="192" dominant-baseline="central" fill="var(--teal-sub)">│  └─ t1.macro.1</text>
+  <text class="src" x="356" y="216" dominant-baseline="central" fill="var(--teal-sub)">└─ step 2  用报告作答</text>
+  <line class="arr" x1="304" y1="160" x2="334" y2="160"/>
+
+  <text class="ts" x="40" y="296" dominant-baseline="central" fill="var(--muted)">parent 仍在节点里保存，归属信息没丢；只是展示位置换到 step 下，换来决策时序可见</text>
+  <text class="ts" x="40" y="318" dominant-baseline="central" fill="var(--muted)">类比：组织架构图告诉你谁归谁管，项目时间线告诉你事情什么时候发生 —— 同一批人，两张图</text>
+</svg><figcaption>照搬运行时结构与 trace 重排后的对比</figcaption></figure>
+<p>类比：<strong>组织架构图</strong>告诉你谁归谁管（parent），<strong>项目时间线</strong>告诉你事情什么时候发生（step）。同一批对象，两张图回答不同问题。trace 选后者当主视图，因为后者才回答得了「为什么这个时候找外援」。</p>
 <hr />
 <h2 id="4-3-call">4. 第 3 遍：按 <code>call</code> 配对工具起止</h2>
 <p><code>tool.called</code> 时建一个 <code>TraceCall</code>，<code>status: "open"</code>，记下 <code>startedAt</code>，存进 <code>calls: Map&lt;call, TraceCall&gt;</code>，同时先挂到 <code>run.calls</code>。等结束事件出现，用 <code>event.call</code> 取回<strong>同一个对象</strong>补字段（<code>trace.ts:132-164</code>）：</p>
@@ -1014,7 +1750,7 @@ function tokens(usage: Usage): string {
   | grep -E 'turn.started|turn.completed|agent.started|agent.completed|model.step.completed|tool.called|tool.completed|tool.failed'
 </code></pre>
 <hr />
-<h2 id="10">10. 最容易搞混的五个点</h2>
+<h2 id="10">10. 最容易搞混的六个点</h2>
 <table>
 <thead>
 <tr>
@@ -1023,6 +1759,18 @@ function tokens(usage: Usage): string {
 </tr>
 </thead>
 <tbody>
+<tr>
+<td><code>turn</code> 是一整个会话</td>
+<td>是会话里的一次提问；一整个会话是 <code>session</code>，一轮出一棵树</td>
+</tr>
+<tr>
+<td><code>parent</code> 是比 run 更深的一个层级</td>
+<td>只是把 run 挂到父 run 的关系指针；层级是 run</td>
+</tr>
+<tr>
+<td><code>call</code> 是信封上的字段</td>
+<td>在事件体里；信封上只有归属类字段</td>
+</tr>
 <tr>
 <td>trace 会重新跑一遍请求来采集数据</td>
 <td>只读已落盘的日志，不发起任何请求</td>
@@ -1045,4 +1793,311 @@ function tokens(usage: Usage): string {
 </tr>
 </tbody>
 </table>
-<p>一句话收束：<strong>「统计」是逐条 <code>model.step.completed.usage</code> 用 <code>add()</code> 求和、逐对 <code>tool.called/completed</code> 用 <code>ts</code> 相减；「汇总」是用 <code>turn / run+parent / call / step</code> 四个键把结果挂到树的不同层级，再用 <code>turn.completed</code> 的总账校验没有漏算。</strong></p></main></body></html>
+<p>一句话收束：<strong>「统计」是逐条 <code>model.step.completed.usage</code> 用 <code>add()</code> 求和、逐对 <code>tool.called/completed</code> 用 <code>ts</code> 相减；「汇总」是用 <code>turn / run+parent / call / step</code> 四个键把结果挂到树的不同层级，再用 <code>turn.completed</code> 的总账校验没有漏算。</strong></p>
+<hr />
+<h2 id="11-envelope">11. 延伸阅读：行业视角——envelope 代表什么，怎么传</h2>
+<p>前面 0.3 只列了本仓库的七个字段。这里补上它在行业里的位置和传递方式，免得把它当成这个项目自造的词。</p>
+<p>先说术语地位：<strong>「信封」是设计模式的通用叫法，个别标准把它写进了规范，但没有一条标准要求所有事件协议都叫这个名字。</strong></p>
+<table>
+<thead>
+<tr>
+<th>场合</th>
+<th>地位</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>SOAP（W3C 规范）</td>
+<td>正式术语：<code>&lt;Envelope&gt;</code> 是每条消息的根元素，包一个可选 <code>Header</code> 和必需 <code>Body</code>，命名空间区分 1.1 / 1.2</td>
+</tr>
+<tr>
+<td>事件驱动架构</td>
+<td>通行模式名：envelope（外层元数据）对 payload（业务数据）。Enterprise Integration Patterns 里有 Envelope Wrapper；CNCF CloudEvents 把同类字段标准化为 <code>id</code> / <code>source</code> / <code>specversion</code> / <code>type</code> / <code>time</code> / <code>subject</code> / <code>datacontenttype</code>，业内常称事实上的信封标准</td>
+</tr>
+<tr>
+<td>本仓库</td>
+<td>自定义协议沿用了这个模式名，不宣称遵循任何外部标准</td>
+</tr>
+</tbody>
+</table>
+<p>中文里也常译成「封套」「消息壳」「包装层」，或者直接说「消息头 + 消息体」。</p>
+<h3 id="111">11.1 本质：控制面与数据面</h3>
+<p><strong>信封是消息的控制面，payload 是数据面。</strong> 信封给基础设施看（队列、总线、日志、追踪系统），payload 给业务消费者看。分开之后，中间件不必理解业务内容也能干活。</p>
+<figure class="viz"><svg xmlns="http://www.w3.org/2000/svg" width="680" viewBox="0 0 680 356" role="img" aria-label="行业信封是控制面，payload 是数据面">
+  <title>行业信封代表什么</title>
+  <desc>信封承载身份、类型、时间、来源、关联、顺序、追踪七类控制信息，让基础设施不读 payload 也能路由、去重、排序、追踪、演进与审计。</desc>
+  <style>
+    :root {
+      --fg: #1f2328; --muted: #59636e; --border: #d0d7de; --card: #ffffff;
+      --blue-bg: #ddf4ff; --blue-bd: #54aeff; --blue-fg: #0969da; --blue-sub: #0550ae;
+      --teal-bg: #dafbe1; --teal-bd: #4ac26b; --teal-fg: #1a7f37; --teal-sub: #116329;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --fg: #e6edf3; --muted: #9198a1; --border: #3d444d; --card: #0d1117;
+        --blue-bg: #122d44; --blue-bd: #388bfd; --blue-fg: #79c0ff; --blue-sub: #a5d6ff;
+        --teal-bg: #12261a; --teal-bd: #3fb950; --teal-fg: #7ee787; --teal-sub: #aff5b4;
+      }
+    }
+    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }
+    .code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+    .th { font-size: 14px; font-weight: 500; }
+    .txs { font-size: 11px; font-weight: 400; }
+    .src { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; font-weight: 400; }
+  </style>
+
+  <rect x="40" y="40" width="300" height="270" rx="20" fill="var(--blue-bg)" stroke="var(--blue-bd)" stroke-width="0.5"/>
+  <text class="th" x="56" y="64" dominant-baseline="central" fill="var(--blue-fg)">信封 envelope · 控制面</text>
+  <text class="src" x="56" y="92" dominant-baseline="central" fill="var(--blue-sub)">id / MessageId    这次消息的身份证</text>
+  <text class="src" x="56" y="116" dominant-baseline="central" fill="var(--blue-sub)">type + version    是什么、按哪版解析</text>
+  <text class="src" x="56" y="140" dominant-baseline="central" fill="var(--blue-sub)">time              什么时候发生</text>
+  <text class="src" x="56" y="164" dominant-baseline="central" fill="var(--blue-sub)">source            谁发出的</text>
+  <text class="src" x="56" y="188" dominant-baseline="central" fill="var(--blue-sub)">correlation       属于哪个请求、谁引起的</text>
+  <text class="src" x="56" y="212" dominant-baseline="central" fill="var(--blue-sub)">seq / key         顺序与分区</text>
+  <text class="src" x="56" y="236" dominant-baseline="central" fill="var(--blue-sub)">traceparent       跨服务追踪</text>
+  <rect x="56" y="258" width="268" height="36" rx="8" fill="var(--teal-bg)" stroke="var(--teal-bd)" stroke-width="0.5"/>
+  <text class="txs" x="68" y="276" dominant-baseline="central" fill="var(--teal-sub)">payload · 业务事实，中间件不读</text>
+
+  <rect x="370" y="40" width="270" height="270" rx="20" fill="var(--card)" stroke="var(--border)" stroke-width="0.5"/>
+  <text class="th" x="386" y="64" dominant-baseline="central" fill="var(--fg)">不拆信也能做到</text>
+  <text class="txs" x="386" y="98" dominant-baseline="central" fill="var(--muted)">路由 / 订阅 → 只看 type</text>
+  <text class="txs" x="386" y="130" dominant-baseline="central" fill="var(--muted)">去重 / 幂等 → 只看 id</text>
+  <text class="txs" x="386" y="162" dominant-baseline="central" fill="var(--muted)">排序 / 分区 → 只看 seq + key</text>
+  <text class="txs" x="386" y="194" dominant-baseline="central" fill="var(--muted)">追踪 / 归因 → 只看 correlation</text>
+  <text class="txs" x="386" y="226" dominant-baseline="central" fill="var(--muted)">版本演进 → 只看 version</text>
+  <text class="txs" x="386" y="258" dominant-baseline="central" fill="var(--muted)">审计 / 重放 → 只看 time + seq</text>
+
+  <text class="txs" x="40" y="336" dominant-baseline="central" fill="var(--muted)">字段不必齐全，按场景裁剪；关键是「控制信息」和「业务内容」分家</text>
+</svg><figcaption>信封承载的控制信息与它支撑的能力</figcaption></figure>
+<p>行业里没有「必须有哪些字段」的清单，但常见控制信息就七类，各协议按需要裁剪：</p>
+<table>
+<thead>
+<tr>
+<th>类别</th>
+<th>常见字段</th>
+<th>解决什么</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>身份</td>
+<td><code>id</code> / <code>MessageId</code></td>
+<td>去重、幂等：同一消息重试两次要能认出来</td>
+</tr>
+<tr>
+<td>类型与版本</td>
+<td><code>type</code>、<code>specversion</code> / <code>schemaVersion</code></td>
+<td>路由给谁、按哪版结构解析</td>
+</tr>
+<tr>
+<td>时间</td>
+<td><code>time</code> / <code>occurred_at</code></td>
+<td>排序、审计、重放</td>
+</tr>
+<tr>
+<td>来源</td>
+<td><code>source</code> / <code>producer</code></td>
+<td>溯源、权限判断</td>
+</tr>
+<tr>
+<td>因果关联</td>
+<td><code>correlationId</code>、<code>causationId</code></td>
+<td>把散在多处的消息串回同一次请求</td>
+</tr>
+<tr>
+<td>顺序与分区</td>
+<td><code>seq</code>、<code>partitionKey</code></td>
+<td>分区内有序、发现丢包</td>
+</tr>
+<tr>
+<td>追踪</td>
+<td><code>traceparent</code>（W3C Trace Context）</td>
+<td>跨服务链路打通</td>
+</tr>
+</tbody>
+</table>
+<p>边界怎么划，判断标准只有一条：<strong>中间件需不需要读懂它才能干活</strong>。路由键、类型、版本、时间、关联 id、序号放信封；订单金额、工具参数、模型用量放 payload；PII、密钥、卡号两边都别放。</p>
+<h3 id="112">11.2 三种封装形态</h3>
+<p><strong>逻辑上永远两层，物理上有三种放法。</strong></p>
+<figure class="viz"><svg xmlns="http://www.w3.org/2000/svg" width="680" viewBox="0 0 680 262" role="img" aria-label="嵌套式、分离式、帧式三种封装形态">
+  <title>三种封装形态</title>
+  <desc>嵌套式把 envelope 与 payload 放在同一个对象里；分离式把 attributes 放传输头、payload 放 body；帧式用固定 schema 的二进制帧承载 bytes payload。</desc>
+  <style>
+    :root {
+      --fg: #1f2328; --muted: #59636e; --border: #d0d7de;
+      --blue-bg: #ddf4ff; --blue-bd: #54aeff; --blue-fg: #0969da; --blue-sub: #0550ae;
+      --teal-bg: #dafbe1; --teal-bd: #4ac26b; --teal-fg: #1a7f37; --teal-sub: #116329;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --fg: #e6edf3; --muted: #9198a1; --border: #3d444d;
+        --blue-bg: #122d44; --blue-bd: #388bfd; --blue-fg: #79c0ff; --blue-sub: #a5d6ff;
+        --teal-bg: #12261a; --teal-bd: #3fb950; --teal-fg: #7ee787; --teal-sub: #aff5b4;
+      }
+    }
+    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }
+    .th { font-size: 14px; font-weight: 500; }
+    .txs { font-size: 11px; font-weight: 400; }
+  </style>
+
+  <text class="th" x="40" y="30" dominant-baseline="central" fill="var(--fg)">逻辑上都是两层，物理上有三种放法</text>
+
+  <text class="th" x="56" y="62" dominant-baseline="central" fill="var(--fg)">嵌套式</text>
+  <rect x="56" y="78" width="154" height="108" rx="8" fill="var(--blue-bg)" stroke="var(--blue-bd)" stroke-width="0.5"/>
+  <text class="txs" x="68" y="98" dominant-baseline="central" fill="var(--blue-sub)">envelope 字段</text>
+  <rect x="68" y="116" width="130" height="54" rx="6" fill="var(--teal-bg)" stroke="var(--teal-bd)" stroke-width="0.5"/>
+  <text class="txs" x="80" y="143" dominant-baseline="central" fill="var(--teal-sub)">payload</text>
+  <text class="txs" x="56" y="208" dominant-baseline="central" fill="var(--muted)">一条 JSON，自包含</text>
+  <text class="txs" x="56" y="228" dominant-baseline="central" fill="var(--muted)">本仓库 · Kafka value</text>
+
+  <text class="th" x="263" y="62" dominant-baseline="central" fill="var(--fg)">分离式</text>
+  <rect x="263" y="88" width="154" height="42" rx="8" fill="var(--blue-bg)" stroke="var(--blue-bd)" stroke-width="0.5"/>
+  <text class="txs" x="275" y="109" dominant-baseline="central" fill="var(--blue-sub)">headers: attributes</text>
+  <rect x="263" y="142" width="154" height="42" rx="8" fill="var(--teal-bg)" stroke="var(--teal-bd)" stroke-width="0.5"/>
+  <text class="txs" x="275" y="163" dominant-baseline="central" fill="var(--teal-sub)">body: payload</text>
+  <text class="txs" x="263" y="208" dominant-baseline="central" fill="var(--muted)">路由只读头，不拆 body</text>
+  <text class="txs" x="263" y="228" dominant-baseline="central" fill="var(--muted)">HTTP binding · Kafka headers</text>
+
+  <text class="th" x="470" y="62" dominant-baseline="central" fill="var(--fg)">帧式</text>
+  <rect x="470" y="78" width="154" height="108" rx="8" fill="var(--blue-bg)" stroke="var(--blue-bd)" stroke-width="0.5"/>
+  <text class="txs" x="482" y="98" dominant-baseline="central" fill="var(--blue-sub)">frame header</text>
+  <rect x="482" y="116" width="130" height="54" rx="6" fill="var(--teal-bg)" stroke="var(--teal-bd)" stroke-width="0.5"/>
+  <text class="txs" x="494" y="143" dominant-baseline="central" fill="var(--teal-sub)">bytes payload</text>
+  <text class="txs" x="470" y="208" dominant-baseline="central" fill="var(--muted)">紧凑强类型，要注册表</text>
+  <text class="txs" x="470" y="228" dominant-baseline="central" fill="var(--muted)">gRPC / Protobuf · AMQP</text>
+</svg><figcaption>嵌套式、分离式与帧式三种封装形态</figcaption></figure>
+<table>
+<thead>
+<tr>
+<th>形态</th>
+<th>怎么放</th>
+<th>谁这么用</th>
+<th>特点</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>嵌套式</td>
+<td>一个对象：外层字段 + <code>data</code> / <code>event</code> 内层</td>
+<td>本仓库、CloudEvents JSON、Kafka value</td>
+<td>自包含，一条消息能独立存档</td>
+</tr>
+<tr>
+<td>分离式</td>
+<td>attributes 在传输头，payload 在 body</td>
+<td>CloudEvents HTTP binding、SOAP over HTTP、Kafka headers + value</td>
+<td>路由方只读头，不必反序列化 body</td>
+</tr>
+<tr>
+<td>帧式</td>
+<td>固定 schema 的二进制帧，payload 是 <code>bytes</code> 字段</td>
+<td>gRPC / Protobuf、AMQP</td>
+<td>紧凑强类型，但要 schema 注册表</td>
+</tr>
+</tbody>
+</table>
+<p>通用传递流程都一样：<strong>组装 → 序列化 → 传输 → 先读外层 → 再拆内层</strong>。区别只在外层放哪、用什么编码。</p>
+<h3 id="113">11.3 本仓库的五站传递</h3>
+<figure class="viz"><svg xmlns="http://www.w3.org/2000/svg" width="680" viewBox="0 0 680 356" role="img" aria-label="本仓库事件从组装到消费的五站传递链路">
+  <title>本仓库的五站传递链路</title>
+  <desc>信封在 engine.ts 组装，经 EventQueue 进程内传递，由 session.ts 落盘为 JSONL，trace.ts 读取时剥掉外层并两层校验，最后按信封分组、从事件体取数。</desc>
+  <style>
+    :root {
+      --fg: #1f2328; --muted: #59636e; --border: #d0d7de;
+      --blue-bg: #ddf4ff; --blue-bd: #54aeff; --blue-fg: #0969da; --blue-sub: #0550ae;
+      --teal-bg: #dafbe1; --teal-bd: #4ac26b; --teal-fg: #1a7f37; --teal-sub: #116329;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --fg: #e6edf3; --muted: #9198a1; --border: #3d444d;
+        --blue-bg: #122d44; --blue-bd: #388bfd; --blue-fg: #79c0ff; --blue-sub: #a5d6ff;
+        --teal-bg: #12261a; --teal-bd: #3fb950; --teal-fg: #7ee787; --teal-sub: #aff5b4;
+      }
+    }
+    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }
+    .code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+    .th { font-size: 14px; font-weight: 500; }
+    .txs { font-size: 11px; font-weight: 400; }
+    .st { font-size: 13px; font-weight: 400; }
+    .arr { stroke: var(--border); stroke-width: 1.5; fill: none; marker-end: url(#arrowhead); }
+  </style>
+  <defs>
+    <marker id="arrowhead" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M2 1L8 5L2 9" fill="none" stroke="context-stroke" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+    </marker>
+  </defs>
+
+  <rect x="40" y="30" width="340" height="44" rx="8" fill="var(--blue-bg)" stroke="var(--blue-bd)" stroke-width="0.5"/>
+  <text class="st" x="56" y="52" dominant-baseline="central" fill="var(--blue-fg)">1  组装信封</text>
+  <text class="code" x="400" y="52" font-size="12" dominant-baseline="central" fill="var(--muted)">engine.ts:298 · 裸事件 + 7 字段</text>
+  <line class="arr" x1="210" y1="74" x2="210" y2="88"/>
+
+  <rect x="40" y="90" width="340" height="44" rx="8" fill="var(--teal-bg)" stroke="var(--teal-bd)" stroke-width="0.5"/>
+  <text class="st" x="56" y="112" dominant-baseline="central" fill="var(--teal-fg)">2  进程内传递</text>
+  <text class="code" x="400" y="112" font-size="12" dominant-baseline="central" fill="var(--muted)">engine.ts:763 · EventQueue，for await</text>
+  <line class="arr" x1="210" y1="134" x2="210" y2="148"/>
+
+  <rect x="40" y="150" width="340" height="44" rx="8" fill="var(--blue-bg)" stroke="var(--blue-bd)" stroke-width="0.5"/>
+  <text class="st" x="56" y="172" dominant-baseline="central" fill="var(--blue-fg)">3  落盘成行</text>
+  <text class="code" x="400" y="172" font-size="12" dominant-baseline="central" fill="var(--muted)">session.ts:363 · {kind, envelope} → JSONL</text>
+  <line class="arr" x1="210" y1="194" x2="210" y2="208"/>
+
+  <rect x="40" y="210" width="340" height="44" rx="8" fill="var(--blue-bg)" stroke="var(--blue-bd)" stroke-width="0.5"/>
+  <text class="st" x="56" y="232" dominant-baseline="central" fill="var(--blue-fg)">4  拆封与校验</text>
+  <text class="code" x="400" y="232" font-size="12" dominant-baseline="central" fill="var(--muted)">trace.ts:344 · 剥 kind，两层 parse</text>
+  <line class="arr" x1="210" y1="254" x2="210" y2="268"/>
+
+  <rect x="40" y="270" width="340" height="44" rx="8" fill="var(--teal-bg)" stroke="var(--teal-bd)" stroke-width="0.5"/>
+  <text class="st" x="56" y="292" dominant-baseline="central" fill="var(--teal-fg)">5  消费取数</text>
+  <text class="code" x="400" y="292" font-size="12" dominant-baseline="central" fill="var(--muted)">trace.ts:66 · 信封分组，事件体取数</text>
+
+  <text class="txs" x="40" y="338" dominant-baseline="central" fill="var(--muted)">信封与事件体在同一行 JSON 里（嵌套式）；先读外层做归属，再读内层取数字</text>
+</svg><figcaption>从组装到消费的五站传递链路</figcaption></figure>
+<p><strong>① 组装</strong>（<code>engine.ts:298</code>、<code>:328</code>）：裸事件塞进 <code>event</code> 字段，外层补上七个字段——<code>envelope()</code> 的代码和七个字段的用途见 0.3，这里不重复。</p>
+<p><strong>② 进程内传递</strong>（<code>engine.ts:763</code>）：带背压的数组，不是网络。<code>push()</code> 唤醒在 <code>for await</code> 里等着的读者；读者提前 <code>break</code> 会触发 <code>return()</code> 取消整轮。</p>
+<pre><code class="language-typescript">push(item) {
+  if (this.closed || this.detached) return;
+  this.items.push(item);
+  this.wake?.();
+}
+</code></pre>
+<p><strong>③ 落盘</strong>（<code>session.ts:363</code>、<code>store/log.ts:115</code>）：这里多了第三层外壳。</p>
+<pre><code class="language-typescript">const record = (envelopes) =&gt;
+  this.write(envelopes.map((envelope) =&gt; ({ kind: &quot;event&quot;, envelope })));
+// LogWriter.append：
+await this.handle.appendFile(values.map((v) =&gt; `${JSON.stringify(v)}\n`).join(&quot;&quot;));
+</code></pre>
+<p>真实日志是 <code>{ kind:"event", envelope:{ v,seq,ts,...,event:{...} } }</code> 一行。<code>kind</code> 是<strong>存储外壳</strong>，因为同一个 <code>.jsonl</code> 还混存 <code>turn</code> / <code>model</code> / <code>evidence</code> 记录，读的人先靠它分清「这是事件还是轮次提交」。行业里通常只有两层，这里是三层。</p>
+<p><strong>④ 拆封</strong>（<code>trace.ts:344</code>）：先剥掉 <code>kind</code>，再做两层校验。</p>
+<pre><code class="language-typescript">const raw = value.kind === &quot;event&quot; ? value.envelope : value;  // 剥 kind
+const parsed = parseEnvelope(raw);   // loose 校验信封 → 未知 type 跳过 → 严格校验事件体
+</code></pre>
+<p>走 <code>headless --jsonl</code> 的 stdin 管道时没有 <code>kind</code> 外壳（<code>headless/run.ts:74</code> 直接 <code>JSON.stringify(envelope)</code>），因为管道里只有事件，不需要区分记录类型——这也说明<strong>存储外壳是为落盘服务的，不属于协议本身</strong>。</p>
+<p><strong>⑤ 消费</strong>（<code>buildTrace()</code>）：先用信封的 <code>turn</code> / <code>run</code> / <code>parent</code> 分组建树，再从事件体读 <code>usage</code> / <code>call</code> 取数。trace 既读外层也读内层，因为它是诊断工具，不是只做路由的中间件。</p>
+<h3 id="114-cloudevents-kafka">11.4 行业小例子：CloudEvents 风格 + Kafka</h3>
+<pre><code class="language-typescript">// 生产者：信封与 payload 同体，data 就是 payload
+const msg = {
+  specversion: &quot;1.0&quot;, id: crypto.randomUUID(),
+  source: &quot;/quote-service&quot;, type: &quot;quote.updated.v1&quot;,
+  time: new Date().toISOString(),
+  data: { symbol: &quot;QQQ&quot;, price: 512.34 },
+};
+await producer.send({
+  topic: &quot;quotes&quot;,
+  messages: [{
+    key: &quot;QQQ&quot;,                                  // 分区键
+    headers: { type: msg.type, traceid: traceParent },  // 路由只读这里
+    value: JSON.stringify(msg),                  // 整条消息，含 data
+  }],
+});
+
+// 消费者：先读外层，再拆内层
+for await (const m of consumer) {
+  const type = m.headers.type.toString();        // 没反序列化 value 就能决定交给谁
+  if (type !== &quot;quote.updated.v1&quot;) continue;
+  const event = JSON.parse(m.value.toString());
+  handleQuote(event.data);                       // 到这里才碰 payload
+}
+</code></pre>
+<p><code>headers</code> 里重复放 <code>type</code> / <code>traceid</code> 是常见做法，不是 CloudEvents 强制；规范里的 HTTP binding 是把 attributes 映射到 HTTP headers、data 放 body，就是上面的<strong>分离式</strong>。</p>
+<p>本仓库用的是嵌套式 + append-only 文件，因为<strong>没有 broker 需要路由，也没有跨服务追踪</strong>：没有重复投递所以不需要 <code>id</code> 去重；只有一个消费者所以 <code>type</code> 留在事件体里也无妨；<code>session + turn + run + parent + call</code> 恰好够重建「哪次提问 → 哪次运行 → 哪一步 → 哪次调用」，等于自己承担了 <code>correlationId</code> / <code>causationId</code> 的角色。信封没有照抄标准，只是把控制信息从业务内容里剥出来，留下单次回溯真正用得上的那部分。</p></main></body></html>

@@ -1,0 +1,1733 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>可观测与评测整体方案</title><style>
+:root{--page:#fff;--text:#1f2328;--dim:#59636e;--line:#d0d7de;--soft:#f6f8fa;--accent:#0969da}
+@media(prefers-color-scheme:dark){:root{--page:#0d1117;--text:#e6edf3;--dim:#9198a1;--line:#3d444d;--soft:#161b22;--accent:#79c0ff}}
+*{box-sizing:border-box}
+body{margin:0;padding:32px 20px 64px;background:var(--page);color:var(--text);font:15px/1.75 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif}
+main{max-width:860px;margin:0 auto}
+h1{font-size:24px;font-weight:500;margin:0 0 20px;line-height:1.4}
+h2{font-size:19px;font-weight:500;margin:36px 0 12px;padding-bottom:8px;border-bottom:1px solid var(--line)}
+h3{font-size:16px;font-weight:500;margin:26px 0 10px}
+h4{font-size:14.5px;font-weight:500;margin:20px 0 8px}
+p{margin:12px 0}
+a{color:var(--accent);text-decoration:none}
+blockquote{margin:16px 0;padding:10px 16px;background:var(--soft);border-left:3px solid var(--line);color:var(--dim);font-size:14px}
+blockquote p{margin:6px 0}
+code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:13px;background:var(--soft);padding:2px 5px;border-radius:4px}
+pre{background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:14px 16px;overflow-x:auto;line-height:1.6}
+pre code{background:none;padding:0;font-size:12.5px}
+table{border-collapse:collapse;width:100%;margin:16px 0;font-size:13.5px}
+th,td{border:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}
+th{background:var(--soft);font-weight:500}
+ul,ol{padding-left:24px}
+li{margin:6px 0}
+hr{border:none;border-top:1px solid var(--line);margin:28px 0}
+figure{margin:20px 0;padding:12px;background:var(--soft);border:1px solid var(--line);border-radius:10px}
+figure svg{display:block;width:100%;max-width:680px;height:auto;margin:0 auto}
+figcaption{text-align:center;color:var(--dim);font-size:12px;margin-bottom:8px}
+.toc{background:var(--soft);border:1px solid var(--line);border-radius:10px;padding:12px 20px;margin:20px 0 32px;font-size:13.5px}
+.toc ul{margin:4px 0;padding-left:20px}
+</style></head>
+<body><main>
+<div class="toc">
+<div class="toc">
+<ul>
+<li><a href="#_1">可观测与评测整体方案：从"评不了"到"改得动"</a><ul>
+<li><a href="#_2">一、如何评测：三层，各管各的</a><ul>
+<li><a href="#1">① 数据有没有用对</a></li>
+<li><a href="#2">② 输出符不符合自己定的规范</a></li>
+<li><a href="#3">③ 方向性承诺的长期校准</a></li>
+<li><a href="#_3">贯穿原则与评测集形态</a></li>
+</ul>
+</li>
+<li><a href="#_4">二、缺什么：补、修、等三类</a></li>
+<li><a href="#_5">三、用什么技术：三种主流判据逐个判</a><ul>
+<li><a href="#31-1">3.1 检索对齐 → 引用级忠实度（对应第一章①）</a></li>
+<li><a href="#32-3">3.2 置信度 → 在线抽样排序器（服务第一章③）</a></li>
+<li><a href="#33-llm-as-judge-c-2">3.3 LLM-as-Judge → C 轨辅助票（服务第一章②）</a></li>
+<li><a href="#34">3.4 净结论：对照之后方案改了什么</a></li>
+</ul>
+</li>
+<li><a href="#_6">四、按什么顺序建：依赖链与门禁</a><ul>
+<li><a href="#_7">落地形态：一条能自动跑的门禁链</a></li>
+<li><a href="#md">与 改造与优化清单.md 的优先级不矛盾</a></li>
+</ul>
+</li>
+<li><a href="#case">五、怎么落地：一条 case 从输入到判定</a><ul>
+<li><a href="#51-qqq">5.1 先走一遍：QQQ 的坏答案怎么被抓住</a><ul>
+<li><a href="#_8">为什么一次运行会落两处文件</a></li>
+</ul>
+</li>
+<li><a href="#52">5.2 四个对象，先记用途再记字段</a></li>
+<li><a href="#53">5.3 固定三件事，结果才可复现</a></li>
+<li><a href="#54-abc">5.4 A/B/C 断言具体在比什么</a><ul>
+<li><a href="#switch">实现原理：一个 switch + 六个小函数</a></li>
+</ul>
+</li>
+<li><a href="#55">5.5 文件怎么放</a></li>
+<li><a href="#56">5.6 一次跑完留下什么，怎么验收</a></li>
+<li><a href="#57-src-l2">5.7 唯一碰 src/ 的地方：L2 字段</a></li>
+<li><a href="#58">5.8 结果质量怎么评估：从承诺到校准</a><ul>
+<li><a href="#schema">承诺结构化：把赌约写成受控 schema</a></li>
+<li><a href="#_9">两个设计要点</a></li>
+<li><a href="#_10">攒批算校准，不逐条打分</a></li>
+<li><a href="#_11">最小改法与落点</a></li>
+</ul>
+</li>
+</ul>
+</li>
+<li><a href="#_12">六、贯穿全案的判断</a></li>
+<li><a href="#_13">七、细节看哪几份（索引，非本文主角）</a></li>
+</ul>
+</li>
+</ul>
+</div>
+
+</div>
+<h1 id="_1">可观测与评测整体方案：从"评不了"到"改得动"</h1>
+<blockquote>
+<p><strong>这份管什么</strong>：按建设顺序展开——先定评测什么（三层），再看缺什么，然后逐个判业界技术在本项目成不成立，接着给建设顺序与门禁，最后落到模块与文件落点。</p>
+<p><strong>不管什么</strong>：不讲算法细节、不列改造项清单、不做工具选型评测、不做文档索引。那些各有专文（文末只附一句指引）。</p>
+<p>与 <code>改造与优化清单.md</code> 的分工：清单是<strong>零件</strong>（一项项怎么落地、成本、话术），这份是<strong>主线</strong>（先评什么、再建什么、按什么顺序建）。</p>
+</blockquote>
+<hr>
+<h2 id="_2">一、如何评测：三层，各管各的</h2>
+<p>评测金融分析 agent，第一步最容易走错的是问"期望输出是什么"——问"分析 QQQ 走势"的正确答案，此刻无解：<strong>未来还没发生</strong>。所以地基是一次转向：</p>
+<blockquote>
+<p><strong>不评结论对错，评这次运行留下的记录。</strong> 但"记录"太大，必须拆成三个问题，各用各的判据，不混成一个总分。</p>
+</blockquote>
+<figure><figcaption>三层评测：数据、规范、校准</figcaption>
+<svg xmlns="http://www.w3.org/2000/svg" width="680" viewBox="0 0 680 262" role="img" aria-label="评测的三个问题：数据有没有用对、输出符不符合规范、方向性承诺的长期校准">
+  <title>三层评测：数据、规范、校准</title>
+  <desc>第一层答案与工具原值比对，二分零容忍，当场可判；第二层答案与 OUTPUT_STYLE 比对，断言不低于基线，当场可判；第三层承诺与事后表现比对，分布只报趋势，需要等待市场。</desc>
+  <style>
+    :root {
+      --fg: #1f2328; --muted: #59636e; --border: #d0d7de; --soft: #f6f8fa;
+      --blue-bg: #ddf4ff; --blue-bd: #54aeff; --blue-fg: #0969da;
+      --teal-bg: #dafbe1; --teal-bd: #4ac26b; --teal-fg: #1a7f37;
+      --amber-bg: #fff8c5; --amber-bd: #d4a72c; --amber-fg: #9a6700;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --fg: #e6edf3; --muted: #9198a1; --border: #3d444d; --soft: #161b22;
+        --blue-bg: #122d44; --blue-bd: #388bfd; --blue-fg: #79c0ff;
+        --teal-bg: #12261a; --teal-bd: #3fb950; --teal-fg: #7ee787;
+        --amber-bg: #3b2e12; --amber-bd: #d29922; --amber-fg: #e3b341;
+      }
+    }
+    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }
+    .th { font-size: 14px; font-weight: 500; }
+    .ts { font-size: 11px; font-weight: 400; }
+    .txs { font-size: 10.5px; font-weight: 400; }
+  </style>
+
+  <text class="th" x="40" y="28" fill="var(--fg)">三层评测：数据、规范、校准</text>
+  <text class="ts" x="640" y="28" text-anchor="end" fill="var(--muted)">第一章</text>
+
+  <g><rect x="40" y="42" width="190" height="30" rx="8" fill="var(--blue-bg)" stroke="var(--blue-bd)" stroke-width="0.5"/>
+    <text class="th" x="54" y="62" fill="var(--blue-fg)">① 数据有没有用对</text></g>
+  <g><rect x="245" y="42" width="190" height="30" rx="8" fill="var(--teal-bg)" stroke="var(--teal-bd)" stroke-width="0.5"/>
+    <text class="th" x="259" y="62" fill="var(--teal-fg)">② 输出符不符合规范</text></g>
+  <g><rect x="450" y="42" width="190" height="30" rx="8" fill="var(--amber-bg)" stroke="var(--amber-bd)" stroke-width="0.5"/>
+    <text class="th" x="464" y="62" fill="var(--amber-fg)">③ 方向承诺的校准</text></g>
+
+  <g><rect x="40" y="82" width="190" height="82" rx="8" fill="none" stroke="var(--border)" stroke-width="0.5"/>
+    <text class="txs" x="54" y="104" fill="var(--muted)">比什么</text>
+    <text class="ts" x="54" y="124" fill="var(--fg)">答案 ↔ 工具原值</text>
+    <text class="txs" x="54" y="148" fill="var(--muted)">判据：二分 · 零容忍</text></g>
+  <g><rect x="245" y="82" width="190" height="82" rx="8" fill="none" stroke="var(--border)" stroke-width="0.5"/>
+    <text class="txs" x="259" y="104" fill="var(--muted)">比什么</text>
+    <text class="ts" x="259" y="124" fill="var(--fg)">答案 ↔ OUTPUT_STYLE</text>
+    <text class="txs" x="259" y="148" fill="var(--muted)">判据：断言 · 不低于基线</text></g>
+  <g><rect x="450" y="82" width="190" height="82" rx="8" fill="none" stroke="var(--border)" stroke-width="0.5"/>
+    <text class="txs" x="464" y="104" fill="var(--muted)">比什么</text>
+    <text class="ts" x="464" y="124" fill="var(--fg)">承诺 ↔ 事后表现</text>
+    <text class="txs" x="464" y="148" fill="var(--muted)">判据：分布 · 只报趋势</text></g>
+
+  <g><rect x="40" y="172" width="190" height="34" rx="6" fill="var(--blue-bg)" stroke="var(--blue-bd)" stroke-width="0.5"/>
+    <text class="ts" x="54" y="194" fill="var(--blue-fg)">能当场判 · A 轨</text></g>
+  <g><rect x="245" y="172" width="190" height="34" rx="6" fill="var(--teal-bg)" stroke="var(--teal-bd)" stroke-width="0.5"/>
+    <text class="ts" x="259" y="194" fill="var(--teal-fg)">能当场判 · B 轨</text></g>
+  <g><rect x="450" y="172" width="190" height="34" rx="6" fill="var(--amber-bg)" stroke="var(--amber-bd)" stroke-width="0.5"/>
+    <text class="ts" x="464" y="194" fill="var(--amber-fg)">不能 · 要等市场</text></g>
+
+  <rect x="40" y="218" width="600" height="26" rx="6" fill="var(--soft)" stroke="var(--border)" stroke-width="0.5"/>
+  <text class="ts" x="340" y="236" text-anchor="middle" fill="var(--fg)">能核对的别打分；不能核对的才比较；比较只报趋势，不守红线</text>
+</svg>
+
+</figure>
+<table>
+<thead>
+<tr>
+<th>要回答的问题</th>
+<th>拿什么比</th>
+<th>判据形态</th>
+<th>能不能当场判</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>① 数据有没有用对</strong></td>
+<td>答案里的数值/日期 ↔ 工具返回的原值</td>
+<td>二分，零容忍</td>
+<td>能</td>
+</tr>
+<tr>
+<td><strong>② 输出符不符合自己定的规范</strong></td>
+<td>答案 ↔ <code>OUTPUT_STYLE</code></td>
+<td>断言覆盖率，不低于基线</td>
+<td>能</td>
+</tr>
+<tr>
+<td><strong>③ 方向性承诺的长期校准</strong></td>
+<td>承诺 ↔ 事后相对基准的表现</td>
+<td>分布，只报趋势</td>
+<td>不能，要等</td>
+</tr>
+</tbody>
+</table>
+<h3 id="1">① 数据有没有用对</h3>
+<p>答案里的每个数字，都要能按它标的 <code>[eN]</code> 查回工具原始返回里的同一字段。能抓的是三类确定的错：凭空编数、引用了不存在的编号、数字用错字段（把最高价当收盘）。这是 <strong>A 轨，零容忍红线</strong>。</p>
+<p>边界要说清：它只证"忠于工具返回的数据"，<strong>不证数据源本身准</strong>。行情源错了、数据过期了，这套核对照样全过——那是数据源问题，不是评测能解决的。<code>citationsOf()</code> 已产出 <code>sources</code> 与 <code>missingCitations</code>，剩下的是按 id 取原值比对；判"取错列"还要按工具名补字段规则表，或让派生数值经 <code>calc</code> 算出来再引用。</p>
+<h3 id="2">② 输出符不符合自己定的规范</h3>
+<p>风格是个人偏好，没有公共评分标准，但偏好可以<strong>写成规范</strong>，写成规范就能当场判。<code>OUTPUT_STYLE</code> 已经外置：结论先行、事实与推断分开、风险单独成段、宏观栏要给具体读数——每一条都是可检查的断言。这是 <strong>B 轨</strong>，看断言覆盖率是否不低于基线，不是"打几分"。</p>
+<p>至于"深色更好还是保守更好"这类相对偏好，另走一层：两版答案两序都跑、judge 先写理由再给判定，结果<strong>只报趋势，不做放量门槛</strong>（C 轨）。没有人工标注集之前，judge 只是辅助票。</p>
+<h3 id="3">③ 方向性承诺的长期校准</h3>
+<p>走势证明不了单份分析的质量：多情景结论事后总能挑出一个应验的分支；涨了可能只是大盘 beta（方向对但理由错）；跌了反而可能是报告列出的风险兑现。所以这里不判"分析写得好不好"，只检验<strong>带时间窗的可证伪承诺，相对基准有没有超额</strong>。</p>
+<p>代码里那条路是固定 <strong>5 个交易日</strong>相对 SPY 的 alpha，而模型声明的 <code>horizon</code> 是 <code>"12 months"</code> 这类自由文本，两者并不匹配，<code>settlement.ts</code> 自己也注明是短板。所以正确用法是<strong>攒样本看长期校准分布</strong>（胜率、Brier、分数漂移），不逐条判分、不进门禁；前提是分析把触发条件、时间窗、失效条件、基准写成可证伪的承诺。</p>
+<h3 id="_3">贯穿原则与评测集形态</h3>
+<blockquote>
+<p><strong>能核对的别打分；不能核对的才比较；比较只报趋势，不守红线。</strong></p>
+</blockquote>
+<p>这三层决定了评测集不需要标准答案，只需要<strong>真实 case + 固定数据快照 + 每条 case 上的可验证约束清单</strong>。它的用途是<strong>回归标尺，不是打分机</strong>：只回答"改了模型/prompt/风格之后有没有退步"，不回答"这份答案几分"。后者永远吵不清，前者可以严格判定。</p>
+<hr>
+<h2 id="_4">二、缺什么：补、修、等三类</h2>
+<p>第一章定了要建的三层，这一章只看现状与目标的差距。三条客观约束不进待办——结论没有标准答案、事实与时间都在外部、风格是个人偏好——它们只用来否决方案，理由放在下一章的技术选型里。</p>
+<table>
+<thead>
+<tr>
+<th>类别</th>
+<th>具体</th>
+<th>动作性质</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>补</strong>（还没实现）</td>
+<td>A 轨核对脚本、固定快照 + <code>FixtureProvider</code>、<code>OUTPUT_STYLE</code> 可检查条目、坏例子回流</td>
+<td>纯程序、零依赖，可进 CI</td>
+</tr>
+<tr>
+<td><strong>修</strong>（已有但不可信）</td>
+<td>step 靠数 <code>model.step.completed</code> 切段、<code>durationMs</code> 靠墙钟 <code>ts</code> 差</td>
+<td>改协议与发射端，把猜变成标</td>
+</tr>
+<tr>
+<td><strong>等</strong>（市场事后给答案）</td>
+<td>decision 样本积累、方向性承诺回验</td>
+<td>攒样本看校准分布，不逐条判分</td>
+</tr>
+</tbody>
+</table>
+<p><strong>补</strong>：四项都依赖固定快照——没有它，跟基线比、两两比都失去意义；回流排最后，因为没有可靠判据时回流进来也验证不了修复是否有效。</p>
+<p><strong>修</strong>：重试/并发下切段会塌，NTP 回拨时墙钟差还能算出负数。核对得再严，也是在一个猜出来的底座上核对，只能让发射端直标（L2）。</p>
+<p><strong>等</strong>：<code>record_decision</code> 记评级/时间窗/论点，<code>observe()</code> 算相对基准的 alpha，<code>lesson()</code> 回流，机制已完整，缺的只是样本。时间粒度不是 <code>horizon</code>，是写进每条 decision 的固定 5 个交易日（<code>OBSERVATION_SESSIONS = 5</code>、<code>BENCHMARK = "SPY"</code>，stamped 进 <code>observation.sessions</code>）；<code>horizon</code> 是 <code>"12 months"</code> 这类自由文本，只用于展示，不参与结算，<code>giveUpDays</code> / <code>gapPatienceDays</code> 只是缺价时的放弃期限。代码注释已把二者不匹配列为已知短板。评测侧不复用这 5 天：<code>EvalCase</code> 的粒度由固定 <code>today</code> 与 fixture 里的收盘序列给定，快照内就能走完窗口。</p>
+<p>"时间在外"这一条同时落到"补"（固定快照）和"等"（样本积累）两类，节奏完全不同。</p>
+<hr>
+<h2 id="_5">三、用什么技术：三种主流判据逐个判</h2>
+<p>第一章的三层，业界都有对应做法，但适用前提不同。放到本项目（<strong>结构化 evidence、无标准答案、前瞻性金融数据、单进程小项目</strong>）里，结论不是"都上"，而是「一个方向采用但实现降级、一个只当粗筛、一个方向同向但缺校准」。三条客观约束就藏在下面每一节的理由里：结论无标准答案，所以不评结论；事实与时间都在外部，所以必须固定快照、方向只能事后看；风格是个人偏好，所以只能写成规范、判不了的只做比较。</p>
+<p><strong>先把评测这件事说清楚</strong>。三类做法评的都是同一类应用：用户问一句 → 系统先检索出若干段材料 → LLM 照着材料写答案。评测手上只有问题、材料、答案，<strong>没有标准答案</strong>，差别只在拿哪两样互相比：</p>
+<table>
+<thead>
+<tr>
+<th>做法</th>
+<th>比的是</th>
+<th>想回答</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>检索对齐 / faithfulness</td>
+<td>答案 ↔ 材料</td>
+<td>答案里的话有没有依据</td>
+</tr>
+<tr>
+<td>置信度 / 语义熵</td>
+<td>答案 ↔ 答案</td>
+<td>模型自己说得稳不稳</td>
+</tr>
+<tr>
+<td>LLM-as-Judge</td>
+<td>答案 ↔ 人的标准</td>
+<td>像不像人认为的好答案</td>
+</tr>
+</tbody>
+</table>
+<p>入门可以用 RAGAS 官方文档的最小例子：材料写「爱因斯坦生于 1879 年 3 月 14 日」，答案写「3 月 20 日」——检索对齐就是查这句日期在材料里有没有依据。下面三节统一走<strong>本项目的实案</strong>：</p>
+<pre><code class="language-text">[e7] price_history QQQ (as of 2026-12-05)
+2026-12-05,610.00,621.40,609.50,620.10,51240000,
+</code></pre>
+<blockquote>
+<p>2026-12-05 收盘 <strong>621.40</strong> [e7]，较三个月前走强；短期偏多，但不宜追高。</p>
+</blockquote>
+<p><code>621.40</code> 是最高价，收盘价是 <code>620.10</code>：引用编号是真的，数字也确实在 <code>[e7]</code> 里，只是<strong>列取错了</strong>。三节只回答一件事：谁抓得住这个错、谁抓不住。</p>
+<figure><figcaption>三种主流判据的做法流程：输入、步骤、产出</figcaption>
+<svg xmlns="http://www.w3.org/2000/svg" width="680" viewBox="0 0 680 342" role="img" aria-label="检索对齐、置信度、LLM-as-Judge 三种主流做法的完整流程骨架">
+  <title>三种主流判据的做法流程</title>
+  <desc>检索对齐是拆声明、判蕴含、算比例；置信度是多次采样、语义聚类、算熵；LLM-as-Judge 是写 rubric、人工标注、测 TPR/TNR 再启用。三者产出分别是分数、不确定性排序、相对偏好。</desc>
+  <style>
+    :root {
+      --fg: #1f2328; --muted: #59636e; --border: #d0d7de; --soft: #f6f8fa;
+      --blue-bg: #ddf4ff; --blue-bd: #54aeff; --blue-fg: #0969da; --blue-sub: #0550ae;
+      --teal-bg: #dafbe1; --teal-bd: #4ac26b; --teal-fg: #1a7f37; --teal-sub: #116329;
+      --amber-bg: #fff8c5; --amber-bd: #d4a72c; --amber-fg: #9a6700; --amber-sub: #7d4e00;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --fg: #e6edf3; --muted: #9198a1; --border: #3d444d; --soft: #161b22;
+        --blue-bg: #122d44; --blue-bd: #388bfd; --blue-fg: #79c0ff; --blue-sub: #a5d6ff;
+        --teal-bg: #12261a; --teal-bd: #3fb950; --teal-fg: #7ee787; --teal-sub: #aff5b4;
+        --amber-bg: #3b2e12; --amber-bd: #d29922; --amber-fg: #e3b341; --amber-sub: #f0cc6b;
+      }
+    }
+    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }
+    .th { font-size: 14px; font-weight: 500; }
+    .ts { font-size: 11px; font-weight: 400; }
+    .txs { font-size: 10.5px; font-weight: 400; }
+  </style>
+
+  <text class="th" x="40" y="28" fill="var(--fg)">三种主流判据的做法流程：输入 → 步骤 → 产出</text>
+  <text class="ts" x="640" y="28" text-anchor="end" fill="var(--muted)">4.1 / 4.2 / 4.3 共用骨架</text>
+
+  <g><rect x="40" y="42" width="190" height="30" rx="8" fill="var(--blue-bg)" stroke="var(--blue-bd)" stroke-width="0.5"/>
+    <text class="th" x="54" y="62" fill="var(--blue-fg)">① 检索对齐 / RAGAS</text></g>
+  <g><rect x="245" y="42" width="190" height="30" rx="8" fill="var(--teal-bg)" stroke="var(--teal-bd)" stroke-width="0.5"/>
+    <text class="th" x="259" y="62" fill="var(--teal-fg)">② 置信度 / 语义熵</text></g>
+  <g><rect x="450" y="42" width="190" height="30" rx="8" fill="var(--amber-bg)" stroke="var(--amber-bd)" stroke-width="0.5"/>
+    <text class="th" x="464" y="62" fill="var(--amber-fg)">③ LLM-as-Judge</text></g>
+
+  <g><rect x="40" y="80" width="190" height="28" rx="6" fill="var(--soft)" stroke="var(--border)" stroke-width="0.5"/>
+    <text class="txs" x="52" y="98" fill="var(--muted)">输入 question+answer+contexts</text></g>
+  <g><rect x="245" y="80" width="190" height="28" rx="6" fill="var(--soft)" stroke="var(--border)" stroke-width="0.5"/>
+    <text class="txs" x="257" y="98" fill="var(--muted)">输入 同一 prompt，温度 &gt;0</text></g>
+  <g><rect x="450" y="80" width="190" height="28" rx="6" fill="var(--soft)" stroke="var(--border)" stroke-width="0.5"/>
+    <text class="txs" x="462" y="98" fill="var(--muted)">输入 成对答案 / 单条 trace</text></g>
+
+  <g><rect x="40" y="118" width="190" height="34" rx="6" fill="none" stroke="var(--border)" stroke-width="0.5"/>
+    <text class="txs" x="52" y="139" fill="var(--fg)">1 LLM 拆成原子声明 claims</text>
+    <rect x="40" y="158" width="190" height="34" rx="6" fill="none" stroke="var(--border)" stroke-width="0.5"/>
+    <text class="txs" x="52" y="179" fill="var(--fg)">2 逐条 LLM/NLI 判蕴含</text>
+    <rect x="40" y="198" width="190" height="34" rx="6" fill="none" stroke="var(--border)" stroke-width="0.5"/>
+    <text class="txs" x="52" y="219" fill="var(--fg)">3 被支持数 / 总声明数</text>
+    <rect x="40" y="238" width="190" height="34" rx="6" fill="var(--blue-bg)" stroke="var(--blue-bd)" stroke-width="0.5"/>
+    <text class="txs" x="52" y="259" fill="var(--blue-fg)">产出 0~1 分数 → CI 门槛</text></g>
+  <g><rect x="245" y="118" width="190" height="34" rx="6" fill="none" stroke="var(--border)" stroke-width="0.5"/>
+    <text class="txs" x="257" y="139" fill="var(--fg)">1 采 N 份答案（5~10）</text>
+    <rect x="245" y="158" width="190" height="34" rx="6" fill="none" stroke="var(--border)" stroke-width="0.5"/>
+    <text class="txs" x="257" y="179" fill="var(--fg)">2 NLI 双向蕴含做聚类</text>
+    <rect x="245" y="198" width="190" height="34" rx="6" fill="none" stroke="var(--border)" stroke-width="0.5"/>
+    <text class="txs" x="257" y="219" fill="var(--fg)">3 算簇分布熵 -Σp log p</text>
+    <rect x="245" y="238" width="190" height="34" rx="6" fill="var(--teal-bg)" stroke="var(--teal-bd)" stroke-width="0.5"/>
+    <text class="txs" x="257" y="259" fill="var(--teal-fg)">产出 不确定性 → 排序送人工</text></g>
+  <g><rect x="450" y="118" width="190" height="34" rx="6" fill="none" stroke="var(--border)" stroke-width="0.5"/>
+    <text class="txs" x="462" y="139" fill="var(--fg)">1 写 rubric：一次只判一条</text>
+    <rect x="450" y="158" width="190" height="34" rx="6" fill="none" stroke="var(--border)" stroke-width="0.5"/>
+    <text class="txs" x="462" y="179" fill="var(--fg)">2 人工标 30~50 条 PASS/FAIL</text>
+    <rect x="450" y="198" width="190" height="34" rx="6" fill="none" stroke="var(--border)" stroke-width="0.5"/>
+    <text class="txs" x="462" y="219" fill="var(--fg)">3 测 TPR/TNR，不达标改条目</text>
+    <rect x="450" y="238" width="190" height="34" rx="6" fill="var(--amber-bg)" stroke="var(--amber-bd)" stroke-width="0.5"/>
+    <text class="txs" x="462" y="259" fill="var(--amber-fg)">产出 先理由后判定 → 辅助票</text></g>
+
+  <rect x="40" y="284" width="600" height="36" rx="8" fill="var(--soft)" stroke="var(--border)" stroke-width="0.5"/>
+  <text class="ts" x="54" y="307" fill="var(--fg)">三种产出不是同一种东西：可当门槛的分数 / 只能排序的不确定性 / 只作相对比较的偏好票</text>
+  <text class="ts" x="40" y="336" fill="var(--muted)">流程看清之后才谈得上取舍：本项目只把第 ① 条换成确定性二分，②③ 都不进红线</text>
+</svg>
+
+</figure>
+<figure><figcaption>三种主流判据在本逻辑下的判定与落点</figcaption>
+<svg xmlns="http://www.w3.org/2000/svg" width="680" viewBox="0 0 680 424" role="img" aria-label="三种业界主流判据在本项目逻辑下的判定与落点">
+  <title>行业对照：主流做法放到这套逻辑里还成立吗</title>
+  <desc>检索对齐方向采用但实现降级为引用级忠实度；置信度降级为在线抽样排序器；LLM-as-Judge 与 C 轨同向但缺人工校准；correctness 类指标明确不采用。</desc>
+  <style>
+    :root {
+      --fg: #1f2328; --muted: #59636e; --border: #d0d7de;
+      --blue-bg: #ddf4ff; --blue-bd: #54aeff; --blue-fg: #0969da; --blue-sub: #0550ae;
+      --teal-bg: #dafbe1; --teal-bd: #4ac26b; --teal-fg: #1a7f37; --teal-sub: #116329;
+      --coral-bg: #ffebe9; --coral-bd: #ff8182; --coral-fg: #cf222e; --coral-sub: #a40e26;
+      --amber-bg: #fff8c5; --amber-bd: #d4a72c; --amber-fg: #9a6700; --amber-sub: #7d4e00;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --fg: #e6edf3; --muted: #9198a1; --border: #3d444d;
+        --blue-bg: #122d44; --blue-bd: #388bfd; --blue-fg: #79c0ff; --blue-sub: #a5d6ff;
+        --teal-bg: #12261a; --teal-bd: #3fb950; --teal-fg: #7ee787; --teal-sub: #aff5b4;
+        --coral-bg: #3b181a; --coral-bd: #f85149; --coral-fg: #ff7b72; --coral-sub: #ffa198;
+        --amber-bg: #3b2e12; --amber-bd: #d29922; --amber-fg: #e3b341; --amber-sub: #f0cc6b;
+      }
+    }
+    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }
+    .th { font-size: 14px; font-weight: 500; }
+    .ts { font-size: 11px; font-weight: 400; }
+    .txs { font-size: 10.5px; font-weight: 400; }
+  </style>
+
+  <text class="th" x="40" y="28" fill="var(--fg)">三种主流判据：不是「都上」，是逐个判是否成立</text>
+  <text class="ts" x="640" y="28" text-anchor="end" fill="var(--muted)">第四节</text>
+  <text class="ts" x="40" y="50" fill="var(--muted)">左：业界怎么做 + 已知局限</text>
+  <text class="ts" x="366" y="50" fill="var(--muted)">右：本逻辑下的判定 + 落到解法顺序哪一步</text>
+
+  <g><rect x="40" y="60" width="290" height="84" rx="8" fill="none" stroke="var(--border)" stroke-width="0.5"/>
+    <text class="th" x="54" y="84" fill="var(--fg)">检索对齐 / faithfulness</text>
+    <text class="ts" x="54" y="106" fill="var(--muted)">RAGAS：LLM 拆声明 + 逐条判蕴含</text>
+    <text class="txs" x="54" y="126" fill="var(--muted)">局限：中间步骤会错 · 口径不可比 · 只证忠于材料</text></g>
+  <path d="M 334 102 L 358 102 M 352 96 L 358 102 L 352 108" fill="none" stroke="var(--muted)" stroke-width="0.8"/>
+  <g><rect x="366" y="60" width="274" height="84" rx="8" fill="var(--teal-bg)" stroke="var(--teal-bd)" stroke-width="0.5"/>
+    <text class="th" x="380" y="84" fill="var(--teal-fg)">方向采用 · 实现降级</text>
+    <text class="ts" x="380" y="106" fill="var(--teal-sub)">引用级忠实度：[eN] 查原值，纯程序二分</text>
+    <text class="ts" x="380" y="126" fill="var(--teal-sub)">落到 ① A 轨（回归红线，零容忍）</text></g>
+
+  <g><rect x="40" y="154" width="290" height="84" rx="8" fill="none" stroke="var(--border)" stroke-width="0.5"/>
+    <text class="th" x="54" y="178" fill="var(--fg)">置信度 / 语义熵</text>
+    <text class="ts" x="54" y="200" fill="var(--muted)">logprobs → 自洽性采样 → 语义熵</text>
+    <text class="txs" x="54" y="220" fill="var(--muted)">局限：过度自信 · 概率常拿不到 · 采样 ×5–10</text></g>
+  <path d="M 334 196 L 358 196 M 352 190 L 358 196 L 352 202" fill="none" stroke="var(--muted)" stroke-width="0.8"/>
+  <g><rect x="366" y="154" width="274" height="84" rx="8" fill="var(--blue-bg)" stroke="var(--blue-bd)" stroke-width="0.5"/>
+    <text class="th" x="380" y="178" fill="var(--blue-fg)">只成立一半 · 降级为排序器</text>
+    <text class="ts" x="380" y="200" fill="var(--blue-sub)">不进任何判据轨，不改模型客户端</text>
+    <text class="ts" x="380" y="220" fill="var(--blue-sub)">落到 ④ 在线抽样复核（挑重点查）</text></g>
+
+  <g><rect x="40" y="248" width="290" height="84" rx="8" fill="none" stroke="var(--border)" stroke-width="0.5"/>
+    <text class="th" x="54" y="272" fill="var(--fg)">LLM-as-Judge</text>
+    <text class="ts" x="54" y="294" fill="var(--muted)">pairwise + 二分 PASS/FAIL + 人工校准</text>
+    <text class="txs" x="54" y="314" fill="var(--muted)">局限：位置 / 冗长 / 自我增强偏差</text></g>
+  <path d="M 334 290 L 358 290 M 352 284 L 358 290 L 352 296" fill="none" stroke="var(--muted)" stroke-width="0.8"/>
+  <g><rect x="366" y="248" width="274" height="84" rx="8" fill="var(--amber-bg)" stroke="var(--amber-bd)" stroke-width="0.5"/>
+    <text class="th" x="380" y="272" fill="var(--amber-fg)">C 轨同向 · 但缺人工校准</text>
+    <text class="ts" x="380" y="294" fill="var(--amber-sub)">两序都跑 · 禁 1–5 分 · 禁同源模型</text>
+    <text class="ts" x="380" y="314" fill="var(--amber-sub)">落到 ⑤ 风格对比 + ④ 回流</text></g>
+
+  <rect x="40" y="346" width="600" height="46" rx="8" fill="var(--coral-bg)" stroke="var(--coral-bd)" stroke-width="0.5"/>
+  <text class="th" x="54" y="366" fill="var(--coral-fg)">明确不采用：correctness / 参考答案类指标</text>
+  <text class="ts" x="54" y="384" fill="var(--coral-sub)">无标准答案 · 裁判有知识截止 · 前瞻金融数据，算不出有意义的数</text>
+
+  <text class="ts" x="40" y="412" fill="var(--muted)">对照后的净改动：A 轨正名为引用级忠实度门禁；C 轨加三条约束并与回流合并；解法顺序不变</text>
+</svg>
+
+</figure>
+<h3 id="31-1">3.1 检索对齐 → 引用级忠实度（对应第一章①）</h3>
+<p><strong>业界怎么做</strong>（RAGAS <code>Faithfulness</code>）：<strong>大模型拆开答案</strong>（一句一个事实），再<strong>逐条让大模型判断原始材料能不能支持它</strong>；被支持的条数 / 总条数 = 分数，DeepEval 拿它设 CI 门槛。判官也可以换成 NLI 小模型——做法一样，只是更便宜：把「材料」当前提、「待判的话」当假设，判三分类 <code>entailment</code> / <code>contradiction</code> / <code>neutral</code>，只有 <code>entailment</code> 记 1。</p>
+<pre><code class="language-text">premise（材料）    = &quot;[e7] 2026-12-05,610.00,621.40,609.50,620.10,51240000,&quot;
+hypothesis（待判） = &quot;2026-12-05 收盘 621.40&quot;
+判定              = entailment → 记 1
+</code></pre>
+<p><strong>关键：「支持」是语义判断，不是字面查找。</strong> <code>621.40</code> 确实在材料里，所以判「支持」记 1，错就漏在这儿——它不检查这个数属于哪一列。各家口径还不可比：Phoenix 的 0.9 是"90% 的回答判为忠实"，RAGAS 是"90% 的声明被支持"，本项目是 0/1。</p>
+<p><strong>本项目怎么改</strong>：evidence 是结构化记录，<code>[e7]</code> 直接指向一次调用的 payload。按 id 查回 <code>closes = 620.10</code>，跟 <code>621.40</code> 一比：不等，FAIL。不拆答案、不调模型，零随机性、能进 CI。这就是把<strong>语义级忠实度降级成引用级忠实度</strong>。<code>citationsOf()</code> 已给出 <code>sources</code> / <code>missingCitations</code>，只差比对脚本。</p>
+<p><strong>边界</strong>：纯程序能抓凭空编数、引用不存在的 id；判"取错列"要按工具名补字段规则表（如 <code>收盘 → payload.closes[-1]</code>），或让派生数值经 <code>calc</code> 算出来再引用；措辞差异（"两成半" vs 24.8%）留给 A 轨之后。</p>
+<p><strong>判定</strong>：方向采用、实现降级为<strong>引用级忠实度门禁</strong>；<code>ContextPrecision</code> / <code>ContextRecall</code> 不引入（没有参考答案和向量检索）。天花板：只证忠于材料，不证材料本身对。Arize 金融 agent 实操课是旁证——<code>correctness</code> judge 0/13 全挂（裁判知识截止）、<code>faithfulness</code> 13/13 全过：<strong>前瞻金融场景里，"不评结论、评记录"是唯一站得住的判据</strong>。</p>
+<figure><figcaption>同一句错答案，三种判据各看到什么</figcaption>
+<svg xmlns="http://www.w3.org/2000/svg" width="680" viewBox="0 0 680 322" role="img" aria-label="同一句写错收盘价的答案，语义级忠实度、置信度、引用级核对三种判据各自的结果">
+  <title>同一句错答案，三种判据各看到什么</title>
+  <desc>evidence [e7] 的 2026-12-05 行里最高价 621.40、收盘价 620.10；答案把最高价写成收盘价。语义级忠实度和置信度都判"没问题"，只有按引用取原值的 A 轨判 FAIL 抓住。</desc>
+  <style>
+    :root {
+      --fg: #1f2328; --muted: #59636e; --border: #d0d7de; --soft: #f6f8fa;
+      --coral-bg: #ffebe9; --coral-bd: #ff8182; --coral-fg: #cf222e; --coral-sub: #a40e26;
+      --teal-bg: #dafbe1; --teal-bd: #4ac26b; --teal-fg: #1a7f37; --teal-sub: #116329;
+      --blue-bg: #ddf4ff; --blue-bd: #54aeff; --blue-fg: #0969da; --blue-sub: #0550ae;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --fg: #e6edf3; --muted: #9198a1; --border: #3d444d; --soft: #161b22;
+        --coral-bg: #3b181a; --coral-bd: #f85149; --coral-fg: #ff7b72; --coral-sub: #ffa198;
+        --teal-bg: #12261a; --teal-bd: #3fb950; --teal-fg: #7ee787; --teal-sub: #aff5b4;
+        --blue-bg: #122d44; --blue-bd: #388bfd; --blue-fg: #79c0ff; --blue-sub: #a5d6ff;
+      }
+    }
+    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }
+    .th { font-size: 14px; font-weight: 500; }
+    .ts { font-size: 11px; font-weight: 400; }
+    .txs { font-size: 10.5px; font-weight: 400; }
+    .big { font-size: 16px; font-weight: 500; }
+  </style>
+
+  <text class="th" x="40" y="28" fill="var(--fg)">同一句错答案，三种判据各看到什么</text>
+  <text class="ts" x="640" y="28" text-anchor="end" fill="var(--muted)">贯穿案例 · 4.1 / 4.2 / 4.3</text>
+
+  <rect x="40" y="42" width="600" height="32" rx="8" fill="var(--soft)" stroke="var(--border)" stroke-width="0.5"/>
+  <text class="ts" x="54" y="63" fill="var(--fg)">[e7] 2026-12-05：open 610.00 · high 621.40 · low 609.50 · close 620.10</text>
+  <rect x="40" y="80" width="600" height="32" rx="8" fill="var(--coral-bg)" stroke="var(--coral-bd)" stroke-width="0.5"/>
+  <text class="ts" x="54" y="101" fill="var(--coral-fg)">答案写：「2026-12-05 收盘 621.40 [e7]」—— 引用是真的，只是取错了列</text>
+
+  <g><rect x="40" y="126" width="190" height="112" rx="8" fill="var(--soft)" stroke="var(--border)" stroke-width="0.5"/>
+    <text class="th" x="54" y="150" fill="var(--fg)">① 语义级忠实度</text>
+    <text class="ts" x="54" y="172" fill="var(--muted)">拆 claim → 判蕴含</text>
+    <text class="ts" x="54" y="191" fill="var(--muted)">621.40 确实在 [e7] 里</text>
+    <text class="big" x="54" y="220" fill="var(--coral-fg)">✗ 判"被支持"</text></g>
+  <g><rect x="245" y="126" width="190" height="112" rx="8" fill="var(--soft)" stroke="var(--border)" stroke-width="0.5"/>
+    <text class="th" x="259" y="150" fill="var(--fg)">② 置信度 / 熵</text>
+    <text class="ts" x="259" y="172" fill="var(--muted)">同题采 5 次</text>
+    <text class="ts" x="259" y="191" fill="var(--muted)">5 次都写 621.40，熵≈0</text>
+    <text class="big" x="259" y="220" fill="var(--coral-fg)">✗ 判"很稳"</text></g>
+  <g><rect x="450" y="126" width="190" height="112" rx="8" fill="var(--teal-bg)" stroke="var(--teal-bd)" stroke-width="0.5"/>
+    <text class="th" x="464" y="150" fill="var(--teal-fg)">③ A 轨引用核对</text>
+    <text class="ts" x="464" y="172" fill="var(--teal-sub)">按 e7 取 closes 列</text>
+    <text class="ts" x="464" y="191" fill="var(--teal-sub)">620.10 ≠ 621.40</text>
+    <text class="big" x="464" y="220" fill="var(--teal-fg)">✓ FAIL 抓住</text></g>
+
+  <rect x="40" y="250" width="600" height="38" rx="8" fill="var(--blue-bg)" stroke="var(--blue-bd)" stroke-width="0.5"/>
+  <text class="ts" x="54" y="274" fill="var(--blue-fg)">LLM-as-Judge 在 C 轨：判"新旧两版哪版风格更好"，不判数值对错；约 20% 漏判概率，绝不进 A 轨</text>
+
+  <text class="ts" x="40" y="308" fill="var(--muted)">结构已经把"数字从哪来"说清楚了，就不必再让模型猜意思、猜概率</text>
+</svg>
+
+</figure>
+<h3 id="32-3">3.2 置信度 → 在线抽样排序器（服务第一章③）</h3>
+<p><strong>业界怎么做</strong>：同一问题重复问几次（温度调高），看答案是不是比较接近。接近说明模型没在瞎猜，分歧大说明可疑。三个信号由便宜到复杂：</p>
+<table>
+<thead>
+<tr>
+<th>信号</th>
+<th>看什么</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>logprobs</code></td>
+<td>不采样，直接看生成时关键词的概率；<strong>笃定 ≠ 对</strong>，RLHF 之后错的答案也常给 0.98</td>
+</tr>
+<tr>
+<td>自洽性（SelfCheckGPT / self-consistency）</td>
+<td>采 5–10 次，算答案两两语义一致率</td>
+</tr>
+<tr>
+<td>语义熵（Farquhar 等，Nature 2024）</td>
+<td>同样采样，按"意思"分组后算熵；字面不同但意思一样算一簇</td>
+</tr>
+</tbody>
+</table>
+<p><strong>关键：接近只说明稳，不说明对。</strong> 案例里同题采 5 次全写「收盘 <code>621.40</code>」——一致率 100%、熵 <code>H = 0</code>，三个信号齐说"没问题"，而 A 轨按 <code>[e7]</code> 查回 <code>closes = 620.10</code> 一句话就 FAIL。语义熵主要抓"因知识缺失而编造"，抓不到"材料在眼前、只是取错列"。三者都不给及格线，产出的是<strong>可疑程度排序</strong>。</p>
+<p><strong>本项目怎么改 / 判定</strong>：<code>src/models/</code> 未暴露 logprobs，而核心红线是"数字能不能按引用查回原值"这个可核对的事实。所以置信度<strong>不进任何判据轨</strong>，也不为它改模型客户端，只当上线抽样复核的<strong>排序器</strong>（按低概率 / 高分歧降序，人工优先看前几条），与顺序 ④ 合流。业界的成本分层也是如此：确定性检查（结构断言 / 正则 / schema）挡掉约 85% 的失败、近乎零成本，置信度只负责"剩下的先查谁"。</p>
+<p><strong>局限</strong>：logprobs 越来越难拿到；采样 ×5–10 有成本；要量化校准还得另建标注集算 ECE。</p>
+<h3 id="33-llm-as-judge-c-2">3.3 LLM-as-Judge → C 轨辅助票（服务第一章②）</h3>
+<p><strong>它解决什么</strong>：程序判不了"分析深不深"，人又评不起（慢、贵、人之间也不一致）。judge 是第三条路——<strong>人写标准，模型按标准评</strong>。注意它评的不是"结论对不对"（那才婆说婆有理），而是"有没有违反一条写下来的判据"，所以裁判不需要懂金融也能判。</p>
+<p><strong>凭什么信它</strong>：不靠保证，靠<strong>测量 + 限权</strong>。</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>做法</th>
+<th>为什么</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>测量</td>
+<td>人标 30–50 条 PASS/FAIL + 理由，裁判判同一批，算 TPR / TNR 到 ~80–90%</td>
+<td>先证明它跟人一致才敢用；不达标改判据措辞，不换模型</td>
+</tr>
+<tr>
+<td>控偏</td>
+<td>位置偏差 → 两序都跑；冗长偏差 → 一次只问一条；自我增强 → 不用被测模型</td>
+<td>这些都是实测出来的偏差，有固定对策</td>
+</tr>
+<tr>
+<td>限权</td>
+<td>校准过也只是辅助票，只报趋势、不进门禁，绝不进 A 轨</td>
+<td>80% 一致率 ≈ 20% 概率放过 <code>621.40</code> 这种确定的数值错误</td>
+</tr>
+</tbody>
+</table>
+<p>一句话：不是信它，是<strong>先验它、再用它、还不让它说了算</strong>。</p>
+<p><strong>业界两条链</strong>（上面"测量"展开后的具体形态）：pairwise 比哪版好——同题出 A/B，两序都跑，两序都判新版赢才算赢；rubric 判过不过——写一条二分判据，人对账校准。C 轨用后者，<code>OUTPUT_STYLE</code> 既当生成规范又当判据（Zheng 等，NeurIPS 2023：强裁判与人类偏好一致率 &gt;80%）。</p>
+<p><strong>本项目判定</strong>：没有人工标注集就没有 TPR/TNR，"分析深不深"又是个人偏好，所以 judge 只能辅助，写进三条硬约束：① 两序都跑、两次都赢才算赢；② 先理由后判定，用 A/B/平局或二分 PASS/FAIL，禁 1–5 分、禁同源模型；③ 先攒 30 条标注测 TPR/TNR，错例回流成新 case。</p>
+<p>三节合起来是同一条分层原则：</p>
+<figure><figcaption>判据按可靠性分层，别让裁判守红线</figcaption>
+<svg xmlns="http://www.w3.org/2000/svg" width="680" viewBox="0 0 680 312" role="img" aria-label="判据按可靠性分三层，judge 绝不进零容忍的 A 轨">
+  <title>判据分层：确定性核对 → 不确定性粗筛 → 成对比较的 judge</title>
+  <desc>越往右可靠性越低、成本与随机性越高。A 轨的零容忍红线只能由确定性核对守，judge 只能作为 C 轨的辅助票。</desc>
+  <style>
+    :root {
+      --fg: #1f2328; --muted: #59636e; --border: #d0d7de;
+      --teal-bg: #dafbe1; --teal-bd: #4ac26b; --teal-fg: #1a7f37; --teal-sub: #116329;
+      --blue-bg: #ddf4ff; --blue-bd: #54aeff; --blue-fg: #0969da; --blue-sub: #0550ae;
+      --amber-bg: #fff8c5; --amber-bd: #d4a72c; --amber-fg: #9a6700; --amber-sub: #7d4e00;
+      --coral-bg: #ffebe9; --coral-bd: #ff8182; --coral-fg: #cf222e; --coral-sub: #a40e26;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --fg: #e6edf3; --muted: #9198a1; --border: #3d444d;
+        --teal-bg: #12261a; --teal-bd: #3fb950; --teal-fg: #7ee787; --teal-sub: #aff5b4;
+        --blue-bg: #122d44; --blue-bd: #388bfd; --blue-fg: #79c0ff; --blue-sub: #a5d6ff;
+        --amber-bg: #3b2e12; --amber-bd: #d29922; --amber-fg: #e3b341; --amber-sub: #f0cc6b;
+        --coral-bg: #3b181a; --coral-bd: #f85149; --coral-fg: #ff7b72; --coral-sub: #ffa198;
+      }
+    }
+    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }
+    .th { font-size: 14px; font-weight: 500; }
+    .ts { font-size: 11px; font-weight: 400; }
+    .txs { font-size: 10.5px; font-weight: 400; }
+  </style>
+
+  <text class="th" x="40" y="28" fill="var(--fg)">判据按可靠性分层，别让裁判守红线</text>
+  <text class="ts" x="640" y="28" text-anchor="end" fill="var(--muted)">4.1–4.3 的共同结论</text>
+
+  <g><rect x="40" y="46" width="190" height="116" rx="8" fill="var(--teal-bg)" stroke="var(--teal-bd)" stroke-width="0.5"/>
+    <text class="th" x="56" y="70" fill="var(--teal-fg)">① 确定性核对 · A 轨</text>
+    <text class="ts" x="56" y="92" fill="var(--teal-sub)">按 [eN] 查原值，纯程序比对</text>
+    <text class="ts" x="56" y="112" fill="var(--teal-sub)">零随机性、零模型成本</text>
+    <text class="txs" x="56" y="136" fill="var(--teal-fg)">判据：不过 = 直接失败</text>
+    <text class="txs" x="56" y="152" fill="var(--teal-fg)">零容忍红线</text></g>
+  <g><rect x="245" y="46" width="190" height="116" rx="8" fill="var(--blue-bg)" stroke="var(--blue-bd)" stroke-width="0.5"/>
+    <text class="th" x="261" y="70" fill="var(--blue-fg)">② 不确定性粗筛</text>
+    <text class="ts" x="261" y="92" fill="var(--blue-sub)">logprobs / 自洽性 / 语义熵</text>
+    <text class="ts" x="261" y="112" fill="var(--blue-sub)">采样成本 ×5–10，校准差</text>
+    <text class="txs" x="261" y="136" fill="var(--blue-fg)">用途：挑可疑样本送人工</text>
+    <text class="txs" x="261" y="152" fill="var(--blue-fg)">不判对错</text></g>
+  <g><rect x="450" y="46" width="190" height="116" rx="8" fill="var(--amber-bg)" stroke="var(--amber-bd)" stroke-width="0.5"/>
+    <text class="th" x="466" y="70" fill="var(--amber-fg)">③ pairwise judge · C 轨</text>
+    <text class="ts" x="466" y="92" fill="var(--amber-sub)">二分 PASS/FAIL + 理由</text>
+    <text class="ts" x="466" y="112" fill="var(--amber-sub)">需人工标注测 TPR / TNR</text>
+    <text class="txs" x="466" y="136" fill="var(--amber-fg)">用途：风格相对比较</text>
+    <text class="txs" x="466" y="152" fill="var(--amber-fg)">只是辅助票，不能当门禁</text></g>
+
+  <path d="M 40 182 L 640 182 M 632 176 L 640 182 L 632 188" fill="none" stroke="var(--muted)" stroke-width="0.8"/>
+  <text class="ts" x="40" y="202" fill="var(--muted)">可靠性递减</text>
+  <text class="ts" x="640" y="202" text-anchor="end" fill="var(--muted)">成本、随机性、偏差递增</text>
+
+  <rect x="40" y="216" width="600" height="64" rx="8" fill="var(--coral-bg)" stroke="var(--coral-bd)" stroke-width="0.5"/>
+  <text class="th" x="54" y="240" fill="var(--coral-fg)">judge 绝不进 A 轨</text>
+  <text class="ts" x="54" y="262" fill="var(--coral-sub)">让一个 80% 一致率的裁判去守零容忍红线，等于把 20% 的不确定性引入唯一不能有错的环节</text>
+
+  <text class="ts" x="40" y="300" fill="var(--muted)">与业界同构：代码评测器先行挡大头，judge 只覆盖剩下的语义维度</text>
+</svg>
+
+</figure>
+<h3 id="34">3.4 净结论：对照之后方案改了什么</h3>
+<table>
+<thead>
+<tr>
+<th>主流做法</th>
+<th>业界定位</th>
+<th>本逻辑下的判定</th>
+<th>落到解法顺序哪一步</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>检索对齐 / faithfulness</td>
+<td>语义级：LLM 拆声明、逐条判蕴含</td>
+<td><strong>方向采用、实现降级</strong>：结构化 evidence + <code>[eN]</code> → 纯程序二分核对；口径与业界不可比</td>
+<td>① A 轨（回归红线）</td>
+</tr>
+<tr>
+<td>置信度 / 语义熵</td>
+<td>模型不确定性，用来挑可疑样本</td>
+<td><strong>降级为采样排序器</strong>，不进任何判据轨，不改模型客户端</td>
+<td>④ 在线抽样复核</td>
+</tr>
+<tr>
+<td>LLM-as-Judge</td>
+<td>成对比较 + 二分 + 人工校准</td>
+<td><strong>C 轨同向但缺校准</strong>：补人工标注、两序都跑、不用同源模型</td>
+<td>⑤ 风格对比 + ④ 回流</td>
+</tr>
+<tr>
+<td>代码评测器先行</td>
+<td>确定性检查挡大头，judge 只覆盖剩余</td>
+<td><strong>完全采纳</strong>，正是 A/B 轨与门禁链的形态</td>
+<td>整条门禁链</td>
+</tr>
+<tr>
+<td>correctness / 参考答案类指标</td>
+<td>通用 RAG 的默认项</td>
+<td><strong>明确不采用</strong>：无标准答案、裁判有知识截止、前瞻金融数据</td>
+<td>—</td>
+</tr>
+</tbody>
+</table>
+<p><strong>"代码评测器先行"是什么意思</strong>。"代码"是<strong>手段</strong>（用程序检查），不是对象——不是让模型去查代码写得对不对，而是用程序去查 <strong>agent 的答案</strong>。答案虽是文本，但里面混着"能定位的硬东西"和"只能理解的软东西"，程序只碰前者：</p>
+<table>
+<thead>
+<tr>
+<th>步骤</th>
+<th>做什么</th>
+<th>不用模型也能做的理由</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>① 抓引用</td>
+<td>正则提取答案里的 <code>[e7]</code>（<code>citedIds()</code> 已有）</td>
+<td>系统提示强制"数字后标 <code>[eN]</code>"，编号是显式结构</td>
+</tr>
+<tr>
+<td>② 查原值</td>
+<td>按 <code>e7</code> 查会话文件里那次调用的 <code>payload</code></td>
+<td>payload 是结构化 JSON，不是文本</td>
+</tr>
+<tr>
+<td>③ 比对</td>
+<td>答案里紧跟 <code>[e7]</code> 的 <code>621.40</code> 对 <code>payload.closes[-1] = 620.10</code></td>
+<td>数值比较，不等即 FAIL</td>
+</tr>
+</tbody>
+</table>
+<p>B 轨同理，只是查格式：有没有"风险"小标题、开头有没有"取决于"这类禁词、宏观栏有没有读数——都是字符串检查，不是语义理解。</p>
+<p><strong>为什么优先用程序</strong>：省 token 只是副作用（A/B 轨根本不调模型），真正买的是<strong>确定性</strong>——同样输入永远同样结果，能进 CI、零延迟；而 judge 有约 20% 不一致，换个顺序、答案变长都可能翻结论。零容忍的红线只能交给程序判 <code>620.10 ≠ 621.40</code>。<strong>边界</strong>：程序查不了"分析深不深""推断是否合理"，那需要理解语义，只能留给 judge 或不做。</p>
+<p>行业数字对得上：确定性检查挡掉约 85% 的失败，强 judge 只跑约 8% 的输出——让便宜且确定的先干，贵的留给真正需要理解力的地方。</p>
+<p>对照带来两个实质改动：<strong>A 轨正名为引用级忠实度门禁</strong>（并写清口径边界），<strong>C 轨加三条约束且与回流合并成同一批工作</strong>；其余顺序不变。这也确认了下一章"先修地基"的判断：业界工具（RAGAS / DeepEval / Phoenix）解决的是"怎么把评测跑起来、怎么规模化看线上"，而本项目当前卡住的是<strong>评测依据本身是不是推断出来的</strong>（"修"那一类）——工具装得再全，也修不了一个靠数事件切出来的 step。<strong>先让依据可信，再接管线</strong>。</p>
+<hr>
+<h2 id="_6">四、按什么顺序建：依赖链与门禁</h2>
+<p>三条技术的先后只有一条判断标准：<strong>哪些不解决，后面全做不了；哪些只是让方案更完整。</strong></p>
+<table>
+<thead>
+<tr>
+<th>顺序</th>
+<th>做什么</th>
+<th>为什么是这个位置</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>① 数据核对 + 固定快照</td>
+<td>A 轨脚本、<code>FixtureProvider</code></td>
+<td>零依赖、立刻能跑；唯一能立起的回归红线，也是"跟基线比"的前提</td>
+</tr>
+<tr>
+<td>② 尽早记 decision 样本</td>
+<td><code>record_decision</code> 已是现成工具</td>
+<td>时间不可压缩，越早启动越早有校准分布；只判方向性承诺</td>
+</tr>
+<tr>
+<td>③ L2 直标 + 回放</td>
+<td>发射端写 <code>step</code>/<code>durationMs</code>，固定 <code>fetch</code></td>
+<td>把地基从推断变事实，让"核对"可信、"比较"可复现</td>
+</tr>
+<tr>
+<td>④ 风格文件 + 两版对比</td>
+<td><code>OUTPUT_STYLE</code> 条目 → B 轨断言，C 轨两序</td>
+<td>门槛最低，依赖 ① 的可比基线；缺人工标注前只报趋势</td>
+</tr>
+<tr>
+<td>⑤ 在线代理信号 + 归因回流</td>
+<td>抽样排序器、坏例子回流</td>
+<td>依赖 ①③ 的判据与基线，否则"发现"没有依据、回流没法验证</td>
+</tr>
+<tr>
+<td>⑥ OTel / Collector</td>
+<td>规模化采集</td>
+<td>规模没到、字段还在推断，只会把不准的数据更快聚合</td>
+</tr>
+</tbody>
+</table>
+<p>①②③ 决定能不能做出来，④⑤⑥ 决定做得多好。反过来先接管线，只会把不准的数据更快地聚合起来。<strong>"在线代理信号 + 归因回流"看着最像闭环，但不该现在做</strong>——它依赖前面提供判据和可比基线。</p>
+<h3 id="_7">落地形态：一条能自动跑的门禁链</h3>
+<p>方案最终不该是一堆散落的检查，而是一条链：</p>
+<figure><figcaption>从改动到放量的三轨门禁链与上线回流闭环</figcaption>
+<svg xmlns="http://www.w3.org/2000/svg" width="680" viewBox="0 0 680 308" role="img" aria-label="从改动到放量的三轨门禁链与上线回流闭环">
+  <title>一条能自动跑的门禁链</title>
+  <desc>每次改动先在固定快照上跑同一批 case，A/B/C 三轨同时满足才放量；上线后抽样评测与代理信号筛出可疑样本，人工复核后回流成新 case。</desc>
+  <style>
+    :root {
+      --fg: #1f2328; --muted: #59636e; --border: #d0d7de; --soft: #f6f8fa;
+      --teal-bg: #dafbe1; --teal-bd: #4ac26b; --teal-fg: #1a7f37; --teal-sub: #116329;
+      --blue-bg: #ddf4ff; --blue-bd: #54aeff; --blue-fg: #0969da; --blue-sub: #0550ae;
+      --amber-bg: #fff8c5; --amber-bd: #d4a72c; --amber-fg: #9a6700; --amber-sub: #7d4e00;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --fg: #e6edf3; --muted: #9198a1; --border: #3d444d; --soft: #161b22;
+        --teal-bg: #12261a; --teal-bd: #3fb950; --teal-fg: #7ee787; --teal-sub: #aff5b4;
+        --blue-bg: #122d44; --blue-bd: #388bfd; --blue-fg: #79c0ff; --blue-sub: #a5d6ff;
+        --amber-bg: #3b2e12; --amber-bd: #d29922; --amber-fg: #e3b341; --amber-sub: #f0cc6b;
+      }
+    }
+    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }
+    .th { font-size: 14px; font-weight: 500; }
+    .ts { font-size: 11px; font-weight: 400; }
+    .txs { font-size: 10.5px; font-weight: 400; }
+  </style>
+
+  <text class="th" x="40" y="28" fill="var(--fg)">落地形态：一条能自动跑的门禁链</text>
+  <text class="ts" x="640" y="28" text-anchor="end" fill="var(--muted)">第五节</text>
+
+  <g><rect x="40" y="44" width="200" height="42" rx="8" fill="var(--soft)" stroke="var(--border)" stroke-width="0.5"/>
+    <text class="ts" x="140" y="62" text-anchor="middle" fill="var(--fg)">每次改 prompt / 风格 / 工具 / 模型</text>
+    <text class="txs" x="140" y="78" text-anchor="middle" fill="var(--muted)">一次只改一个变量</text></g>
+  <path d="M 244 65 L 266 65 M 260 59 L 266 65 L 260 71" fill="none" stroke="var(--muted)" stroke-width="0.8"/>
+  <g><rect x="270" y="44" width="200" height="42" rx="8" fill="var(--soft)" stroke="var(--border)" stroke-width="0.5"/>
+    <text class="ts" x="370" y="62" text-anchor="middle" fill="var(--fg)">固定快照上跑同一批 case</text>
+    <text class="txs" x="370" y="78" text-anchor="middle" fill="var(--muted)">FixtureProvider 读 JSON</text></g>
+  <path d="M 474 65 L 496 65 M 490 59 L 496 65 L 490 71" fill="none" stroke="var(--muted)" stroke-width="0.8"/>
+  <g><rect x="500" y="44" width="140" height="42" rx="8" fill="var(--soft)" stroke="var(--border)" stroke-width="0.5"/>
+    <text class="ts" x="570" y="69" text-anchor="middle" fill="var(--fg)">三轨判据 ↓</text></g>
+
+  <g><rect x="40" y="100" width="190" height="76" rx="8" fill="var(--teal-bg)" stroke="var(--teal-bd)" stroke-width="0.5"/>
+    <text class="th" x="56" y="124" fill="var(--teal-fg)">A 轨 · 及格线</text>
+    <text class="ts" x="56" y="146" fill="var(--teal-sub)">不过 = 直接失败</text>
+    <text class="txs" x="56" y="164" fill="var(--teal-sub)">引用级忠实度，零容忍</text></g>
+  <g><rect x="245" y="100" width="190" height="76" rx="8" fill="var(--blue-bg)" stroke="var(--blue-bd)" stroke-width="0.5"/>
+    <text class="th" x="261" y="124" fill="var(--blue-fg)">B 轨 · 质量检查</text>
+    <text class="ts" x="261" y="146" fill="var(--blue-sub)">断言覆盖率不低于基线</text>
+    <text class="txs" x="261" y="164" fill="var(--blue-sub)">支撑 / 反面情形 / 栏目齐全</text></g>
+  <g><rect x="450" y="100" width="190" height="76" rx="8" fill="var(--amber-bg)" stroke="var(--amber-bd)" stroke-width="0.5"/>
+    <text class="th" x="466" y="124" fill="var(--amber-fg)">C 轨 · 相对比较</text>
+    <text class="ts" x="466" y="146" fill="var(--amber-sub)">风格两两对比不退步</text>
+    <text class="txs" x="466" y="164" fill="var(--amber-sub)">到期决策看校准分布</text></g>
+
+  <rect x="40" y="186" width="600" height="30" rx="8" fill="none" stroke="var(--border)" stroke-width="0.5"/>
+  <text class="ts" x="340" y="205" text-anchor="middle" fill="var(--fg)">A 不过即失败、B 不低于基线、C 只报趋势；混成一个总分就退回「婆说婆有理」</text>
+
+  <g><rect x="40" y="228" width="190" height="48" rx="8" fill="var(--soft)" stroke="var(--border)" stroke-width="0.5"/>
+    <text class="ts" x="135" y="248" text-anchor="middle" fill="var(--fg)">上线：1% 抽样评测</text>
+    <text class="txs" x="135" y="266" text-anchor="middle" fill="var(--muted)">+ 代理信号看趋势</text></g>
+  <path d="M 234 252 L 260 252 M 254 246 L 260 252 L 254 258" fill="none" stroke="var(--muted)" stroke-width="0.8"/>
+  <g><rect x="264" y="228" width="180" height="48" rx="8" fill="var(--soft)" stroke="var(--border)" stroke-width="0.5"/>
+    <text class="ts" x="354" y="248" text-anchor="middle" fill="var(--fg)">可疑样本人工复核</text>
+    <text class="txs" x="354" y="266" text-anchor="middle" fill="var(--muted)">判分布、不看单条</text></g>
+  <path d="M 448 252 L 474 252 M 468 246 L 474 252 L 468 258" fill="none" stroke="var(--muted)" stroke-width="0.8"/>
+  <g><rect x="478" y="228" width="162" height="48" rx="8" fill="var(--soft)" stroke="var(--border)" stroke-width="0.5"/>
+    <text class="ts" x="559" y="248" text-anchor="middle" fill="var(--fg)">回流成新 case</text>
+    <text class="txs" x="559" y="266" text-anchor="middle" fill="var(--muted)">评测集越来越准</text></g>
+
+  <path d="M 559 228 L 559 218 L 30 218 L 30 65 L 40 65" fill="none" stroke="var(--muted)" stroke-width="0.8" stroke-dasharray="4 3"/>
+  <text class="ts" x="40" y="298" fill="var(--muted)">虚线是闭环：坏例子回流成下一轮回归标尺的原料</text>
+</svg>
+
+</figure>
+<p>其中 A/B/C 三轨的分工不是并列的：<strong>A 是及格线，B 是质量检查，C 是相对比较</strong>，混成一个总分就会退回"婆说婆有理"。A 不过即失败、B 不低于基线，<strong>C 只报趋势不做放量门槛</strong>——到期决策的 alpha 是长期校准信号，不能因为一批样本的超额为负就拦住一次 prompt 改动。</p>
+<h3 id="md">与 <code>改造与优化清单.md</code> 的优先级不矛盾</h3>
+<p>清单按<strong>面试区分度</strong>排（7–9「AI 特有的工程能力」高于 1–6「证明改动有效」），本表按<strong>依赖链</strong>排（决定能不能做出来）。两者交叉点正好在顺序 ①：A 轨核对与性质不变量测试、静默故障演练是同一批工作，一次做掉，同时满足两种排序。</p>
+<hr>
+<h2 id="case">五、怎么落地：一条 case 从输入到判定</h2>
+<p>上一版把目录和类型先摊开，像先给人看零件表，所以难读。这版换个顺序：<strong>先跟一条 QQQ case 走一遍</strong>，看清数据怎么流，再看类型和文件落点。</p>
+<figure><figcaption>一个 case 从契约到判据的数据流</figcaption>
+<svg xmlns="http://www.w3.org/2000/svg" width="680" viewBox="0 0 680 372" role="img" aria-label="一个 case 从契约到判据的数据流">
+  <title>一个 case 从契约到判据的数据流</title>
+  <desc>EvalCase 带固定快照、时钟和回放进入 run-case，经 Session 与 runHeadless 产出事件流和会话文件；collect 拼成 RunArtifact；A/B/C 断言产出 Verdict；report 与 gate 汇总成 SuiteReport。判据不回灌运行时。</desc>
+  <style>
+    :root {
+      --fg: #1f2328; --muted: #59636e; --border: #d0d7de; --soft: #f6f8fa;
+      --blue-bg: #ddf4ff; --blue-bd: #54aeff; --blue-fg: #0969da; --blue-sub: #0550ae;
+      --teal-bg: #dafbe1; --teal-bd: #4ac26b; --teal-fg: #1a7f37; --teal-sub: #116329;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --fg: #e6edf3; --muted: #9198a1; --border: #3d444d; --soft: #161b22;
+        --blue-bg: #122d44; --blue-bd: #388bfd; --blue-fg: #79c0ff; --blue-sub: #a5d6ff;
+        --teal-bg: #12261a; --teal-bd: #3fb950; --teal-fg: #7ee787; --teal-sub: #aff5b4;
+      }
+    }
+    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }
+    .th { font-size: 14px; font-weight: 500; }
+    .ts { font-size: 11px; font-weight: 400; }
+    .txs { font-size: 10.5px; font-weight: 400; }
+  </style>
+
+  <text class="th" x="40" y="28" fill="var(--fg)">一个 case 的完整数据流</text>
+  <text class="ts" x="640" y="28" text-anchor="end" fill="var(--muted)">判据只读产物，不回灌运行时</text>
+
+  <g><rect x="40" y="44" width="180" height="64" rx="8" fill="var(--teal-bg)" stroke="var(--teal-bd)" stroke-width="0.5"/>
+    <text class="th" x="56" y="68" fill="var(--teal-fg)">① EvalCase</text>
+    <text class="ts" x="56" y="88" fill="var(--teal-sub)">question · today</text>
+    <text class="ts" x="56" y="102" fill="var(--teal-sub)">fixture · replay · constraints</text></g>
+  <path d="M 224 76 L 246 76 M 240 70 L 246 76 L 240 82" fill="none" stroke="var(--muted)" stroke-width="0.8"/>
+
+  <g><rect x="250" y="44" width="180" height="64" rx="8" fill="var(--blue-bg)" stroke="var(--blue-bd)" stroke-width="0.5"/>
+    <text class="th" x="266" y="68" fill="var(--blue-fg)">② run-case.ts</text>
+    <text class="ts" x="266" y="88" fill="var(--blue-sub)">Session.start → createEngine</text>
+    <text class="ts" x="266" y="102" fill="var(--blue-sub)">FixtureProvider · replay fetch</text></g>
+  <path d="M 434 76 L 456 76 M 450 70 L 456 76 L 450 82" fill="none" stroke="var(--muted)" stroke-width="0.8"/>
+
+  <g><rect x="460" y="44" width="180" height="64" rx="8" fill="var(--blue-bg)" stroke="var(--blue-bd)" stroke-width="0.5"/>
+    <text class="th" x="476" y="68" fill="var(--blue-fg)">③ 两处落盘</text>
+    <text class="ts" x="476" y="88" fill="var(--blue-sub)">headless stream · *.jsonl</text>
+    <text class="ts" x="476" y="102" fill="var(--blue-sub)">session file · evidence</text></g>
+
+  <path d="M 550 112 L 550 138 M 544 132 L 550 138 L 556 132" fill="none" stroke="var(--muted)" stroke-width="0.8"/>
+
+  <g><rect x="460" y="142" width="180" height="64" rx="8" fill="var(--blue-bg)" stroke="var(--blue-bd)" stroke-width="0.5"/>
+    <text class="th" x="476" y="166" fill="var(--blue-fg)">④ collect.ts</text>
+    <text class="ts" x="476" y="186" fill="var(--blue-sub)">restoreEvidence + parseJsonl</text>
+    <text class="ts" x="476" y="200" fill="var(--blue-sub)">buildTrace → RunArtifact</text></g>
+  <path d="M 454 174 L 432 174 M 438 168 L 432 174 L 438 180" fill="none" stroke="var(--muted)" stroke-width="0.8"/>
+
+  <g><rect x="250" y="142" width="180" height="64" rx="8" fill="var(--blue-bg)" stroke="var(--blue-bd)" stroke-width="0.5"/>
+    <text class="th" x="266" y="166" fill="var(--blue-fg)">⑤ assertions</text>
+    <text class="ts" x="266" y="186" fill="var(--blue-sub)">a-track · b-track · c-track</text>
+    <text class="ts" x="266" y="200" fill="var(--blue-sub)">RunArtifact → Verdict[]</text></g>
+  <path d="M 244 174 L 222 174 M 228 168 L 222 174 L 228 180" fill="none" stroke="var(--muted)" stroke-width="0.8"/>
+
+  <g><rect x="40" y="142" width="180" height="64" rx="8" fill="var(--teal-bg)" stroke="var(--teal-bd)" stroke-width="0.5"/>
+    <text class="th" x="56" y="166" fill="var(--teal-fg)">⑥ report / gate</text>
+    <text class="ts" x="56" y="186" fill="var(--teal-sub)">比基线 → SuiteReport</text>
+    <text class="ts" x="56" y="200" fill="var(--teal-sub)">A 不过即退出 1</text></g>
+
+  <g><rect x="40" y="238" width="600" height="92" rx="8" fill="var(--soft)" stroke="var(--border)" stroke-width="0.5"/>
+    <text class="th" x="56" y="262" fill="var(--fg)">三个固定变量</text>
+    <text class="ts" x="56" y="286" fill="var(--muted)">providers：快照未命中抛 no_data，router 不回退　｜　today：固定 asOf 与到期</text>
+    <text class="ts" x="56" y="308" fill="var(--muted)">fetch：请求哈希命中回放；不命中即失败，绝不静默联网重取</text>
+    <text class="txs" x="56" y="326" fill="var(--muted)">home 指向临时目录：sessions / memory / decisions.jsonl 都不污染真实用户目录</text></g>
+
+  <text class="ts" x="40" y="356" fill="var(--muted)">runner 不知道对错，assertion 不知道怎么跑，gate 不知道怎么判：三者只认数据契约。</text>
+</svg>
+
+</figure>
+<p>一句话：评测就是把一条 case 跑成一份<strong>证据包</strong>，再用程序按清单逐条判。引擎不动；唯一碰 <code>src/</code> 的是末尾的 L2 字段。</p>
+<h3 id="51-qqq">5.1 先走一遍：QQQ 的坏答案怎么被抓住</h3>
+<p>假设要检查第三章那条坏答案：</p>
+<pre><code class="language-text">2026-12-05 收盘 621.40 [e7]
+</code></pre>
+<p>但 <code>[e7]</code> 的原始 payload 里，<code>highs = 621.40</code>、<code>closes = 620.10</code>。答案引用是真的，数字也在材料里，只是<strong>把最高价当成了收盘价</strong>。</p>
+<p>评测要做的不是再问模型“这句话对不对”，而是提前写一条检查：</p>
+<pre><code class="language-json">{
+  &quot;id&quot;: &quot;qqq-close-wrong&quot;,
+  &quot;question&quot;: &quot;分析 QQQ 最近走势&quot;,
+  &quot;today&quot;: &quot;2026-12-06&quot;,
+  &quot;fixture&quot;: &quot;qqq-2026-12-05.json&quot;,
+  &quot;replay&quot;: &quot;qqq-close-wrong.jsonl&quot;,
+  &quot;constraints&quot;: {
+    &quot;a&quot;: [
+      { &quot;kind&quot;: &quot;no_missing_citations&quot; },
+      {
+        &quot;kind&quot;: &quot;cited_number&quot;,
+        &quot;pattern&quot;: &quot;收盘\\s*([0-9.]+)\\s*\\[e7\\]&quot;,
+        &quot;group&quot;: 1,
+        &quot;id&quot;: &quot;e7&quot;,
+        &quot;path&quot;: &quot;closes[-1]&quot;,
+        &quot;expect&quot;: 620.1
+      }
+    ],
+    &quot;b&quot;: [
+      { &quot;kind&quot;: &quot;section&quot;, &quot;heading&quot;: &quot;风险与反面情形&quot; },
+      { &quot;kind&quot;: &quot;absent&quot;, &quot;pattern&quot;: &quot;取决于&quot; },
+      { &quot;kind&quot;: &quot;min_numbers&quot;, &quot;heading&quot;: &quot;宏观环境&quot;, &quot;min&quot;: 3 }
+    ],
+    &quot;c&quot;: [
+      {
+        &quot;kind&quot;: &quot;pairwise&quot;,
+        &quot;rubric&quot;: &quot;eval/rubrics/style.md&quot;,
+        &quot;baseline&quot;: &quot;qqq-close-wrong.baseline.md&quot;,
+        &quot;candidate&quot;: &quot;current&quot;
+      }
+    ]
+  }
+}
+</code></pre>
+<p>这里最关键的一句：<strong>case 不是标准答案，是检查清单</strong>。它不写“正确答案应该是 620.10 的那段话”，只写“答案里 <code>[e7]</code> 后面的收盘数字，必须等于 <code>e7.payload.closes[-1]</code>”。前者会陷入公说公有理；后者程序就能判。</p>
+<p>这段 JSON 前面几项只是<strong>运行条件</strong>，真正检查的是 <code>constraints</code>：</p>
+<table>
+<thead>
+<tr>
+<th>字段</th>
+<th>作用</th>
+<th>是不是检查项</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>id</code></td>
+<td>case 名字，报告里定位</td>
+<td>否</td>
+</tr>
+<tr>
+<td><code>question</code></td>
+<td>喂给 agent 的问题</td>
+<td>否</td>
+</tr>
+<tr>
+<td><code>today</code></td>
+<td>固定时钟，让 <code>asOf</code>、到期判断稳定</td>
+<td>否</td>
+</tr>
+<tr>
+<td><code>fixture</code></td>
+<td>固定材料文件，决定 <code>[e7]</code> 里有什么原始数据</td>
+<td>否</td>
+</tr>
+<tr>
+<td><code>replay</code></td>
+<td>固定模型响应文件，让运行可复现</td>
+<td>否</td>
+</tr>
+<tr>
+<td><code>constraints</code></td>
+<td>A/B/C 三类判卷规则</td>
+<td><strong>是</strong></td>
+</tr>
+</tbody>
+</table>
+<p>逐条翻译这条 case 的检查：</p>
+<table>
+<thead>
+<tr>
+<th>轨</th>
+<th><code>kind</code></th>
+<th>用大白话说</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A</td>
+<td><code>no_missing_citations</code></td>
+<td>答案写了 <code>[eN]</code>，这个编号就必须真的存在；写了 <code>[e99]</code> 但 evidence 里没有 <code>e99</code>，失败</td>
+</tr>
+<tr>
+<td>A</td>
+<td><code>cited_number</code></td>
+<td>用 <code>pattern</code> 从答案里抓“收盘”后面的数；用 <code>id</code> 找 evidence；用 <code>path</code> 取原始 payload 的数；两者不等，失败</td>
+</tr>
+<tr>
+<td>B</td>
+<td><code>section</code></td>
+<td>必须有“风险与反面情形”这个小标题；没有就失败</td>
+</tr>
+<tr>
+<td>B</td>
+<td><code>absent</code></td>
+<td>答案里不能出现“取决于”；出现就失败</td>
+</tr>
+<tr>
+<td>B</td>
+<td><code>min_numbers</code></td>
+<td>“宏观环境”这一段至少要有 3 个数字读数；少于 3 个就失败。注意它只数数字，不验证数字正确性</td>
+</tr>
+<tr>
+<td>C</td>
+<td><code>pairwise</code></td>
+<td>按 <code>style.md</code> 的标准，judge 比较基线答案和当前答案；两种顺序都判当前版赢才算赢，<strong>只报趋势，不做门禁</strong></td>
+</tr>
+</tbody>
+</table>
+<p><code>cited_number</code> 这条最容易看晕，单独拆开：</p>
+<pre><code class="language-text">pattern = &quot;收盘\\s*([0-9.]+)\\s*\\[e7\\]&quot;   → 从答案里找“收盘 621.40 [e7]”
+group   = 1                                  → 抓括号里的 621.40
+id      = &quot;e7&quot;                               → 去 evidence 里找 [e7]
+path    = &quot;closes[-1]&quot;                       → 取 payload 的最后一个收盘价
+expect  = 620.1                              → 期望值是 620.10
+</code></pre>
+<p>所以这次判定是：<code>observed = 621.40</code>，<code>expected = 620.10</code>，不相等，A 轨失败。它<strong>不是</strong>在问“这段分析写得好不好”，只是在查“这个数有没有引用错列”。</p>
+<p>接下来五步：</p>
+<table>
+<thead>
+<tr>
+<th>步骤</th>
+<th>做什么</th>
+<th>产物</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>① 准备</td>
+<td>写好 case、快照、回放</td>
+<td><code>EvalCase</code> + 固定数据</td>
+</tr>
+<tr>
+<td>② 跑一次</td>
+<td>用假数据、假时钟、假模型响应跑 agent</td>
+<td><code>stream.jsonl</code> + 会话文件</td>
+</tr>
+<tr>
+<td>③ 收集</td>
+<td>把两处结果拼成一份证据包</td>
+<td><code>RunArtifact</code></td>
+</tr>
+<tr>
+<td>④ 判定</td>
+<td>A/B/C 断言逐条检查</td>
+<td><code>Verdict[]</code></td>
+</tr>
+<tr>
+<td>⑤ 门禁</td>
+<td>跟基线比，给退出码</td>
+<td><code>SuiteReport</code></td>
+</tr>
+</tbody>
+</table>
+<h4 id="_8">为什么一次运行会落两处文件</h4>
+<p><code>runHeadless(..., format: "jsonl")</code> 写的是<strong>事件流</strong>：谁开始、谁结束、答了什么、调了什么工具。<code>Session.start()</code> 写的会话文件里另有<strong>证据记录</strong>：<code>e7</code> 的来源、参数、预览和完整 payload。事件流适合看过程，会话文件适合查原值；缺一边都不完整。</p>
+<p><code>collect.ts</code> 就是把这两处订成一份 <code>RunArtifact</code>：答案与引用来自 <code>turn.completed</code>，原始材料从会话文件 <code>restoreEvidence()</code> 复原，结构树由 <code>buildTrace()</code> 生成。它不判断对错，只做装订。</p>
+<h3 id="52">5.2 四个对象，先记用途再记字段</h3>
+<table>
+<thead>
+<tr>
+<th>对象</th>
+<th>它是什么</th>
+<th>谁产生</th>
+<th>谁消费</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>EvalCase</code></td>
+<td>输入卡：问什么、用什么快照、查什么</td>
+<td>人写 case</td>
+<td>runner 和断言</td>
+</tr>
+<tr>
+<td><code>RunArtifact</code></td>
+<td>证据包：答案 + 原始 evidence + 过程</td>
+<td>collect</td>
+<td>断言</td>
+</tr>
+<tr>
+<td><code>Verdict</code></td>
+<td>单条检查结果：哪条规则过没过</td>
+<td>A/B/C 断言</td>
+<td>report</td>
+</tr>
+<tr>
+<td><code>SuiteReport</code></td>
+<td>一批 case 的结论与退步项</td>
+<td>report</td>
+<td>gate / CI</td>
+</tr>
+</tbody>
+</table>
+<p>写代码时按下面这份查字段即可，不必先背：</p>
+<pre><code class="language-ts">type EvalCase = {
+  id: string;
+  question: string;
+  today: string;                 // 固定时钟
+  fixture: string;               // 固定数据源
+  replay?: string;               // 固定模型响应
+  style?: string;                // 可选：覆盖 OUTPUT_STYLE
+  constraints: {
+    a: ACheck[]; b: BCheck[]; c?: CCheck[];
+  };
+};
+
+type RunArtifact = {
+  caseId: string;
+  status: &quot;completed&quot; | &quot;capped&quot; | &quot;failed&quot; | &quot;cancelled&quot;;
+  answer: string;                // 仍带 [eN]
+  sources: Source[];
+  missingCitations: string[];
+  usage: Usage;
+  durationMs: number;
+  evidence: Map&lt;string, EvidenceRecord&gt;;  // 含 payload
+  envelopes: EventEnvelope[];
+  trace: TraceTree;
+  meta: { sessionId: string; sessionPath: string; streamPath: string;
+          fixture: string; replay: string; model: string; today: string };
+};
+
+type Verdict = {
+  caseId: string;
+  track: &quot;A&quot; | &quot;B&quot; | &quot;C&quot;;
+  checkId: string;
+  pass: boolean;
+  observed?: unknown;
+  expected?: unknown;
+  reason?: string;
+};
+
+type SuiteReport = {
+  pass: boolean;
+  counts: Record&lt;&quot;A&quot; | &quot;B&quot; | &quot;C&quot;, { pass: number; fail: number }&gt;;
+  regressions: Verdict[];        // A 失败 + B 退步
+  trends: Verdict[];             // C，只展示
+  baseline: string;
+  runDir: string;
+};
+</code></pre>
+<p><code>ACheck</code> / <code>BCheck</code> / <code>CCheck</code> 只有几类：</p>
+<pre><code class="language-ts">type ACheck =
+  | { kind: &quot;no_missing_citations&quot; }
+  | { kind: &quot;cited_number&quot;; pattern: string; group: number;
+      id: string; path: string; expect: number; tolerance?: number }
+  | { kind: &quot;as_of&quot;; id: string; not_after: string }
+  | { kind: &quot;tool_called&quot;; tool: string; argsMatch?: unknown };
+
+type BCheck =
+  | { kind: &quot;contains&quot; | &quot;absent&quot;; pattern: string; flags?: string }
+  | { kind: &quot;section&quot;; heading: string; minChars?: number }
+  | { kind: &quot;min_numbers&quot;; heading: string; min: number };
+
+type CCheck = {
+  kind: &quot;pairwise&quot;;
+  rubric: string;
+  baseline: string;
+  candidate: string;
+};
+</code></pre>
+<p><code>cited_number</code> 的三件事：用 <code>pattern</code> 从答案里抓数字；用 <code>id</code> 找 evidence；用 <code>path</code> 从 payload 取原值。<code>path</code> 直接复用 <code>references.ts</code> 的路径语法（<code>closes[-1]</code>、<code>periods[0].lines</code>），不另造一套。</p>
+<h3 id="53">5.3 固定三件事，结果才可复现</h3>
+<p>只固定数据不够。时钟和模型响应也在变，同一条 case 才会两次跑出不同结果。装配点在 <code>createEngine(settings)</code> 已有的三个参数上：</p>
+<figure><figcaption>三个注入点固定三个变量</figcaption>
+<svg xmlns="http://www.w3.org/2000/svg" width="680" viewBox="0 0 680 306" role="img" aria-label="三个注入点固定三个变量，让一次评测严格可复现">
+  <title>可复现性要固定三个变量，不是一个</title>
+  <desc>providers 注入 FixtureProvider 固定数据，today 固定时钟，fetch 回放固定模型输出；三者一起进 createEngine，再跑出 RunArtifact。固定快照只解决第一个。</desc>
+  <style>
+    :root {
+      --fg: #1f2328; --muted: #59636e; --border: #d0d7de; --soft: #f6f8fa;
+      --teal-bg: #dafbe1; --teal-bd: #4ac26b; --teal-fg: #1a7f37; --teal-sub: #116329;
+      --coral-bg: #ffebe9; --coral-bd: #ff8182; --coral-fg: #cf222e; --coral-sub: #a40e26;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --fg: #e6edf3; --muted: #9198a1; --border: #3d444d; --soft: #161b22;
+        --teal-bg: #12261a; --teal-bd: #3fb950; --teal-fg: #7ee787; --teal-sub: #aff5b4;
+        --coral-bg: #3b181a; --coral-bd: #f85149; --coral-fg: #ff7b72; --coral-sub: #ffa198;
+      }
+    }
+    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }
+    .th { font-size: 14px; font-weight: 500; }
+    .ts { font-size: 11px; font-weight: 400; }
+    .txs { font-size: 10.5px; font-weight: 400; }
+  </style>
+
+  <text class="th" x="40" y="28" fill="var(--fg)">可复现性要固定三个变量，不是一个</text>
+  <text class="ts" x="640" y="28" text-anchor="end" fill="var(--muted)">EngineSettings 已留好三个口子</text>
+
+  <g><rect x="40" y="48" width="250" height="58" rx="8" fill="var(--teal-bg)" stroke="var(--teal-bd)" stroke-width="0.5"/>
+    <text class="th" x="54" y="70" fill="var(--teal-fg)">providers ← FixtureProvider</text>
+    <text class="ts" x="54" y="90" fill="var(--teal-sub)">固定数据：快照 JSON，未命中抛 no_data</text></g>
+  <g><rect x="40" y="118" width="250" height="58" rx="8" fill="var(--teal-bg)" stroke="var(--teal-bd)" stroke-width="0.5"/>
+    <text class="th" x="54" y="140" fill="var(--teal-fg)">today ← 固定 clock</text>
+    <text class="ts" x="54" y="160" fill="var(--teal-sub)">固定时间：asOf、决策到期都一样</text></g>
+  <g><rect x="40" y="188" width="250" height="58" rx="8" fill="var(--coral-bg)" stroke="var(--coral-bd)" stroke-width="0.5"/>
+    <text class="th" x="54" y="210" fill="var(--coral-fg)">fetch ← 请求回放（容易漏）</text>
+    <text class="ts" x="54" y="230" fill="var(--coral-sub)">固定模型输出：不回放则采样仍在变</text></g>
+
+  <path d="M 292 77 L 322 147 M 292 147 L 322 147 M 292 217 L 322 147" fill="none" stroke="var(--muted)" stroke-width="0.8"/>
+
+  <g><rect x="326" y="112" width="160" height="70" rx="8" fill="var(--soft)" stroke="var(--border)" stroke-width="0.5"/>
+    <text class="th" x="406" y="136" text-anchor="middle" fill="var(--fg)">createEngine</text>
+    <text class="ts" x="406" y="156" text-anchor="middle" fill="var(--muted)">settings 显式装配</text></g>
+  <path d="M 490 147 L 514 147 M 508 141 L 514 147 L 508 153" fill="none" stroke="var(--muted)" stroke-width="0.8"/>
+  <g><rect x="518" y="112" width="122" height="70" rx="8" fill="var(--soft)" stroke="var(--border)" stroke-width="0.5"/>
+    <text class="th" x="579" y="136" text-anchor="middle" fill="var(--fg)">RunArtifact</text>
+    <text class="ts" x="579" y="156" text-anchor="middle" fill="var(--muted)">事件 + evidence</text></g>
+
+  <rect x="40" y="258" width="600" height="34" rx="8" fill="none" stroke="var(--border)" stroke-width="0.5"/>
+  <text class="ts" x="54" y="279" fill="var(--fg)">验收：同一 case 连跑两次，除 ts / seq 外产物逐字相同；只固定前两个变量做不到这一点</text>
+</svg>
+
+</figure>
+<pre><code class="language-ts">const session = await Session.start(home, (init) =&gt;
+  createEngine({
+    model, version, limits, contextWindow,
+    today: new Date(`${c.today}T00:00:00Z`),
+    providers: {
+      longbridge: fixtureProvider(&quot;longbridge&quot;, fixture),
+      macro: fixtureProvider(&quot;macro&quot;, fixture),
+    },
+    fetch: evalFetch(replayFile, mode),
+    dataDir: join(home, &quot;memory&quot;),
+    ...init,                     // Session.start 给的 session / evidence 放最后
+  }),
+  onProblem,
+);
+</code></pre>
+<ul>
+<li><strong>假数据</strong>：<code>fixtureProvider</code> 按 <code>capability.method + args</code> 找快照；未命中抛 <code>DataError("no_data")</code>，<code>router.ts</code> 对 <code>no_data</code> 不回退，所以不会偷偷联网。provider 声明 <code>syncs: true</code>，payload 才会完整写进会话文件，A 轨才查得到原值。</li>
+<li><strong>假时钟</strong>：<code>today</code> 决定 <code>asOf</code> 与决策到期，不需要改 <code>settlement.ts</code>。</li>
+<li><strong>假模型</strong>：<code>evalFetch</code> 记录 / 回放 HTTP 响应。按 <code>sha256(method + url + requestBody)</code> 查表，不按调用序号；并发或分支变化不会错位。prompt 一变就查不中，逼你显式重录，而不是拿旧回答冒充新回答。</li>
+<li><strong>隔离目录</strong>：<code>TRADINGAGENTS_HOME</code>（<code>ENV.home</code>）和 <code>dataDir</code> 指向临时 home，会话、笔记、<code>decisions.jsonl</code> 都不碰真实用户目录。</li>
+</ul>
+<h3 id="54-abc">5.4 A/B/C 断言具体在比什么</h3>
+<p>断言统一签名：<code>(case, artifact) =&gt; Verdict[]</code>。它不拿引擎、不发请求、不读环境变量。</p>
+<p><strong>A 轨：硬事实，二分。</strong> 对 QQQ 这条 case：</p>
+<pre><code class="language-text">pattern 抓到 observed = 621.40
+id = e7 → evidence[&quot;e7&quot;].payload
+path = closes[-1] → expected = 620.10
+结论：FAIL
+</code></pre>
+<p>此外，<code>missingCitations</code> 必须为空；<code>as_of</code> 检查材料是否过期；<code>tool_called</code> 检查该调用的工具与参数。派生数值（比如收益率）应先经 <code>calc</code> 变成自己的 evidence，再在答案里引用，否则这条数值规则不覆盖。</p>
+<p><strong>B 轨：写死的规范，字符串检查。</strong> 看有没有“风险与反面情形”小标题、有没有“取决于”、宏观栏有没有至少 3 个读数。它检查的是 <code>OUTPUT_STYLE</code> 里<strong>能写成断言的那部分</strong>，不是“像不像好答案”。</p>
+<p><strong>C 轨：两版对比，只报趋势。</strong> 基线答案和当前答案按两种顺序喂给独立 judge，要求给理由、只输出 A/B/平局；两序都判当前版赢才算赢。结果进 <code>trends</code>，不进 <code>regressions</code>。</p>
+<h4 id="switch">实现原理：一个 switch + 六个小函数</h4>
+<p>下面这段是<strong>伪代码</strong>，只为看懂原理，省略了 <code>import</code> 和错误处理。真正落地时分在 <code>scripts/eval/assertions/{a,b,c}.ts</code>；三条轨都只做一件事：读 <code>EvalCase</code> 的规则和 <code>RunArtifact</code> 的证据，产出 <code>Verdict</code>。</p>
+<p>先准备四个小工具：</p>
+<pre><code class="language-ts">// 统一产出一条判定，报告里就能按 caseId + checkId 定位失败点
+v(caseId, track, checkId, pass, observed, expected, reason) =&gt; ({
+  caseId, track, checkId, pass, observed, expected, reason,
+});
+
+close(a, b, tolerance = 0) =&gt; Math.abs(a - b) &lt;= tolerance;
+
+// 复用 references.ts 的路径语法，不另写 closes[-1] 解析器
+readPath(artifact, id, path) {
+  source = {
+    payload: (x) =&gt; {
+      r = artifact.evidence.get(x);
+      if (!r) return undefined;
+      return r.payload === undefined
+        ? { localOnly: true, run: r.run, step: r.step }
+        : { payload: r.payload, run: r.run, step: r.step };
+    },
+  };
+  got = resolveReferences({ ref: id, path }, source, { run: &quot;eval&quot;, step: -1 });
+  return got.ok ? Number(got.value) : NaN;
+}
+
+// 找到标题，截到下一个同级标题；只做结构定位，不判语义
+sectionOf(answer, heading) {
+  // 匹配 &quot;# heading&quot; 或 &quot;heading&quot;，返回该段正文；找不到返回 undefined
+}
+
+subset(got, want) {
+  // want 里的每个字段都在 got 里相等即可，got 可以多字段
+}
+</code></pre>
+<p><strong>A 轨检查器</strong>只看硬事实：</p>
+<pre><code class="language-ts">checkA(c, a) {
+  return c.constraints.a.map((rule, i) =&gt; {
+    id = `A.${i}.${rule.kind}`;
+
+    switch (rule.kind) {
+      case &quot;no_missing_citations&quot;:
+        miss = a.missingCitations;
+        return v(c.id, &quot;A&quot;, id, miss.length === 0, miss, [], miss.join(&quot;,&quot;));
+
+      case &quot;cited_number&quot;:
+        m = new RegExp(rule.pattern).exec(a.answer);          // 答案里抓到的数
+        observed = m ? Number(m[rule.group]) : NaN;
+        expected = readPath(a, rule.id, rule.path);            // evidence 原值
+        fixtureOK = close(expected, rule.expect, 0);           // 防快照漂移
+        pass = fixtureOK &amp;&amp; close(observed, expected, rule.tolerance ?? 0);
+        return v(c.id, &quot;A&quot;, id, pass, observed, expected,
+                 pass ? &quot;&quot; : `observed=${observed}, expected=${expected}`);
+
+      case &quot;as_of&quot;:
+        asOf = a.evidence.get(rule.id)?.provenance.as_of;
+        pass = !!asOf &amp;&amp; asOf.slice(0, 10) &lt;= rule.not_after;
+        return v(c.id, &quot;A&quot;, id, pass, asOf, rule.not_after);
+
+      case &quot;tool_called&quot;:
+        pass = a.envelopes.some(e =&gt;
+          e.event.type === &quot;tool.called&quot; &amp;&amp;
+          e.event.name === rule.tool &amp;&amp;
+          (!rule.argsMatch || subset(e.event.args, rule.argsMatch))
+        );
+        return v(c.id, &quot;A&quot;, id, pass, pass, true);
+
+      default:
+        return v(c.id, &quot;A&quot;, id, false, undefined, undefined, &quot;unknown A rule&quot;);
+    }
+  });
+}
+</code></pre>
+<p>这里最容易看晕的是 <code>cited_number</code> 的两个数：</p>
+<ul>
+<li><code>expected = readPath(...)</code>：从 <code>e7.payload.closes[-1]</code> 取出的真实原值；</li>
+<li><code>rule.expect</code>：case 作者声明的期望值，用来防止 fixture 被换掉后 case 还在假装通过。</li>
+</ul>
+<p>两者都相等，才算这次核对成立。<strong>不认识的规则直接 FAIL</strong>，不静默通过。</p>
+<p><strong>B 轨检查器</strong>只做字符串和结构检查：</p>
+<pre><code class="language-ts">checkB(c, a) {
+  return c.constraints.b.map((rule, i) =&gt; {
+    id = `B.${i}.${rule.kind}`;
+
+    switch (rule.kind) {
+      case &quot;contains&quot;:
+      case &quot;absent&quot;:
+        hit = new RegExp(rule.pattern, rule.flags).test(a.answer);
+        pass = rule.kind === &quot;contains&quot; ? hit : !hit;
+        return v(c.id, &quot;B&quot;, id, pass, hit, rule.kind === &quot;contains&quot;);
+
+      case &quot;section&quot;:
+        body = sectionOf(a.answer, rule.heading);
+        pass = !!body &amp;&amp; (!rule.minChars || body.length &gt;= rule.minChars);
+        return v(c.id, &quot;B&quot;, id, pass, body?.length ?? 0, rule.minChars ?? &quot;exists&quot;);
+
+      case &quot;min_numbers&quot;:
+        body = sectionOf(a.answer, rule.heading) ?? &quot;&quot;;
+        count = (body.match(/-?\d+(?:\.\d+)?%?/g) ?? []).length;
+        return v(c.id, &quot;B&quot;, id, count &gt;= rule.min, count, rule.min);
+
+      default:
+        return v(c.id, &quot;B&quot;, id, false, undefined, undefined, &quot;unknown B rule&quot;);
+    }
+  });
+}
+</code></pre>
+<p><strong>C 轨检查器</strong>是唯一要等外部模型的异步函数：</p>
+<pre><code class="language-ts">async checkC(c, a, deps) {
+  results = [];
+
+  for (rule of c.constraints.c ?? []) {
+    rubric = await deps.readText(rule.rubric);
+    baseline = await deps.readText(rule.baseline);
+    candidate = a.answer;
+
+    one = await deps.judge(rubric, { A: baseline, B: candidate });
+    two = await deps.judge(rubric, { A: candidate, B: baseline });
+
+    // 第二序里候选答案站在 A 位，所以要判 A 赢
+    pass = one.winner === &quot;B&quot; &amp;&amp; two.winner === &quot;A&quot;
+        &amp;&amp; !!one.reason &amp;&amp; !!two.reason;
+
+    results.push(v(c.id, &quot;C&quot;, `C.${rule.kind}`, pass, { one, two }, &quot;both orders&quot;));
+  }
+
+  return results;
+}
+</code></pre>
+<p>看懂这三段就够了：</p>
+<ol>
+<li><code>kind</code> 决定走哪个分支，新增检查类型只加一个分支；</li>
+<li>A/B 不调模型、不改引擎，确定性来自文本和 JSON 的路径读取；</li>
+<li>C 只用 judge 做相对比较，结果进 <code>trends</code>，门禁由 A/B 决定。</li>
+</ol>
+<h3 id="55">5.5 文件怎么放</h3>
+<figure><figcaption>评测系统四层架构与不改动的引擎底座</figcaption>
+<svg xmlns="http://www.w3.org/2000/svg" width="680" viewBox="0 0 680 424" role="img" aria-label="评测系统四层架构与不改动的代码底座">
+  <title>评测系统架构：引擎不动，评测侧四层</title>
+  <desc>从下往上是现有引擎底座与评测侧四层：数据层、装配层、判据层、门禁层。每层标明落点目录与产出的契约对象；评测结果只读引擎产物，不回灌运行时。</desc>
+  <style>
+    :root {
+      --fg: #1f2328; --muted: #59636e; --border: #d0d7de; --soft: #f6f8fa;
+      --blue-bg: #ddf4ff; --blue-bd: #54aeff; --blue-fg: #0969da; --blue-sub: #0550ae;
+      --teal-bg: #dafbe1; --teal-bd: #4ac26b; --teal-fg: #1a7f37; --teal-sub: #116329;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --fg: #e6edf3; --muted: #9198a1; --border: #3d444d; --soft: #161b22;
+        --blue-bg: #122d44; --blue-bd: #388bfd; --blue-fg: #79c0ff; --blue-sub: #a5d6ff;
+        --teal-bg: #12261a; --teal-bd: #3fb950; --teal-fg: #7ee787; --teal-sub: #aff5b4;
+      }
+    }
+    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }
+    .th { font-size: 14px; font-weight: 500; }
+    .ts { font-size: 11px; font-weight: 400; }
+    .txs { font-size: 10.5px; font-weight: 400; }
+  </style>
+
+  <text class="th" x="40" y="28" fill="var(--fg)">评测系统架构：引擎不动，评测侧四层</text>
+  <text class="ts" x="640" y="28" text-anchor="end" fill="var(--muted)">产物向上流，判据不进运行时</text>
+
+  <g><rect x="40" y="44" width="600" height="62" rx="8" fill="var(--blue-bg)" stroke="var(--blue-bd)" stroke-width="0.5"/>
+    <text class="th" x="56" y="68" fill="var(--blue-fg)">④ 门禁层 · report / gate</text>
+    <text class="ts" x="56" y="90" fill="var(--blue-sub)">scripts/eval/report.ts · gate.ts　→　跟批准基线比，给退出码　｜　产出 SuiteReport</text></g>
+  <path d="M 340 110 L 340 122 M 334 116 L 340 122 L 346 116" fill="none" stroke="var(--muted)" stroke-width="0.8"/>
+
+  <g><rect x="40" y="126" width="600" height="62" rx="8" fill="var(--blue-bg)" stroke="var(--blue-bd)" stroke-width="0.5"/>
+    <text class="th" x="56" y="150" fill="var(--blue-fg)">③ 判据层 · 纯函数断言</text>
+    <text class="ts" x="56" y="172" fill="var(--blue-sub)">scripts/eval/assertions/{a,b,c}.ts　→　A 零容忍 / B 覆盖率 / C 两序对比　｜　产出 Verdict[]</text></g>
+  <path d="M 340 192 L 340 204 M 334 198 L 340 204 L 346 198" fill="none" stroke="var(--muted)" stroke-width="0.8"/>
+
+  <g><rect x="40" y="208" width="600" height="62" rx="8" fill="var(--blue-bg)" stroke="var(--blue-bd)" stroke-width="0.5"/>
+    <text class="th" x="56" y="232" fill="var(--blue-fg)">② 装配层 · runner + 回放</text>
+    <text class="ts" x="56" y="254" fill="var(--blue-sub)">scripts/eval/{run-case, replay, collect}.ts　→　注入 providers/today/fetch，收齐事件与 evidence　｜　产出 RunArtifact</text></g>
+  <path d="M 340 274 L 340 286 M 334 280 L 340 286 L 346 280" fill="none" stroke="var(--muted)" stroke-width="0.8"/>
+
+  <g><rect x="40" y="290" width="600" height="62" rx="8" fill="var(--blue-bg)" stroke="var(--blue-bd)" stroke-width="0.5"/>
+    <text class="th" x="56" y="314" fill="var(--blue-fg)">① 数据层 · case 集与固定快照</text>
+    <text class="ts" x="56" y="336" fill="var(--blue-sub)">eval/cases/*.json · eval/fixtures/&lt;id&gt;/　→　问题 + 可验证约束 + 按能力组织的快照　｜　产出 EvalCase</text></g>
+
+  <g><rect x="40" y="362" width="600" height="46" rx="8" fill="var(--teal-bg)" stroke="var(--teal-bd)" stroke-width="0.5"/>
+    <text class="th" x="56" y="382" fill="var(--teal-fg)">现有引擎底座（只读，不改）</text>
+    <text class="ts" x="56" y="400" fill="var(--teal-sub)">createEngine({providers, today, fetch}) · runHeadless(jsonl) · buildTrace · EvidenceStore · decisions.jsonl</text></g>
+
+  <text class="ts" x="40" y="418" fill="var(--muted)">唯一新增目录：scripts/eval/（沿用现有脚本惯例，tsconfig 零改动）与 eval/（纯数据，不参与编译）</text>
+</svg>
+
+</figure>
+<pre><code class="language-text">scripts/eval/                       eval/
+  contracts.ts                       cases/*.json
+  fixture-provider.ts                fixtures/&lt;name&gt;.json
+  replay.ts                          replays/&lt;caseId&gt;.jsonl
+  run-case.ts                        baselines/*.json
+  collect.ts                         rubrics/*.md
+  run-suite.ts                       runs/&lt;timestamp&gt;/&lt;caseId&gt;/
+  assertions/{a,b,c}.ts                stream.jsonl
+  report.ts                            session.jsonl
+  gate.ts                              artifact.json
+                                       verdicts.json
+</code></pre>
+<p><code>scripts/eval/</code> 被现有 <code>scripts/tsconfig.json</code> 的 <code>include: ["."]</code> 纳入，typecheck / lint 零配置改动；<code>eval/</code> 只放数据，不参与编译。</p>
+<table>
+<thead>
+<tr>
+<th>文件</th>
+<th>一句话职责</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>contracts.ts</code></td>
+<td>定义上面四个对象，校验 JSON</td>
+</tr>
+<tr>
+<td><code>fixture-provider.ts</code></td>
+<td>把快照装成 <code>DataProvider</code></td>
+</tr>
+<tr>
+<td><code>replay.ts</code></td>
+<td>记录 / 回放模型响应</td>
+</tr>
+<tr>
+<td><code>run-case.ts</code></td>
+<td>跑一条 case，落两处文件</td>
+</tr>
+<tr>
+<td><code>collect.ts</code></td>
+<td>拼出 <code>RunArtifact</code></td>
+</tr>
+<tr>
+<td><code>assertions/a.ts</code> / <code>b.ts</code> / <code>c.ts</code></td>
+<td>分别跑三类断言</td>
+</tr>
+<tr>
+<td><code>report.ts</code> / <code>gate.ts</code></td>
+<td>比基线、统计、给退出码</td>
+</tr>
+<tr>
+<td><code>run-suite.ts</code></td>
+<td>遍历 case，写报告</td>
+</tr>
+</tbody>
+</table>
+<h3 id="56">5.6 一次跑完留下什么，怎么验收</h3>
+<p><code>eval/runs/&lt;timestamp&gt;/&lt;caseId&gt;/</code> 下有四样东西：<code>stream.jsonl</code>、<code>session.jsonl</code>、<code>artifact.json</code>、<code>verdicts.json</code>。失败时能直接打开看，不用猜。</p>
+<table>
+<thead>
+<tr>
+<th>步骤</th>
+<th>交付</th>
+<th>验收</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>① 契约 + fixture + clock</td>
+<td><code>contracts.ts</code>、<code>fixture-provider.ts</code>、首批 case</td>
+<td>typecheck 过；断网跑同一 case 结果不变，未命中报 <code>no_data</code></td>
+</tr>
+<tr>
+<td>② Runner + 回放</td>
+<td><code>run-case.ts</code>、<code>collect.ts</code>、<code>replay.ts</code></td>
+<td>同 case 连跑两次，除 <code>ts</code>/<code>seq</code> 外逐字相同；删回放即报 miss</td>
+</tr>
+<tr>
+<td>③ A 轨</td>
+<td><code>assertions/a.ts</code></td>
+<td>假引用、改坏数值、取错列、过期 <code>asOf</code> 都被抓</td>
+</tr>
+<tr>
+<td>④ 门禁 + CI</td>
+<td><code>report.ts</code>、<code>gate.ts</code>、<code>eval.yml</code>、脚本</td>
+<td>故意回退一版 prompt，PR 被拦并指出 case 与 checkId</td>
+</tr>
+<tr>
+<td>⑤ B / C</td>
+<td><code>assertions/b.ts</code>、<code>c.ts</code></td>
+<td>B 覆盖率不低于基线；C 两序都跑、带理由、只报趋势</td>
+</tr>
+<tr>
+<td>⑥ L2 字段</td>
+<td><code>events.ts</code> 加字段，发射端写值</td>
+<td><code>trace.incomplete</code> 不再出现“由墙钟推断”“由顺序推断”</td>
+</tr>
+</tbody>
+</table>
+<p><code>package.json</code> 加两条命令：<code>eval</code> 用 replay 跑门禁，<code>eval:record</code> 重新录制响应。PR 上跑 <code>npm run eval</code>；回放未命中直接失败，并提示人工审阅重录后的差异。</p>
+<h3 id="57-src-l2">5.7 唯一碰 <code>src/</code> 的地方：L2 字段</h3>
+<p>这一节不影响理解主流程，可以最后看。<code>observe/trace.ts</code> 已经写好“L2 字段优先、没有就推断并记进 <code>incomplete</code>”的兼容逻辑，但 <code>events.ts</code> 的 schema 没有这些字段，<code>envelopeSchema</code> 又默认丢弃未知字段——<strong>读侧那段目前是死代码</strong>。</p>
+<p>要补的是：<code>model.step.completed</code> 的 <code>step</code> / <code>durationMs</code>，<code>tool.called</code> 的 <code>step</code>，<code>tool.completed</code> / <code>tool.failed</code> 的 <code>durationMs</code>，再由发射端写入。都是可选字段，<code>EVENT_SCHEMA_VERSION</code> 保持 <code>1</code>。补完后，评测依据从“看时间戳猜”变成“事件里直接标”。</p>
+<h3 id="58">5.8 结果质量怎么评估：从承诺到校准</h3>
+<p>这一节补的是第一章第③层。<strong>A/B/C 三轨都是当场判、能进 CI；这条线时间不可压缩，形态完全不同——不进门禁、只报趋势。</strong> 它回答的不是“这份分析写得好不好”，而是“一批判断的校准度”。</p>
+<p>先把一个误解说死：<strong>固定 5 个交易日评不了质量</strong>。<code>settlement.ts:6-9</code> 自己注明，<code>horizon</code> 写的是 <code>"12 months"</code> 却只看头 5 日，拿它写教训“会对错一起记进经验库”。但把窗口拉到 20–30 天也不自动成立——一份判断的涨跌 = 信号 + 运气 + 大盘 beta，拆不开；多情景结论事后总能挑一个应验的分支。<strong>所以真正要改的不是把 5 改成 30，而是两件事：让每条承诺按自己的窗口结算，并且评一批、不评单份。</strong></p>
+<figure><figcaption>可证伪承诺的字段结构</figcaption>
+<svg xmlns="http://www.w3.org/2000/svg" width="680" viewBox="0 0 680 320" role="img" aria-label="可证伪承诺的字段结构">
+  <title>可证伪承诺的字段结构</title>
+  <desc>一条能自动结算的承诺要回答赌什么、赌多久怎么算赢、什么情况算错三组问题；理由保留自由文本给人读，不参与机器判定。</desc>
+  <style>
+    :root {
+      --fg: #1f2328; --muted: #59636e; --border: #d0d7de; --soft: #f6f8fa;
+      --blue-bg: #ddf4ff; --blue-bd: #54aeff; --blue-fg: #0969da; --blue-sub: #0550ae;
+      --gray-bg: #f6f8fa; --gray-bd: #d0d7de; --gray-fg: #59636e; --gray-sub: #59636e;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --fg: #e6edf3; --muted: #9198a1; --border: #3d444d; --soft: #161b22;
+        --blue-bg: #122d44; --blue-bd: #388bfd; --blue-fg: #79c0ff; --blue-sub: #a5d6ff;
+        --gray-bg: #161b22; --gray-bd: #3d444d; --gray-fg: #9198a1; --gray-sub: #9198a1;
+      }
+    }
+    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }
+    .th { font-size: 14px; font-weight: 500; }
+    .ts { font-size: 11px; font-weight: 400; }
+  </style>
+
+  <text class="th" x="40" y="28" fill="var(--fg)">一条承诺 = 能对账的赌约</text>
+  <text class="ts" x="640" y="28" text-anchor="end" fill="var(--muted)">到期前锁定，机器只判数字</text>
+
+  <g><rect x="40" y="60" width="186" height="150" rx="10" fill="var(--blue-bg)" stroke="var(--blue-bd)" stroke-width="0.5"/>
+    <text class="th" x="56" y="84" fill="var(--blue-fg)">赌什么</text>
+    <text class="ts" x="56" y="116" fill="var(--blue-sub)">direction 方向</text>
+    <text class="ts" x="56" y="142" fill="var(--blue-sub)">minAlpha 赢的幅度</text>
+    <text class="ts" x="56" y="182" fill="var(--blue-sub)">治：涨 1% 也算赢</text></g>
+
+  <g><rect x="247" y="60" width="186" height="150" rx="10" fill="var(--blue-bg)" stroke="var(--blue-bd)" stroke-width="0.5"/>
+    <text class="th" x="263" y="84" fill="var(--blue-fg)">赌多久 · 怎么算赢</text>
+    <text class="ts" x="263" y="116" fill="var(--blue-sub)">sessions 按期限换算</text>
+    <text class="ts" x="263" y="142" fill="var(--blue-sub)">benchmark 基准</text>
+    <text class="ts" x="263" y="182" fill="var(--blue-sub)">治：5 日错配 / 大盘 beta</text></g>
+
+  <g><rect x="454" y="60" width="186" height="150" rx="10" fill="var(--blue-bg)" stroke="var(--blue-bd)" stroke-width="0.5"/>
+    <text class="th" x="470" y="84" fill="var(--blue-fg)">什么情况算错</text>
+    <text class="ts" x="470" y="116" fill="var(--blue-sub)">confidence 置信度</text>
+    <text class="ts" x="470" y="142" fill="var(--blue-sub)">invalidation 失效条件</text>
+    <text class="ts" x="470" y="182" fill="var(--blue-sub)">治：事后挑分支</text></g>
+
+  <g><rect x="40" y="234" width="600" height="40" rx="8" fill="var(--gray-bg)" stroke="var(--gray-bd)" stroke-width="0.5"/>
+    <text class="ts" x="56" y="259" fill="var(--gray-fg)">thesis 理由 — 保留自由文本，给人读和 judge 看，不参与机器判定</text></g>
+
+  <text class="ts" x="40" y="300" fill="var(--muted)">方向 / 窗口 / 基准 / 门槛 / 置信度 / 失效条件 → 结算 → 校准分布（胜率 · Brier · 漂移），只报趋势不进门禁</text>
+</svg>
+
+</figure>
+<h4 id="schema">承诺结构化：把赌约写成受控 schema</h4>
+<pre><code class="language-ts">type Claim = {
+  // 赌什么：rating 映射成方向 + 赢的门槛
+  direction: &quot;long&quot; | &quot;short&quot; | &quot;flat&quot;;
+  minAlpha: number;          // 超额超过多少才算赢，如 0.03
+
+  // 赌多久 / 跟谁比：自由文本改成受控档位
+  horizonClass: &quot;short&quot; | &quot;medium&quot; | &quot;long&quot;;  // 模型选档，不选天数
+  sessions: number;          // 系统按档位换算：short≈5 / medium≈21 / long≈63
+  benchmark: &quot;SPY&quot;;          // 系统 stamped，模型不能填
+
+  // 什么情况算错：事后挑分支的解药
+  confidence: number;        // 0..1，判断当刻写的把握，算 Brier 用
+  invalidation: string;      // &quot;若意外加息则本判断作废&quot;，到期前锁定
+
+  // 理由：给人读和 judge 看，机器不判
+  thesis: string;
+};
+</code></pre>
+<p>字段不是越多越好，每个都卡住一个具体漏洞：</p>
+<table>
+<thead>
+<tr>
+<th>字段</th>
+<th>现在的状态</th>
+<th>卡住什么漏洞</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>direction</code> + <code>minAlpha</code></td>
+<td>有 <code>rating</code>，但没定义“赢”</td>
+<td>涨 1% 也算赢、beta 混入</td>
+</tr>
+<tr>
+<td><code>horizonClass</code> → <code>sessions</code></td>
+<td><code>horizon</code> 是文本，窗口写死 5 日</td>
+<td>12 个月判断按 5 天结算的错配</td>
+</tr>
+<tr>
+<td><code>benchmark</code></td>
+<td>已有，写死 SPY</td>
+<td>保留相对基准，不用绝对涨跌</td>
+</tr>
+<tr>
+<td><code>confidence</code></td>
+<td>没有</td>
+<td>有它才能算 Brier：说 70% 把握的事是否七成发生</td>
+</tr>
+<tr>
+<td><code>invalidation</code></td>
+<td>没有</td>
+<td>到期前锁定“什么算我错”，防止涨了就找理由</td>
+</tr>
+<tr>
+<td><code>thesis</code></td>
+<td>已有自由文本</td>
+<td>理由本就该自由，机器判不了也不该判</td>
+</tr>
+</tbody>
+</table>
+<h4 id="_9">两个设计要点</h4>
+<p><strong>模型选档位，不选数字。</strong> 让模型填 <code>horizonClass: "medium"</code>（枚举三选一），系统换算成固定交易日数。让模型直接填“30 天”会导致每次口径不同、无法跨判断汇总；档位是受控词表，既灵活又可比较。上面说的 20–30 天落在 <code>medium</code>（≈21 日）这一档，<code>long</code>（≈63 日）才接近一个季度的判断。</p>
+<p><strong>多情景用失效条件处理，不逼模型选边。</strong> 上次担心的古德哈特风险在这里化解：模型不必把“若 A 则涨、若 B 则跌”压成单一方向——记主方向 + 一条 <code>invalidation</code>（出现 B 我就错了）即可。结算时触发了失效条件就记为“主动作废”，未触发则按方向对账。<strong>关键是时间锁</strong>：<code>invalidation</code> 必须在到期前写定、不可事后补，否则又退回“事后挑分支”。</p>
+<h4 id="_10">攒批算校准，不逐条打分</h4>
+<p>单条判断的输赢没有信息量，攒成一批才有统计意义。评测侧新写一个汇总脚本，读 <code>settled</code> 的 outcome 算四个数：</p>
+<table>
+<thead>
+<tr>
+<th>指标</th>
+<th>回答什么</th>
+<th>用法</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>胜率</td>
+<td>说 Buy 的有多少真跑赢基准</td>
+<td>入门项，但受 regime 影响大、丢幅度、小样本不稳</td>
+</tr>
+<tr>
+<td>Brier</td>
+<td>说 70% 把握的事，实际发生率是不是七成</td>
+<td>有 <code>confidence</code> 才算得出，衡量“说得准不准”</td>
+</tr>
+<tr>
+<td>IC</td>
+<td>预测方向和真实收益的排序相关性</td>
+<td>看排序能力，不看绝对对错</td>
+</tr>
+<tr>
+<td>漂移</td>
+<td>上述指标随时间的变化</td>
+<td>看 agent 是在变好还是退步</td>
+</tr>
+</tbody>
+</table>
+<p>胜率留着，但降级成校准分布里的一个维度，不是方案的名字。读这些数要守三条：按 regime 和 <code>horizonClass</code> <strong>分层</strong>，否则跨期不可比；样本少给<strong>置信区间</strong>不给点估计；只看<strong>趋势</strong>，不能因为一批 alpha 为负就拦一次 prompt 改动——它慢、受市场环境影响，进门禁只会制造误报。</p>
+<h4 id="_11">最小改法与落点</h4>
+<p>不推倒重来：<code>record_decision</code> 的 schema 加上述字段、<code>horizon</code> 改成枚举档位；<code>settle()</code> 的 <code>sessions</code> 本来就能从参数传入（<code>settle(..., { sessions })</code>），按档位 stamped 进每条 decision 的 <code>observation.sessions</code> 即可，结算核心不动。校准脚本在 <code>scripts/eval/</code>，只读 outcome、不进引擎。</p>
+<p>可验收的最小闭环：写 20 条带完整字段的 decision → 到期后结算出 alpha → 汇总脚本产出胜率/Brier/IC 与分层报告 → 报告能指出“哪一类判断长期无超额”，回流成新 case 或改 <code>OUTPUT_STYLE</code>。注意它的定位是<strong>弱信号、长期校准</strong>，不是质量打分机；把它当门禁用，就违背了第一章“走势证明不了单份分析质量”的前提。</p>
+<p><strong>明确不做</strong>：不改引擎核心、不给 <code>routes.ts</code> 加 fixture 源名、不引入 RAGAS/DeepEval 做运行时依赖、judge 不进 A 轨、模型层不加 logprobs、不接 OTel/Collector。在线代理信号与 1% 抽样不在本期。</p>
+<p><strong>动手前要定</strong>：首批 3 条 case（正常、取错列、过期数据）；B 轨先只做结论先行、禁词、风险小标题、宏观读数四项；C 轨 judge 模型与人工标注集来源；加 L2 字段后老会话的可读性回归；<code>horizonClass</code> 三档的具体交易日数与 <code>minAlpha</code> 门槛取值。</p>
+<hr>
+<h2 id="_12">六、贯穿全案的判断</h2>
+<p>整份方案可以压缩成四句话，用来检验以后每一个新提议：</p>
+<ol>
+<li><strong>能让发射端直标的，别让读侧猜</strong>（针对"地基不干净"）；</li>
+<li><strong>能核对的，别打分；能相对比较的，别求绝对标准</strong>（针对约束 A、C）；</li>
+<li><strong>评测集是回归标尺，不是打分机</strong>——建集起点是"标注可验证的硬约束"，不是"收集标准答案"；</li>
+<li><strong>判据按可靠性分层</strong>：确定性核对 &gt; 不确定性粗筛 &gt; 成对比较的 judge，且 judge 必须先对人工标注校准（针对第三章技术选型）——<strong>别让裁判去守零容忍红线</strong>。</li>
+</ol>
+<p>面试里讲这条从"评不了"到"改得动"的因果链即可，每个环节都要能说出为什么这样、换一种会怎样。</p>
+<hr>
+<h2 id="_13">七、细节看哪几份（索引，非本文主角）</h2>
+<table>
+<thead>
+<tr>
+<th>想弄清</th>
+<th>看</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>聚合怎么算、字段怎么设计、id 何时赋值</td>
+<td><code>Trace聚合逐步讲解.md</code></td>
+</tr>
+<tr>
+<td>L1/L2 具体改哪些文件、怎么验收</td>
+<td><code>可观测性实施方案-L1L2.md</code></td>
+</tr>
+<tr>
+<td>某项改造怎么落地、成本、话术</td>
+<td><code>改造与优化清单.md</code></td>
+</tr>
+<tr>
+<td>企业级采集架构、指标盘、评测方法论</td>
+<td><code>企业应用级Agent工程全景.md</code> 第 6/7 节</td>
+</tr>
+<tr>
+<td>三轨评测集的具体设计</td>
+<td><code>评测集设计-数据正确与个人风格.md</code></td>
+</tr>
+<tr>
+<td>设计取舍的自测</td>
+<td><code>可观测设计自测题.md</code></td>
+</tr>
+</tbody>
+</table>
+</main></body></html>
