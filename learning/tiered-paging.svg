@@ -1,0 +1,83 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="680" viewBox="0 0 680 348" role="img" aria-label="分层调页：主上下文是书桌，外部资料是书架，按需换入换出">
+  <title>分层调页</title>
+  <desc>主上下文像书桌只放当前工作集，外部资料像书架；用到哪份就加载进来，用完换出去；上下文大小等于工作集而非全集。</desc>
+  <style>
+    :root {
+      --fg: #1f2328; --muted: #59636e;
+      --neutral-bg: #f6f8fa; --neutral-bd: #d0d7de;
+      --amber-bg: #fff8c5; --amber-bd: #d4a72c; --amber-fg: #7d4e00;
+      --teal-bg: #d2f7f2; --teal-bd: #39c5cf; --teal-fg: #0f6b6b; --teal-sub: #07595a;
+      --blue-bg: #ddf4ff; --blue-bd: #54aeff; --blue-fg: #0969da; --blue-sub: #0550ae;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --fg: #e6edf3; --muted: #9198a1;
+        --neutral-bg: #161b22; --neutral-bd: #30363d;
+        --amber-bg: #3b2e00; --amber-bd: #9e6a03; --amber-fg: #e3b341;
+        --teal-bg: #0d3b39; --teal-bd: #2da6a6; --teal-fg: #7ee0d5; --teal-sub: #a5f3ea;
+        --blue-bg: #0c2d6b; --blue-bd: #388bfd; --blue-fg: #79c0ff; --blue-sub: #a5d6ff;
+      }
+    }
+    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }
+    .ttl { font-size: 14px; font-weight: 600; }
+    .sub { font-size: 10.5px; font-weight: 400; }
+    .sec { font-size: 12px; font-weight: 600; }
+    .lbl { font-size: 10px; font-weight: 600; }
+    .box { font-size: 10px; font-weight: 500; }
+  </style>
+
+  <text class="ttl" x="20" y="25" fill="var(--fg)">分层调页：主上下文是书桌，外部资料是书架</text>
+  <text class="sub" x="20" y="43" fill="var(--muted)">桌子只摊开正在看的，用到哪本去书架换 —— 上下文大小 = 工作集，不是全集</text>
+
+  <!-- 书桌：主上下文 -->
+  <text class="sec" x="20" y="68" fill="var(--amber-fg)">书桌（主上下文，小 · 贵）：始终只放工作集</text>
+  <rect x="20" y="76" width="640" height="60" rx="6" fill="var(--amber-bg)" stroke="var(--amber-bd)" stroke-width="0.5"/>
+  <rect x="230" y="86" width="180" height="40" rx="5" fill="var(--teal-bg)" stroke="var(--teal-bd)" stroke-width="0.8"/>
+  <text class="lbl" x="320" y="102" text-anchor="middle" fill="var(--teal-fg)">当前工作集</text>
+  <text class="box" x="320" y="117" text-anchor="middle" fill="var(--teal-sub)">研报 3（正在读）</text>
+  <text class="sub" x="60" y="110" text-anchor="middle" fill="var(--muted)">…</text>
+  <text class="sub" x="620" y="110" text-anchor="middle" fill="var(--muted)">…</text>
+
+  <!-- 换入换出箭头 -->
+  <line x1="250" y1="148" x2="250" y2="184" stroke="var(--blue-fg)" stroke-width="1.5" marker-end="url(#arrowhead)"/>
+  <line x1="430" y1="184" x2="430" y2="148" stroke="var(--red-bd)" stroke-width="1.5" marker-end="url(#arrowhead)"/>
+  <defs>
+    <marker id="arrowhead" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M2 1L8 5L2 9" fill="none" stroke="var(--muted)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+    </marker>
+  </defs>
+  <text class="sub" x="196" y="170" fill="var(--blue-fg)">用到研报 7 → 调进来</text>
+  <text class="sub" x="444" y="170" fill="var(--red-fg)">研报 3 用完 → 换出去</text>
+
+  <!-- 书架：外部资料 -->
+  <text class="sec" x="20" y="208" fill="var(--blue-fg)">书架（外部存储，大 · 便宜）：全量资料，按需检索加载</text>
+  <rect x="20" y="216" width="640" height="58" rx="6" fill="var(--blue-bg)" stroke="var(--blue-bd)" stroke-width="0.5"/>
+  <g fill="var(--neutral-bg)" stroke="var(--neutral-bd)" stroke-width="0.5">
+    <rect x="34" y="230" width="56" height="30" rx="4"/>
+    <rect x="100" y="230" width="56" height="30" rx="4"/>
+    <rect x="166" y="230" width="56" height="30" rx="4"/>
+    <rect x="298" y="230" width="56" height="30" rx="4"/>
+    <rect x="364" y="230" width="56" height="30" rx="4"/>
+    <rect x="430" y="230" width="56" height="30" rx="4"/>
+    <rect x="562" y="230" width="56" height="30" rx="4"/>
+    <rect x="628" y="230" width="24" height="30" rx="4"/>
+  </g>
+  <g class="box" fill="var(--muted)" text-anchor="middle">
+    <text x="62" y="249">研报1</text>
+    <text x="128" y="249">研报2</text>
+    <text x="194" y="249">研报4</text>
+    <text x="326" y="249">研报5</text>
+    <text x="392" y="249">研报6</text>
+    <text x="458" y="249">研报7</text>
+    <text x="590" y="249">研报9</text>
+    <text x="640" y="249">…</text>
+  </g>
+  <rect x="230" y="230" width="56" height="30" rx="4" fill="var(--teal-bg)" stroke="var(--teal-bd)" stroke-width="0.5" stroke-dasharray="3 2"/>
+  <text class="box" x="258" y="249" text-anchor="middle" fill="var(--teal-fg)">研报3</text>
+  <text class="sub" x="258" y="266" text-anchor="middle" fill="var(--teal-sub)">已调走</text>
+
+  <!-- 底部对比 -->
+  <rect x="20" y="290" width="640" height="48" rx="6" fill="var(--neutral-bg)" stroke="var(--neutral-bd)" stroke-width="0.5"/>
+  <text class="sub" x="32" y="308" fill="var(--fg)">和换指针的区别：换指针 = 自己产出的结果，先全塞再用旧了往外挪；分层调页 = 外部已有的资料，从不全塞、按需往里调</text>
+  <text class="sub" x="32" y="327" fill="var(--muted)">本质就是 RAG 的"检索相关的加载进来"，只是强调工作集的换入换出；代价是多次加载调用</text>
+</svg>

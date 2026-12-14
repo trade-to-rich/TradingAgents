@@ -1,0 +1,100 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="680" viewBox="0 0 680 442" role="img" aria-label="压缩框架：一条位置规则加五种手法">
+  <title>压缩框架：一条位置规则 + 五种手法</title>
+  <desc>上半部分是一条位置规则缓存边界保护，规定所有压缩只能在稳定前缀之后动手；下半部分是并列的五种压缩手法：状态外置、结果换指针、分层调页、摘要、截断，按信息损失从低到高排列。</desc>
+  <style>
+    :root {
+      --fg: #1f2328; --muted: #59636e;
+      --neutral-bg: #f6f8fa; --neutral-bd: #d0d7de;
+      --blue-bg: #ddf4ff; --blue-bd: #54aeff; --blue-fg: #0969da; --blue-sub: #0550ae;
+      --teal-bg: #d2f7f2; --teal-bd: #39c5cf; --teal-fg: #0f6b6b; --teal-sub: #07595a;
+      --red-bg: #ffebe9; --red-bd: #ff8182; --red-fg: #cf222e; --red-sub: #a40e26;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --fg: #e6edf3; --muted: #9198a1;
+        --neutral-bg: #161b22; --neutral-bd: #30363d;
+        --blue-bg: #0c2d6b; --blue-bd: #388bfd; --blue-fg: #79c0ff; --blue-sub: #a5d6ff;
+        --teal-bg: #0d3b39; --teal-bd: #2da6a6; --teal-fg: #7ee0d5; --teal-sub: #a5f3ea;
+        --red-bg: #4d0f13; --red-bd: #f85149; --red-fg: #ff7b72; --red-sub: #ffa198;
+      }
+    }
+    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }
+    .ttl { font-size: 14px; font-weight: 600; }
+    .sub { font-size: 10.5px; font-weight: 400; }
+    .sec { font-size: 12px; font-weight: 600; }
+    .name { font-size: 11.5px; font-weight: 600; }
+    .main { font-size: 10.5px; font-weight: 500; }
+    .why { font-size: 9.5px; font-weight: 400; }
+    .arr { fill: none; stroke: var(--muted); stroke-width: 1.5; marker-end: url(#arrowhead); }
+  </style>
+  <defs>
+    <marker id="arrowhead" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M2 1L8 5L2 9" fill="none" stroke="var(--muted)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+    </marker>
+  </defs>
+
+  <text class="ttl" x="20" y="25" fill="var(--fg)">压缩 = 在哪压（1 条规则）+ 怎么压（5 种手法）</text>
+  <text class="sub" x="20" y="43" fill="var(--muted)">规则罩着所有手法；本项目 = 位置规则 + 换指针这一手法</text>
+
+  <!-- 维度一：位置规则 -->
+  <text class="sec" x="20" y="66" fill="var(--blue-fg)">维度一 · 在哪压：缓存边界保护（规则，不删东西）</text>
+  <rect x="20" y="76" width="640" height="44" rx="6" fill="var(--blue-bg)" stroke="var(--blue-bd)" stroke-width="0.5"/>
+  <rect x="26" y="82" width="236" height="32" rx="4" fill="var(--neutral-bg)" stroke="var(--neutral-bd)" stroke-width="0.5"/>
+  <text class="name" x="144" y="96" text-anchor="middle" fill="var(--fg)">稳定前缀 🔒 不动</text>
+  <text class="sub" x="144" y="109" text-anchor="middle" fill="var(--muted)">system + 工具定义 + 早期消息</text>
+  <line x1="266" y1="78" x2="266" y2="118" stroke="var(--red-bd)" stroke-width="1.5" stroke-dasharray="4 3"/>
+  <rect x="272" y="82" width="382" height="32" rx="4" fill="var(--teal-bg)" stroke="var(--teal-bd)" stroke-width="0.5"/>
+  <text class="name" x="463" y="96" text-anchor="middle" fill="var(--teal-fg)">可变区 ← 压缩只在这里动手</text>
+  <text class="sub" x="463" y="109" text-anchor="middle" fill="var(--teal-sub)">碰前缀一个 token，后面 KV 全失效</text>
+
+  <!-- 维度二：五种手法 -->
+  <text class="sec" x="20" y="148" fill="var(--fg)">维度二 · 怎么压：5 种手法（按信息损失从低到高，绿色可恢复 / 红色有损）</text>
+
+  <!-- 1 状态外置 -->
+  <text class="name" x="20" y="177" fill="var(--fg)">1 状态外置</text>
+  <rect x="128" y="164" width="215" height="32" rx="6" fill="var(--neutral-bg)" stroke="var(--neutral-bd)" stroke-width="0.5"/>
+  <text class="main" x="235" y="184" text-anchor="middle" fill="var(--fg)">状态散在历史里反复带</text>
+  <line class="arr" x1="347" y1="180" x2="365" y2="180"/>
+  <rect x="369" y="164" width="291" height="32" rx="6" fill="var(--teal-bg)" stroke="var(--teal-bd)" stroke-width="0.5"/>
+  <text class="main" x="514" y="179" text-anchor="middle" fill="var(--teal-fg)">抽成对象写外部，注入 3 行</text>
+  <text class="why" x="514" y="191" text-anchor="middle" fill="var(--teal-sub)">固定大小，不随轮数增长 · 无损</text>
+
+  <!-- 2 结果换指针 -->
+  <text class="name" x="20" y="221" fill="var(--fg)">2 换指针 ★项目</text>
+  <rect x="128" y="208" width="215" height="32" rx="6" fill="var(--neutral-bg)" stroke="var(--neutral-bd)" stroke-width="0.5"/>
+  <text class="main" x="235" y="228" text-anchor="middle" fill="var(--fg)">财报正文 5000 token</text>
+  <line class="arr" x1="347" y1="224" x2="365" y2="224"/>
+  <rect x="369" y="208" width="291" height="32" rx="6" fill="var(--teal-bg)" stroke="var(--teal-bd)" stroke-width="0.5"/>
+  <text class="main" x="514" y="223" text-anchor="middle" fill="var(--teal-fg)">换成 [e7] 一行，正文进 evidence</text>
+  <text class="why" x="514" y="235" text-anchor="middle" fill="var(--teal-sub)">5000 → 30，用 ref 可取回</text>
+
+  <!-- 3 分层调页 -->
+  <text class="name" x="20" y="265" fill="var(--fg)">3 分层调页</text>
+  <rect x="128" y="252" width="215" height="32" rx="6" fill="var(--neutral-bg)" stroke="var(--neutral-bd)" stroke-width="0.5"/>
+  <text class="main" x="235" y="272" text-anchor="middle" fill="var(--fg)">10 份研报全塞进上下文</text>
+  <line class="arr" x1="347" y1="268" x2="365" y2="268"/>
+  <rect x="369" y="252" width="291" height="32" rx="6" fill="var(--teal-bg)" stroke="var(--teal-bd)" stroke-width="0.5"/>
+  <text class="main" x="514" y="267" text-anchor="middle" fill="var(--teal-fg)">只留当前 1 份，其余在外部</text>
+  <text class="why" x="514" y="279" text-anchor="middle" fill="var(--teal-sub)">大小 = 工作集，用到再加载</text>
+
+  <!-- 4 摘要 -->
+  <text class="name" x="20" y="309" fill="var(--fg)">4 摘要</text>
+  <rect x="128" y="296" width="215" height="32" rx="6" fill="var(--neutral-bg)" stroke="var(--neutral-bd)" stroke-width="0.5"/>
+  <text class="main" x="235" y="316" text-anchor="middle" fill="var(--fg)">历史 8000 token</text>
+  <line class="arr" x1="347" y1="312" x2="365" y2="312"/>
+  <rect x="369" y="296" width="291" height="32" rx="6" fill="var(--red-bg)" stroke="var(--red-bd)" stroke-width="0.5"/>
+  <text class="main" x="514" y="311" text-anchor="middle" fill="var(--red-fg)">压成 800 token 总结</text>
+  <text class="why" x="514" y="323" text-anchor="middle" fill="var(--red-sub)">细节漂移、回不来</text>
+
+  <!-- 5 截断 -->
+  <text class="name" x="20" y="353" fill="var(--fg)">5 截断</text>
+  <rect x="128" y="340" width="215" height="32" rx="6" fill="var(--neutral-bg)" stroke="var(--neutral-bd)" stroke-width="0.5"/>
+  <text class="main" x="235" y="360" text-anchor="middle" fill="var(--fg)">消息 20000 token</text>
+  <line class="arr" x1="347" y1="356" x2="365" y2="356"/>
+  <rect x="369" y="340" width="291" height="32" rx="6" fill="var(--red-bg)" stroke="var(--red-bd)" stroke-width="0.5"/>
+  <text class="main" x="514" y="355" text-anchor="middle" fill="var(--red-fg)">直接删最老几条，无替代</text>
+  <text class="why" x="514" y="367" text-anchor="middle" fill="var(--red-sub)">推理链断、易重复调用</text>
+
+  <text class="sub" x="340" y="400" text-anchor="middle" fill="var(--fg)">换指针和缓存边界是同一次操作的两个侧面：用换指针这个手法，在边界之后这个位置动手</text>
+  <text class="sub" x="340" y="422" text-anchor="middle" fill="var(--muted)">5 种手法是菜单不是流程；优先选可恢复的</text>
+</svg>

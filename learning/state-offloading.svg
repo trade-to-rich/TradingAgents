@@ -1,0 +1,72 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="680" viewBox="0 0 680 372" role="img" aria-label="状态外置：把进度和偏好从对话流水账抽成固定大小的状态块">
+  <title>状态外置</title>
+  <desc>外置前，任务进度和用户偏好散落在对话历史里每轮重复携带；外置后，抽成结构化状态文件，每轮只注入一个固定大小的当前值块，覆盖更新。</desc>
+  <style>
+    :root {
+      --fg: #1f2328; --muted: #59636e;
+      --neutral-bg: #f6f8fa; --neutral-bd: #d0d7de;
+      --red-bg: #ffebe9; --red-bd: #ff8182; --red-fg: #cf222e; --red-sub: #a40e26;
+      --teal-bg: #d2f7f2; --teal-bd: #39c5cf; --teal-fg: #0f6b6b; --teal-sub: #07595a;
+      --blue-bg: #ddf4ff; --blue-bd: #54aeff; --blue-fg: #0969da;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --fg: #e6edf3; --muted: #9198a1;
+        --neutral-bg: #161b22; --neutral-bd: #30363d;
+        --red-bg: #4d0f13; --red-bd: #f85149; --red-fg: #ff7b72; --red-sub: #ffa198;
+        --teal-bg: #0d3b39; --teal-bd: #2da6a6; --teal-fg: #7ee0d5; --teal-sub: #a5f3ea;
+        --blue-bg: #0c2d6b; --blue-bd: #388bfd; --blue-fg: #79c0ff;
+      }
+    }
+    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }
+    .ttl { font-size: 14px; font-weight: 600; }
+    .sub { font-size: 10.5px; font-weight: 400; }
+    .sec { font-size: 12px; font-weight: 600; }
+    .msg { font-size: 10.5px; font-weight: 400; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 10.5px; }
+  </style>
+
+  <text class="ttl" x="20" y="25" fill="var(--fg)">状态外置：把"进度 / 偏好"从对话流水账抽成固定大小的状态块</text>
+
+  <!-- 外置前 -->
+  <text class="sec" x="20" y="50" fill="var(--red-fg)">外置前：状态混在对话里，每轮完整重发</text>
+  <rect x="20" y="59" width="330" height="112" rx="6" fill="var(--red-bg)" stroke="var(--red-bd)" stroke-width="0.5"/>
+  <text class="msg" x="32" y="78" fill="var(--red-fg)">第1轮 user：我要查茅台</text>
+  <text class="msg" x="32" y="97" fill="var(--red-fg)">第3轮 asst：日线查完了</text>
+  <text class="msg" x="32" y="116" fill="var(--red-fg)">第4轮 asst：接下来查周线</text>
+  <text class="msg" x="32" y="135" fill="var(--red-fg)">第5轮 user：用中文回答</text>
+  <text class="sub" x="32" y="158" fill="var(--red-sub)">→ 这些话永久留在历史里，越滚越大</text>
+
+  <rect x="370" y="59" width="290" height="112" rx="6" fill="var(--neutral-bg)" stroke="var(--neutral-bd)" stroke-width="0.5"/>
+  <text class="msg" x="382" y="80" fill="var(--fg)">每轮请求都要重发：</text>
+  <text class="msg" x="382" y="100" fill="var(--muted)">[历史全部] + [本轮输入]</text>
+  <text class="msg" x="382" y="126" fill="var(--red-fg)">问题：状态散落、重复携带</text>
+  <text class="msg" x="382" y="145" fill="var(--red-fg)">压缩还容易把"做到哪"摘要掉</text>
+
+  <!-- 箭头 -->
+  <line x1="340" y1="192" x2="340" y2="210" stroke="var(--muted)" stroke-width="1.5" marker-end="url(#arrowhead)"/>
+  <defs>
+    <marker id="arrowhead" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M2 1L8 5L2 9" fill="none" stroke="var(--muted)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+    </marker>
+  </defs>
+
+  <!-- 外置后 -->
+  <text class="sec" x="20" y="228" fill="var(--teal-fg)">外置后：状态单独存，每轮只注入当前值</text>
+  <rect x="20" y="237" width="330" height="92" rx="6" fill="var(--neutral-bg)" stroke="var(--neutral-bd)" stroke-width="0.5"/>
+  <text class="msg" x="32" y="256" fill="var(--fg)">对话里只剩必要内容：本轮问题 + 最新结果</text>
+  <text class="msg" x="32" y="278" fill="var(--muted)">"做到哪一步"不再靠翻历史推断</text>
+  <text class="msg" x="32" y="300" fill="var(--muted)">压缩随便压对话，状态不丢</text>
+  <text class="msg" x="32" y="320" fill="var(--teal-fg)">（从外部状态重新注入，见第 54 题）</text>
+
+  <rect x="370" y="237" width="290" height="92" rx="6" fill="var(--blue-bg)" stroke="var(--blue-bd)" stroke-width="0.5"/>
+  <text class="msg" x="382" y="256" fill="var(--blue-fg)">外部 state.json（固定大小）</text>
+  <text class="mono" x="382" y="276" fill="var(--fg)">{ task: "查茅台",</text>
+  <text class="mono" x="382" y="291" fill="var(--fg)">&nbsp;&nbsp;step: "查周线", done: ["日线"],</text>
+  <text class="mono" x="382" y="306" fill="var(--fg)">&nbsp;&nbsp;lang: "zh" }</text>
+  <text class="sub" x="382" y="323" fill="var(--blue-fg)">覆盖更新，永远只留当前值</text>
+
+  <!-- 底部 -->
+  <rect x="20" y="343" width="640" height="22" rx="5" fill="var(--teal-bg)" stroke="var(--teal-bd)" stroke-width="0.5"/>
+  <text class="sub" x="340" y="358" text-anchor="middle" fill="var(--teal-fg)">状态是"当前值"（覆盖式）；对话是"流水账"（追加式）——模型每轮只要当前值，演变过程留着纯属浪费</text>
+</svg>

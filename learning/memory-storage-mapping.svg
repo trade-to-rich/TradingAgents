@@ -1,0 +1,103 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="680" viewBox="0 0 680 400" role="img" aria-label="四类记忆分别用什么数据库和什么方式存取">
+  <title>记忆的存储介质与存取方式映射</title>
+  <desc>四类记忆各自对应具体数据库产品、数据结构和查询方式：工作记忆用 Redis 按会话 ID 取，语义记忆用关系库按业务键精确查，情节记忆用向量库按语义召回，大块原文用对象存储按 ID 取。</desc>
+  <style>
+    :root {
+      --fg: #1f2328; --muted: #59636e;
+      --panel-bg: #f6f8fa; --panel-bd: #d0d7de;
+      --c1-bg: #ddf4ff; --c1-bd: #54aeff; --c1-fg: #0969da;
+      --c2-bg: #d2f7f2; --c2-bd: #39c5cf; --c2-fg: #0f6b6b;
+      --c3-bg: #fff8c5; --c3-bd: #d4a72c; --c3-fg: #7d4e00;
+      --c4-bg: #ede5ff; --c4-bd: #a371f7; --c4-fg: #6639ba;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --fg: #e6edf3; --muted: #9198a1;
+        --panel-bg: #161b22; --panel-bd: #30363d;
+        --c1-bg: #0c2d6b; --c1-bd: #388bfd; --c1-fg: #79c0ff;
+        --c2-bg: #0d3b39; --c2-bd: #2da6a6; --c2-fg: #7ee0d5;
+        --c3-bg: #3b2e00; --c3-bd: #9e6a03; --c3-fg: #e3b341;
+        --c4-bg: #2b1a4d; --c4-bd: #8957e5; --c4-fg: #c297ff;
+      }
+    }
+    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }
+    .ttl { font-size: 14px; font-weight: 600; }
+    .sub { font-size: 9.5px; font-weight: 400; }
+    .sec { font-size: 11px; font-weight: 600; }
+    .box { font-size: 10.5px; font-weight: 600; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 9px; }
+    .note { font-size: 9.5px; font-weight: 400; }
+  </style>
+
+  <text class="ttl" x="20" y="24" fill="var(--fg)">四类记忆 → 具体存哪个库、表长什么样、怎么取</text>
+  <text class="sub" x="20" y="41" fill="var(--muted)">判据始终是"怎么取回"：有键就精确查、没键才向量召回、大块只按 id 取</text>
+
+  <!-- 表头 -->
+  <text class="sec" x="24" y="60" fill="var(--muted)">记忆类型</text>
+  <text class="sec" x="150" y="60" fill="var(--muted)">数据库产品</text>
+  <text class="sec" x="330" y="60" fill="var(--muted)">数据结构 / 表</text>
+  <text class="sec" x="530" y="60" fill="var(--muted)">存取方式</text>
+
+  <!-- 行1 工作记忆 -->
+  <rect x="20" y="68" width="640" height="68" rx="6" fill="var(--c1-bg)" stroke="var(--c1-bd)" stroke-width="0.5"/>
+  <text class="box" x="30" y="90" fill="var(--c1-fg)">工作记忆</text>
+  <text class="sub" x="30" y="106" fill="var(--c1-fg)">会话态 / 任务态</text>
+  <text class="sub" x="30" y="122" fill="var(--c1-fg)">短、会过期</text>
+  <text class="box" x="150" y="90" fill="var(--c1-fg)">Redis / 内存</text>
+  <text class="sub" x="150" y="106" fill="var(--c1-fg)">或会话表</text>
+  <text class="mono" x="330" y="88" fill="var(--fg)">session_id → {</text>
+  <text class="mono" x="330" y="100" fill="var(--fg)">&nbsp;&nbsp;messages, task_state }</text>
+  <text class="mono" x="330" y="112" fill="var(--fg)">TTL = 会话时限</text>
+  <text class="sub" x="330" y="127" fill="var(--c1-fg)">key-value 直接取</text>
+  <text class="box" x="530" y="90" fill="var(--c1-fg)">SET + EXPIRE</text>
+  <text class="mono" x="530" y="105" fill="var(--fg)">GET session_id</text>
+  <text class="sub" x="530" y="122" fill="var(--c1-fg)">重启不丢要落盘</text>
+
+  <!-- 行2 语义记忆 -->
+  <rect x="20" y="142" width="640" height="74" rx="6" fill="var(--c2-bg)" stroke="var(--c2-bd)" stroke-width="0.5"/>
+  <text class="box" x="30" y="164" fill="var(--c2-fg)">语义记忆</text>
+  <text class="sub" x="30" y="180" fill="var(--c2-fg)">偏好 / 稳定事实</text>
+  <text class="sub" x="30" y="196" fill="var(--c2-fg)">有明确业务键</text>
+  <text class="box" x="150" y="164" fill="var(--c2-fg)">PostgreSQL / MySQL</text>
+  <text class="sub" x="150" y="180" fill="var(--c2-fg)">或 Redis / SQLite</text>
+  <text class="mono" x="330" y="160" fill="var(--fg)">TABLE memory(</text>
+  <text class="mono" x="330" y="172" fill="var(--fg)">&nbsp;&nbsp;tenant, user, key,</text>
+  <text class="mono" x="330" y="184" fill="var(--fg)">&nbsp;&nbsp;value, source, as_of ...)</text>
+  <text class="mono" x="330" y="196" fill="var(--fg)">PK(tenant,user,key)</text>
+  <text class="sub" x="330" y="209" fill="var(--c2-fg)">B+ 树索引精确查</text>
+  <text class="box" x="530" y="164" fill="var(--c2-fg)">UPSERT by key</text>
+  <text class="mono" x="530" y="179" fill="var(--fg)">SELECT WHERE</text>
+  <text class="mono" x="530" y="190" fill="var(--fg)">tenant=? user=? key=?</text>
+  <text class="sub" x="530" y="206" fill="var(--c2-fg)">新值覆盖 + updated_at</text>
+
+  <!-- 行3 情节记忆 -->
+  <rect x="20" y="222" width="640" height="74" rx="6" fill="var(--c3-bg)" stroke="var(--c3-bd)" stroke-width="0.5"/>
+  <text class="box" x="30" y="244" fill="var(--c3-fg)">情节记忆</text>
+  <text class="sub" x="30" y="260" fill="var(--c3-fg)">历史摘要 / 经验</text>
+  <text class="sub" x="30" y="276" fill="var(--c3-fg)">说不清键，按意思找</text>
+  <text class="box" x="150" y="244" fill="var(--c3-fg)">Milvus / Pinecone</text>
+  <text class="sub" x="150" y="260" fill="var(--c3-fg)">或 pgvector / ES</text>
+  <text class="sub" x="150" y="276" fill="var(--c3-fg)">+ 关系库存正文</text>
+  <text class="mono" x="330" y="240" fill="var(--fg)">collection:</text>
+  <text class="mono" x="330" y="252" fill="var(--fg)">&nbsp;&nbsp;{id, embedding,</text>
+  <text class="mono" x="330" y="264" fill="var(--fg)">&nbsp;&nbsp;&nbsp;user_id, occurred_at}</text>
+  <text class="sub" x="330" y="280" fill="var(--c3-fg)">向量索引 ANN 检索</text>
+  <text class="box" x="530" y="244" fill="var(--c3-fg)">写入时算向量</text>
+  <text class="mono" x="530" y="259" fill="var(--fg)">topK 相似召回</text>
+  <text class="mono" x="530" y="270" fill="var(--fg)">→ id 回表取正文</text>
+  <text class="sub" x="530" y="286" fill="var(--c3-fg)">阈值过滤 + 时间衰减</text>
+
+  <!-- 行4 大块原文 -->
+  <rect x="20" y="302" width="640" height="60" rx="6" fill="var(--c4-bg)" stroke="var(--c4-bd)" stroke-width="0.5"/>
+  <text class="box" x="30" y="324" fill="var(--c4-fg)">大块原文</text>
+  <text class="sub" x="30" y="340" fill="var(--c4-fg)">文档 / 工具输出</text>
+  <text class="box" x="150" y="324" fill="var(--c4-fg)">S3 / OSS / MinIO</text>
+  <text class="sub" x="150" y="340" fill="var(--c4-fg)">或本地文件</text>
+  <text class="mono" x="330" y="322" fill="var(--fg)">object_key → 文件</text>
+  <text class="sub" x="330" y="338" fill="var(--c4-fg)">上下文里只留 id 指针</text>
+  <text class="box" x="530" y="324" fill="var(--c4-fg)">PUT by id</text>
+  <text class="mono" x="530" y="339" fill="var(--fg)">GET by id</text>
+
+  <text class="sub" x="340" y="380" text-anchor="middle" fill="var(--fg)">混合方案最常见：结构化库管真相 + 向量库管检索 + 对象存储管原文，三者用 id 关联</text>
+  <text class="sub" x="340" y="394" text-anchor="middle" fill="var(--muted)">别指望一个库干所有事——每种介质的索引结构和查询能力不一样</text>
+</svg>

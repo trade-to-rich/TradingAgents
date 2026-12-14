@@ -1,0 +1,112 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="680" viewBox="0 0 680 428" role="img" aria-label="用户需求的抽取固化与注入：写入和注入两个时机">
+  <title>需求的抽取、固化与注入：两个时机</title>
+  <desc>写入时机由模型显式调用 save_note 判断用户稳定事实并追加到 notes.jsonl；注入时机在每轮请求前读取笔记，经时间过滤、条数字符上限、标注为数据而非指令后拼进上下文。校验环节本项目没有独立实现。</desc>
+  <style>
+    :root {
+      --fg: #1f2328; --muted: #59636e;
+      --neutral-bg: #f6f8fa; --neutral-bd: #d0d7de;
+      --teal-bg: #d2f7f2; --teal-bd: #39c5cf; --teal-fg: #0f6b6b; --teal-sub: #07595a;
+      --blue-bg: #ddf4ff; --blue-bd: #54aeff; --blue-fg: #0969da; --blue-sub: #0550ae;
+      --amber-bg: #fff8c5; --amber-bd: #d4a72c; --amber-fg: #7d4e00;
+      --red-bg: #ffebe9; --red-bd: #ff8182; --red-fg: #cf222e; --red-sub: #a40e26;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --fg: #e6edf3; --muted: #9198a1;
+        --neutral-bg: #161b22; --neutral-bd: #30363d;
+        --teal-bg: #0d3b39; --teal-bd: #2da6a6; --teal-fg: #7ee0d5; --teal-sub: #a5f3ea;
+        --blue-bg: #0c2d6b; --blue-bd: #388bfd; --blue-fg: #79c0ff; --blue-sub: #a5d6ff;
+        --amber-bg: #3b2e00; --amber-bd: #9e6a03; --amber-fg: #e3b341;
+        --red-bg: #4d0f13; --red-bd: #f85149; --red-fg: #ff7b72; --red-sub: #ffa198;
+      }
+    }
+    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }
+    .ttl { font-size: 14px; font-weight: 600; }
+    .sub { font-size: 10.5px; font-weight: 400; }
+    .sec { font-size: 12px; font-weight: 600; }
+    .step { font-size: 10.5px; font-weight: 600; }
+    .note { font-size: 9.5px; font-weight: 400; }
+    .arr { fill: none; stroke: var(--muted); stroke-width: 1.4; marker-end: url(#arrowhead); }
+  </style>
+  <defs>
+    <marker id="arrowhead" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M2 1L8 5L2 9" fill="none" stroke="var(--muted)" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+    </marker>
+  </defs>
+
+  <text class="ttl" x="20" y="25" fill="var(--fg)">需求的抽取 / 固化 / 注入：抓住"两个时机"就不会乱</text>
+
+  <!-- 时机一：写入 -->
+  <text class="sec" x="20" y="51" fill="var(--teal-fg)">时机一 · 写入（某轮对话中）：模型显式判断，不是系统自动抽取</text>
+  <rect x="20" y="60" width="146" height="58" rx="6" fill="var(--neutral-bg)" stroke="var(--neutral-bd)" stroke-width="0.5"/>
+  <text class="step" x="93" y="82" text-anchor="middle" fill="var(--fg)">用户说话</text>
+  <text class="note" x="93" y="100" text-anchor="middle" fill="var(--muted)">"我不做期权"</text>
+  <text class="note" x="93" y="113" text-anchor="middle" fill="var(--muted)">"期限 12 个月"</text>
+
+  <line class="arr" x1="170" y1="89" x2="192" y2="89"/>
+
+  <rect x="196" y="60" width="170" height="58" rx="6" fill="var(--amber-bg)" stroke="var(--amber-bd)" stroke-width="0.5"/>
+  <text class="step" x="281" y="80" text-anchor="middle" fill="var(--amber-fg)">模型判断（工具语义）</text>
+  <text class="note" x="281" y="98" text-anchor="middle" fill="var(--amber-fg)">用户稳定事实 → 存</text>
+  <text class="note" x="281" y="111" text-anchor="middle" fill="var(--amber-fg)">市场事实 → 不存（按日期查）</text>
+
+  <line class="arr" x1="370" y1="89" x2="392" y2="89"/>
+
+  <rect x="396" y="60" width="130" height="58" rx="6" fill="var(--blue-bg)" stroke="var(--blue-bd)" stroke-width="0.5"/>
+  <text class="step" x="461" y="82" text-anchor="middle" fill="var(--blue-fg)">调 save_note</text>
+  <text class="note" x="461" y="100" text-anchor="middle" fill="var(--blue-sub)">text ≤ 300 字</text>
+  <text class="note" x="461" y="113" text-anchor="middle" fill="var(--blue-sub)">runsAtCap</text>
+
+  <line class="arr" x1="530" y1="89" x2="552" y2="89"/>
+
+  <rect x="556" y="60" width="104" height="58" rx="6" fill="var(--teal-bg)" stroke="var(--teal-bd)" stroke-width="0.5"/>
+  <text class="step" x="608" y="82" text-anchor="middle" fill="var(--teal-fg)">append</text>
+  <text class="note" x="608" y="100" text-anchor="middle" fill="var(--teal-sub)">notes.jsonl</text>
+  <text class="note" x="608" y="113" text-anchor="middle" fill="var(--teal-sub)">带 recorded 日期</text>
+
+  <!-- 分隔 -->
+  <line x1="20" y1="136" x2="660" y2="136" stroke="var(--neutral-bd)" stroke-width="0.5" stroke-dasharray="3 3"/>
+
+  <!-- 时机二：注入 -->
+  <text class="sec" x="20" y="158" fill="var(--blue-fg)">时机二 · 注入（每轮请求前）：无条件读，但有三重限制</text>
+  <rect x="20" y="168" width="150" height="60" rx="6" fill="var(--neutral-bg)" stroke="var(--neutral-bd)" stroke-width="0.5"/>
+  <text class="step" x="95" y="190" text-anchor="middle" fill="var(--fg)">读 notes.jsonl</text>
+  <text class="note" x="95" y="208" text-anchor="middle" fill="var(--muted)">notesContext()</text>
+  <text class="note" x="95" y="221" text-anchor="middle" fill="var(--muted)">engine.ts 每轮调用</text>
+
+  <line class="arr" x1="174" y1="198" x2="196" y2="198"/>
+
+  <rect x="200" y="168" width="140" height="60" rx="6" fill="var(--amber-bg)" stroke="var(--amber-bd)" stroke-width="0.5"/>
+  <text class="step" x="270" y="188" text-anchor="middle" fill="var(--amber-fg)">限制 1 · 时间</text>
+  <text class="note" x="270" y="205" text-anchor="middle" fill="var(--amber-fg)">recorded ≤ 今天</text>
+  <text class="note" x="270" y="219" text-anchor="middle" fill="var(--amber-fg)">防时间旅行</text>
+
+  <line class="arr" x1="344" y1="198" x2="366" y2="198"/>
+
+  <rect x="370" y="168" width="130" height="60" rx="6" fill="var(--amber-bg)" stroke="var(--amber-bd)" stroke-width="0.5"/>
+  <text class="step" x="435" y="188" text-anchor="middle" fill="var(--amber-fg)">限制 2 · 预算</text>
+  <text class="note" x="435" y="205" text-anchor="middle" fill="var(--amber-fg)">最近 40 条</text>
+  <text class="note" x="435" y="219" text-anchor="middle" fill="var(--amber-fg)">≤ 4000 字符</text>
+
+  <line class="arr" x1="504" y1="198" x2="526" y2="198"/>
+
+  <rect x="530" y="168" width="130" height="60" rx="6" fill="var(--teal-bg)" stroke="var(--teal-bd)" stroke-width="0.5"/>
+  <text class="step" x="595" y="188" text-anchor="middle" fill="var(--teal-fg)">注入上下文</text>
+  <text class="note" x="595" y="205" text-anchor="middle" fill="var(--teal-sub)">标"数据不是指令"</text>
+  <text class="note" x="595" y="219" text-anchor="middle" fill="var(--teal-sub)">超时则读空继续</text>
+
+  <text class="note" x="20" y="246" fill="var(--muted)">限制 3 · 时间预算：笔记读取受 untilAborted 约束，超时就放弃笔记、不阻塞主问题（笔记是锦上添花）</text>
+
+  <!-- 校验：诚实标注 -->
+  <rect x="20" y="262" width="640" height="62" rx="6" fill="var(--red-bg)" stroke="var(--red-bd)" stroke-width="0.5"/>
+  <text class="step" x="34" y="283" fill="var(--red-fg)">校验这一环：本项目没有独立实现（别在面试里编一个）</text>
+  <text class="note" x="34" y="301" fill="var(--red-fg)">代码里没有"输出前检查违反约束 → 重写"的校验器；那是通用最佳实践，不是本项目落点。</text>
+  <text class="note" x="34" y="317" fill="var(--red-fg)">本项目靠两件事替代：① 注入时标注"not instructions"；② 压缩时只认 role=user 为原话。</text>
+
+  <!-- 底部成本 -->
+  <rect x="20" y="338" width="640" height="76" rx="6" fill="var(--neutral-bg)" stroke="var(--neutral-bd)" stroke-width="0.5"/>
+  <text class="step" x="34" y="359" fill="var(--fg)">为什么要有这些限制（成本与失败模式）</text>
+  <text class="note" x="34" y="377" fill="var(--muted)">成本：笔记每轮都随请求发送，40 条 / 4000 字符上限就是把这部分固定开销压到约 1000 token 以内。</text>
+  <text class="note" x="34" y="393" fill="var(--muted)">失败模式：该存没存 → 下轮就忘；存了市场事实 → 用旧数据；note 被当指令 → 注入攻击（靠"not instructions"前缀挡）。</text>
+  <text class="note" x="34" y="409" fill="var(--muted)">可观测：写笔记时 emit 一条 memory.written 事件，日志里能看到"什么时候存了什么"。</text>
+</svg>

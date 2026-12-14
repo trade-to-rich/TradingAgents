@@ -1,0 +1,109 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="680" viewBox="0 0 680 474" role="img" aria-label="缓存边界与换指针逐条对比">
+  <title>缓存边界保护到底动了什么</title>
+  <desc>展示一次请求被分为稳定前缀和可变区，边界在两者之间；压缩前后逐条对比六条消息，只有一条老工具结果的正文被换成指针，其余五条原封不动。</desc>
+  <style>
+    :root {
+      --fg: #1f2328; --muted: #59636e;
+      --neutral-bg: #f6f8fa; --neutral-bd: #d0d7de;
+      --blue-bg: #ddf4ff; --blue-bd: #54aeff; --blue-fg: #0969da; --blue-sub: #0550ae;
+      --teal-bg: #d2f7f2; --teal-bd: #39c5cf; --teal-fg: #0f6b6b; --teal-sub: #07595a;
+      --red-bg: #ffebe9; --red-bd: #ff8182; --red-fg: #cf222e; --red-sub: #a40e26;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --fg: #e6edf3; --muted: #9198a1;
+        --neutral-bg: #161b22; --neutral-bd: #30363d;
+        --blue-bg: #0c2d6b; --blue-bd: #388bfd; --blue-fg: #79c0ff; --blue-sub: #a5d6ff;
+        --teal-bg: #0d3b39; --teal-bd: #2da6a6; --teal-fg: #7ee0d5; --teal-sub: #a5f3ea;
+        --red-bg: #4d0f13; --red-bd: #f85149; --red-fg: #ff7b72; --red-sub: #ffa198;
+      }
+    }
+    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }
+    .ttl { font-size: 14px; font-weight: 600; }
+    .sub { font-size: 10.5px; font-weight: 400; }
+    .sec { font-size: 12px; font-weight: 600; }
+    .role { font-size: 10px; font-weight: 600; }
+    .msg { font-size: 10.5px; font-weight: 400; }
+    .note { font-size: 10px; font-weight: 500; }
+  </style>
+
+  <text class="ttl" x="20" y="26" fill="var(--fg)">缓存边界保护：动的是一条老结果的正文，不是删掉上下文</text>
+  <text class="sub" x="20" y="45" fill="var(--muted)">对话一条都不少；只有一条 tool 结果的 output 从长正文换成两行指针</text>
+
+  <!-- 第一部分：请求结构 -->
+  <text class="sec" x="20" y="72" fill="var(--fg)">一次请求的结构，边界就在中间那条线</text>
+  <rect x="20" y="82" width="252" height="52" rx="6" fill="var(--blue-bg)" stroke="var(--blue-bd)" stroke-width="0.5"/>
+  <text class="note" x="146" y="102" text-anchor="middle" fill="var(--blue-fg)">稳定前缀</text>
+  <text class="sub" x="146" y="117" text-anchor="middle" fill="var(--blue-sub)">system + 工具定义 + 早期消息</text>
+  <text class="sub" x="146" y="130" text-anchor="middle" fill="var(--blue-sub)">每次逐 token 一样 → KV 缓存命中</text>
+  <rect x="272" y="82" width="388" height="52" rx="6" fill="var(--neutral-bg)" stroke="var(--neutral-bd)" stroke-width="0.5"/>
+  <text class="note" x="466" y="102" text-anchor="middle" fill="var(--fg)">可变区</text>
+  <text class="sub" x="466" y="117" text-anchor="middle" fill="var(--muted)">之后每轮新加的 user / assistant / tool 消息</text>
+  <text class="sub" x="466" y="130" text-anchor="middle" fill="var(--muted)">压缩只能落在这段里，但绝不等于删掉这段</text>
+  <line x1="272" y1="78" x2="272" y2="145" stroke="var(--red-bd)" stroke-width="1.5" stroke-dasharray="4 3"/>
+  <text class="sub" x="272" y="155" text-anchor="middle" fill="var(--red-fg)">↑ 边界：设计期定死，运行时不移动</text>
+
+  <!-- 第二部分：压缩前 -->
+  <text class="sec" x="20" y="184" fill="var(--fg)">压缩前（6 条消息）</text>
+  <rect x="20" y="194" width="640" height="16" rx="3" fill="var(--neutral-bg)"/>
+  <text class="role" x="30" y="206" fill="var(--muted)">user</text>
+  <text class="msg" x="130" y="206" fill="var(--fg)">分析 QQQ 走势</text>
+
+  <rect x="20" y="212" width="640" height="16" rx="3" fill="var(--neutral-bg)"/>
+  <text class="role" x="30" y="224" fill="var(--muted)">assistant</text>
+  <text class="msg" x="130" y="224" fill="var(--fg)">调用 price_history</text>
+
+  <rect x="20" y="230" width="640" height="16" rx="3" fill="var(--red-bg)" stroke="var(--red-bd)" stroke-width="0.5"/>
+  <text class="role" x="30" y="242" fill="var(--red-fg)">tool e3</text>
+  <text class="msg" x="130" y="242" fill="var(--red-fg)">[5000 字的财报正文……]</text>
+  <text class="note" x="650" y="242" text-anchor="end" fill="var(--red-fg)">← 只动这一条</text>
+
+  <rect x="20" y="248" width="640" height="16" rx="3" fill="var(--neutral-bg)"/>
+  <text class="role" x="30" y="260" fill="var(--muted)">assistant</text>
+  <text class="msg" x="130" y="260" fill="var(--fg)">继续查周线数据</text>
+
+  <rect x="20" y="266" width="640" height="16" rx="3" fill="var(--neutral-bg)"/>
+  <text class="role" x="30" y="278" fill="var(--muted)">tool e7</text>
+  <text class="msg" x="130" y="278" fill="var(--fg)">最新历史数据（模型还没看到）</text>
+
+  <rect x="20" y="284" width="640" height="16" rx="3" fill="var(--neutral-bg)"/>
+  <text class="role" x="30" y="296" fill="var(--muted)">assistant</text>
+  <text class="msg" x="130" y="296" fill="var(--fg)">正在整理结论……</text>
+
+  <!-- 箭头 -->
+  <line x1="340" y1="304" x2="340" y2="322" stroke="var(--muted)" stroke-width="1.5" marker-end="url(#arrowhead)"/>
+  <defs>
+    <marker id="arrowhead" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M2 1L8 5L2 9" fill="none" stroke="var(--muted)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+    </marker>
+  </defs>
+
+  <!-- 第三部分：压缩后 -->
+  <text class="sec" x="20" y="342" fill="var(--fg)">压缩后（还是 6 条消息）</text>
+  <rect x="20" y="352" width="640" height="16" rx="3" fill="var(--neutral-bg)"/>
+  <text class="role" x="30" y="364" fill="var(--muted)">user</text>
+  <text class="msg" x="130" y="364" fill="var(--fg)">分析 QQQ 走势　原样</text>
+
+  <rect x="20" y="370" width="640" height="16" rx="3" fill="var(--neutral-bg)"/>
+  <text class="role" x="30" y="382" fill="var(--muted)">assistant</text>
+  <text class="msg" x="130" y="382" fill="var(--fg)">调用 price_history　原样</text>
+
+  <rect x="20" y="388" width="640" height="16" rx="3" fill="var(--teal-bg)" stroke="var(--teal-bd)" stroke-width="0.5"/>
+  <text class="role" x="30" y="400" fill="var(--teal-fg)">tool e3</text>
+  <text class="msg" x="130" y="400" fill="var(--teal-fg)">[e3] price_history QQQ ｜ 已裁切，用编号可取回</text>
+  <text class="note" x="650" y="400" text-anchor="end" fill="var(--teal-fg)">5000→30</text>
+
+  <rect x="20" y="406" width="640" height="16" rx="3" fill="var(--neutral-bg)"/>
+  <text class="role" x="30" y="418" fill="var(--muted)">assistant</text>
+  <text class="msg" x="130" y="418" fill="var(--fg)">继续查周线数据　原样</text>
+
+  <rect x="20" y="424" width="640" height="16" rx="3" fill="var(--neutral-bg)"/>
+  <text class="role" x="30" y="436" fill="var(--muted)">tool e7</text>
+  <text class="msg" x="130" y="436" fill="var(--fg)">最新历史数据（模型还没看到）　原样</text>
+
+  <rect x="20" y="442" width="640" height="16" rx="3" fill="var(--neutral-bg)"/>
+  <text class="role" x="30" y="454" fill="var(--muted)">assistant</text>
+  <text class="msg" x="130" y="454" fill="var(--fg)">正在整理结论……　原样</text>
+
+  <text class="sub" x="340" y="474" text-anchor="middle" fill="var(--fg)">上下文仍然是完整的对话：省掉的只是一条 raw 正文，不是对话本身</text>
+</svg>

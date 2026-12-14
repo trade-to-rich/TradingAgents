@@ -1,0 +1,95 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="680" viewBox="0 0 680 440" role="img" aria-label="语义记忆一条记录的数据结构及每个字段的用途">
+  <title>语义记忆的数据结构：一条记录长什么样</title>
+  <desc>一条语义记忆记录包含隔离字段、索引字段、正文字段、来源置信度、时间字段，以及可选的向量字段；每个字段对应一个真实需求。</desc>
+  <style>
+    :root {
+      --fg: #1f2328; --muted: #59636e;
+      --panel-bg: #f6f8fa; --panel-bd: #d0d7de;
+      --iso-bg: #ffebe9; --iso-bd: #ff8182; --iso-fg: #cf222e;
+      --idx-bg: #ddf4ff; --idx-bd: #54aeff; --idx-fg: #0969da;
+      --val-bg: #d2f7f2; --val-bd: #39c5cf; --val-fg: #0f6b6b;
+      --conf-bg: #fff8c5; --conf-bd: #d4a72c; --conf-fg: #7d4e00;
+      --time-bg: #ede5ff; --time-bd: #a371f7; --time-fg: #6639ba;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --fg: #e6edf3; --muted: #9198a1;
+        --panel-bg: #161b22; --panel-bd: #30363d;
+        --iso-bg: #4d0f13; --iso-bd: #f85149; --iso-fg: #ff7b72;
+        --idx-bg: #0c2d6b; --idx-bd: #388bfd; --idx-fg: #79c0ff;
+        --val-bg: #0d3b39; --val-bd: #2da6a6; --val-fg: #7ee0d5;
+        --conf-bg: #3b2e00; --conf-bd: #9e6a03; --conf-fg: #e3b341;
+        --time-bg: #2b1a4d; --time-bd: #8957e5; --time-fg: #c297ff;
+      }
+    }
+    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }
+    .ttl { font-size: 14px; font-weight: 600; }
+    .sub { font-size: 10px; font-weight: 400; }
+    .sec { font-size: 11.5px; font-weight: 600; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 10px; }
+    .why { font-size: 10px; font-weight: 400; }
+  </style>
+
+  <text class="ttl" x="20" y="25" fill="var(--fg)">语义记忆的一条记录：每个字段都对应一个真实需求</text>
+  <text class="sub" x="20" y="43" fill="var(--muted)">不存在"一张表存所有记忆"——三层形态不同；这条是语义记忆（偏好 / 稳定事实）</text>
+
+  <!-- 记录本体 -->
+  <rect x="20" y="54" width="330" height="290" rx="6" fill="var(--panel-bg)" stroke="var(--panel-bd)" stroke-width="0.5"/>
+  <text class="sec" x="34" y="74" fill="var(--fg)">一条 record（JSON）</text>
+
+  <rect x="30" y="82" width="310" height="34" rx="4" fill="var(--iso-bg)" stroke="var(--iso-bd)" stroke-width="0.5"/>
+  <text class="mono" x="38" y="96" fill="var(--iso-fg)">tenant_id: "org_abc"</text>
+  <text class="mono" x="38" y="110" fill="var(--iso-fg)">user_id:   "u_123"</text>
+
+  <rect x="30" y="120" width="310" height="34" rx="4" fill="var(--idx-bg)" stroke="var(--idx-bd)" stroke-width="0.5"/>
+  <text class="mono" x="38" y="134" fill="var(--idx-fg)">key:   "risk_preference"</text>
+  <text class="mono" x="38" y="148" fill="var(--idx-fg)">value: "不碰期权，回撤≤10%"</text>
+
+  <rect x="30" y="158" width="310" height="34" rx="4" fill="var(--conf-bg)" stroke="var(--conf-bd)" stroke-width="0.5"/>
+  <text class="mono" x="38" y="172" fill="var(--conf-fg)">source:     "user_stated"</text>
+  <text class="mono" x="38" y="186" fill="var(--conf-fg)">confidence: 1.0</text>
+
+  <rect x="30" y="196" width="310" height="48" rx="4" fill="var(--time-bg)" stroke="var(--time-bd)" stroke-width="0.5"/>
+  <text class="mono" x="38" y="210" fill="var(--time-fg)">as_of:       "2026-12-14"</text>
+  <text class="mono" x="38" y="224" fill="var(--time-fg)">updated_at:  "2026-12-14T10:00"</text>
+  <text class="mono" x="38" y="238" fill="var(--time-fg)">expires_at:  null</text>
+
+  <rect x="30" y="248" width="310" height="32" rx="4" fill="var(--panel-bg)" stroke="var(--panel-bd)" stroke-width="0.5" stroke-dasharray="3 2"/>
+  <text class="mono" x="38" y="262" fill="var(--muted)">embedding: [...]  ← 仅模糊召回时需要</text>
+  <text class="sub" x="38" y="275" fill="var(--muted)">存向量库，正文仍留在结构化库</text>
+
+  <text class="sub" x="34" y="300" fill="var(--muted)">情节记忆类似，但把 key/value 换成</text>
+  <text class="sub" x="34" y="314" fill="var(--muted)">summary + scene + occurred_at</text>
+  <text class="sub" x="34" y="332" fill="var(--muted)">工作记忆则是 Message[] + 状态对象</text>
+
+  <!-- 右侧用途 -->
+  <text class="sec" x="372" y="74" fill="var(--fg)">字段在解决什么问题</text>
+
+  <rect x="372" y="82" width="288" height="34" rx="4" fill="var(--iso-bg)" stroke="var(--iso-bd)" stroke-width="0.5"/>
+  <text class="why" x="382" y="96" fill="var(--iso-fg)">隔离：没有它 → A 用户查到 B 的偏好</text>
+  <text class="why" x="382" y="110" fill="var(--iso-fg)">这是安全事故，不是 bug</text>
+
+  <rect x="372" y="120" width="288" height="34" rx="4" fill="var(--idx-bg)" stroke="var(--idx-bd)" stroke-width="0.5"/>
+  <text class="why" x="382" y="134" fill="var(--idx-fg)">索引：key 让"风险偏好"按名精确取</text>
+  <text class="why" x="382" y="148" fill="var(--idx-fg)">value 存结论，不存会膨胀的原文</text>
+
+  <rect x="372" y="158" width="288" height="34" rx="4" fill="var(--conf-bg)" stroke="var(--conf-bd)" stroke-width="0.5"/>
+  <text class="why" x="382" y="172" fill="var(--conf-fg)">冲突：用户说的(1.0) 盖过 模型推断(0.5)</text>
+  <text class="why" x="382" y="186" fill="var(--conf-fg)">不靠模型"融合"，靠数值比大小</text>
+
+  <rect x="372" y="196" width="288" height="48" rx="4" fill="var(--time-bg)" stroke="var(--time-bd)" stroke-width="0.5"/>
+  <text class="why" x="382" y="210" fill="var(--time-fg)">时间：as_of 判事实何时生效</text>
+  <text class="why" x="382" y="224" fill="var(--time-fg)">updated_at 判新旧，expires_at 判过期</text>
+  <text class="why" x="382" y="238" fill="var(--time-fg)">防"用旧结论误导当前判断"</text>
+
+  <rect x="372" y="248" width="288" height="32" rx="4" fill="var(--panel-bg)" stroke="var(--panel-bd)" stroke-width="0.5"/>
+  <text class="why" x="382" y="262" fill="var(--muted)">向量：只做"按意思找"的索引</text>
+  <text class="why" x="382" y="275" fill="var(--muted)">正文在结构化库 → 重建不丢数据</text>
+
+  <!-- 底部 -->
+  <rect x="20" y="356" width="640" height="72" rx="6" fill="var(--val-bg)" stroke="var(--val-bd)" stroke-width="0.5"/>
+  <text class="sec" x="34" y="376" fill="var(--val-fg)">一句话记住</text>
+  <text class="why" x="34" y="394" fill="var(--val-fg)">元数据比正文更重要——正文丢了只是少一条记忆，</text>
+  <text class="why" x="34" y="410" fill="var(--val-fg)">tenant_id 错了是数据泄露，as_of 错了是拿旧结论当真相，source 错了是把模型臆测当用户要求。</text>
+  <text class="why" x="34" y="424" fill="var(--val-fg)">数据结构的设计，本质上是在提前想清楚"这条记忆将来会怎么被用错"。</text>
+</svg>

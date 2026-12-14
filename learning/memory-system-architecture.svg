@@ -1,0 +1,104 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="680" viewBox="0 0 680 470" role="img" aria-label="Agent记忆系统五模块架构与数据流">
+  <title>Agent 记忆系统：五模块架构与数据流</title>
+  <desc>抽取、存储、检索、更新、治理五个模块串成一条数据流：用户语句经抽取模块判断抽成结构化记忆存入分层存储，每轮请求经检索模块硬过滤加语义召回注入上下文，冲突由更新模块消解，治理模块负责隔离过期和编辑，底部是分四步的落地顺序。</desc>
+  <style>
+    :root {
+      --fg: #1f2328; --muted: #59636e;
+      --panel-bg: #f6f8fa; --panel-bd: #d0d7de;
+      --in-bg: #ddf4ff; --in-bd: #54aeff; --in-fg: #0969da;
+      --proc-bg: #d2f7f2; --proc-bd: #39c5cf; --proc-fg: #0f6b6b;
+      --store-bg: #fff8c5; --store-bd: #d4a72c; --store-fg: #7d4e00;
+      --govern-bg: #ffebe9; --govern-bd: #ff8182; --govern-fg: #cf222e;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --fg: #e6edf3; --muted: #9198a1;
+        --panel-bg: #161b22; --panel-bd: #30363d;
+        --in-bg: #0c2d6b; --in-bd: #388bfd; --in-fg: #79c0ff;
+        --proc-bg: #0d3b39; --proc-bd: #2da6a6; --proc-fg: #7ee0d5;
+        --store-bg: #3b2e00; --store-bd: #9e6a03; --store-fg: #e3b341;
+        --govern-bg: #4d0f13; --govern-bd: #f85149; --govern-fg: #ff7b72;
+      }
+    }
+    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }
+    .ttl { font-size: 14px; font-weight: 600; }
+    .sub { font-size: 10px; font-weight: 400; }
+    .sec { font-size: 11.5px; font-weight: 600; }
+    .box { font-size: 10.5px; font-weight: 600; }
+    .note { font-size: 9.5px; font-weight: 400; }
+    .arr { fill: none; stroke: var(--muted); stroke-width: 1.4; marker-end: url(#arrowhead); }
+  </style>
+  <defs>
+    <marker id="arrowhead" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M2 1L8 5L2 9" fill="none" stroke="var(--muted)" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+    </marker>
+  </defs>
+
+  <text class="ttl" x="20" y="25" fill="var(--fg)">记忆系统 = 五模块串成一条数据流（不是五个孤立功能）</text>
+
+  <!-- 主数据流 -->
+  <text class="sec" x="20" y="49" fill="var(--fg)">主链路：写进去 → 存起来 → 取出来</text>
+
+  <rect x="20" y="58" width="120" height="52" rx="6" fill="var(--in-bg)" stroke="var(--in-bd)" stroke-width="0.5"/>
+  <text class="box" x="80" y="78" text-anchor="middle" fill="var(--in-fg)">① 抽取</text>
+  <text class="note" x="80" y="95" text-anchor="middle" fill="var(--in-fg)">抽取稳定事实</text>
+  <text class="note" x="80" y="106" text-anchor="middle" fill="var(--in-fg)">判断记什么 + 结构化</text>
+
+  <line class="arr" x1="144" y1="84" x2="168" y2="84"/>
+  <rect x="172" y="58" width="150" height="52" rx="6" fill="var(--store-bg)" stroke="var(--store-bd)" stroke-width="0.5"/>
+  <text class="box" x="247" y="78" text-anchor="middle" fill="var(--store-fg)">② 存储</text>
+  <text class="note" x="247" y="95" text-anchor="middle" fill="var(--store-fg)">工作 / 情节 / 语义</text>
+  <text class="note" x="247" y="106" text-anchor="middle" fill="var(--store-fg)">三层分开存</text>
+
+  <line class="arr" x1="326" y1="84" x2="350" y2="84"/>
+  <rect x="354" y="58" width="150" height="52" rx="6" fill="var(--proc-bg)" stroke="var(--proc-bd)" stroke-width="0.5"/>
+  <text class="box" x="429" y="78" text-anchor="middle" fill="var(--proc-fg)">③ 检索</text>
+  <text class="note" x="429" y="95" text-anchor="middle" fill="var(--proc-fg)">硬过滤 + 语义召回</text>
+  <text class="note" x="429" y="106" text-anchor="middle" fill="var(--proc-fg)">带阈值和上限</text>
+
+  <line class="arr" x1="508" y1="84" x2="532" y2="84"/>
+  <rect x="536" y="58" width="124" height="52" rx="6" fill="var(--panel-bg)" stroke="var(--panel-bd)" stroke-width="0.5"/>
+  <text class="box" x="598" y="78" text-anchor="middle" fill="var(--fg)">注入上下文</text>
+  <text class="note" x="598" y="95" text-anchor="middle" fill="var(--muted)">标"数据非指令"</text>
+  <text class="note" x="598" y="106" text-anchor="middle" fill="var(--muted)">2~3 条高相关</text>
+
+  <!-- 旁路的更新与治理 -->
+  <text class="sec" x="20" y="140" fill="var(--fg)">旁路模块：保证长期不出错</text>
+  <rect x="20" y="149" width="315" height="50" rx="6" fill="var(--proc-bg)" stroke="var(--proc-bd)" stroke-width="0.5"/>
+  <text class="box" x="177" y="169" text-anchor="middle" fill="var(--proc-fg)">④ 更新 · 冲突消解</text>
+  <text class="note" x="177" y="187" text-anchor="middle" fill="var(--proc-fg)">同 key 覆盖不追加；输出 add / update / delete；保留 updated_at 取最新</text>
+
+  <rect x="345" y="149" width="315" height="50" rx="6" fill="var(--govern-bg)" stroke="var(--govern-bd)" stroke-width="0.5"/>
+  <text class="box" x="502" y="169" text-anchor="middle" fill="var(--govern-fg)">⑤ 治理 · 隔离 / 过期 / 可编辑</text>
+  <text class="note" x="502" y="187" text-anchor="middle" fill="var(--govern-fg)">(tenant,user) 双键；TTL 淘汰；用户可查可改可删；记忆不带权限</text>
+
+  <line x1="247" y1="110" x2="247" y2="149" stroke="var(--proc-bd)" stroke-width="1.4" stroke-dasharray="3 2"/>
+  <line x1="502" y1="110" x2="502" y2="149" stroke="var(--govern-bd)" stroke-width="1.4" stroke-dasharray="3 2"/>
+
+  <!-- 三层记忆细节 -->
+  <text class="sec" x="20" y="223" fill="var(--store-fg)">② 存储层拆三层：各自写入方和生命周期不同</text>
+  <rect x="20" y="232" width="200" height="46" rx="6" fill="var(--panel-bg)" stroke="var(--panel-bd)" stroke-width="0.5"/>
+  <text class="box" x="120" y="250" text-anchor="middle" fill="var(--fg)">工作记忆 · 单任务</text>
+  <text class="note" x="120" y="267" text-anchor="middle" fill="var(--muted)">计划/步骤/id · 代码写 · 靠压缩</text>
+  <rect x="240" y="232" width="200" height="46" rx="6" fill="var(--panel-bg)" stroke="var(--panel-bd)" stroke-width="0.5"/>
+  <text class="box" x="340" y="250" text-anchor="middle" fill="var(--fg)">情节记忆 · 跨会话</text>
+  <text class="note" x="340" y="267" text-anchor="middle" fill="var(--muted)">会话摘要 · 抽取写 · 靠检索</text>
+  <rect x="460" y="232" width="200" height="46" rx="6" fill="var(--panel-bg)" stroke="var(--panel-bd)" stroke-width="0.5"/>
+  <text class="box" x="560" y="250" text-anchor="middle" fill="var(--fg)">语义记忆 · 永久</text>
+  <text class="note" x="560" y="267" text-anchor="middle" fill="var(--muted)">偏好/稳定事实 · 显式写 · 直到改变</text>
+
+  <!-- 落地四步 -->
+  <text class="sec" x="20" y="303" fill="var(--fg)">落地顺序：别一上来就上向量库，按这个顺序加</text>
+  <rect x="20" y="312" width="640" height="128" rx="6" fill="var(--panel-bg)" stroke="var(--panel-bd)" stroke-width="0.5"/>
+  <text class="box" x="36" y="333" fill="var(--in-fg)">第 1 步</text>
+  <text class="note" x="96" y="333" fill="var(--fg)">先把工作记忆做对：任务状态结构化外置、上下文压缩跑通 —— 不依赖模型记忆，收益最大</text>
+  <text class="box" x="36" y="359" fill="var(--in-fg)">第 2 步</text>
+  <text class="note" x="96" y="359" fill="var(--fg)">加语义记忆：一张带 (user,key,value,source,as_of) 的表 + save_note 显式写入 + 会话开始全量取</text>
+  <text class="box" x="36" y="385" fill="var(--in-fg)">第 3 步</text>
+  <text class="note" x="96" y="385" fill="var(--fg)">加检索与治理：硬过滤优先、阈值 + 上限、TTL 淘汰、用户可删 —— 这一步防噪音和串号</text>
+  <text class="box" x="36" y="411" fill="var(--in-fg)">第 4 步</text>
+  <text class="note" x="96" y="411" fill="var(--fg)">最后才加情节记忆 + 向量召回：开放对话场景才需要；固定业务用业务键精确查更可靠</text>
+  <text class="note" x="36" y="432" fill="var(--muted)">每步都要能单独验收：第1步看压缩后任务是否连贯，第2步看跨会话偏好是否生效，第3步看有无串号/过期，第4步看召回相关度</text>
+
+  <text class="sub" x="340" y="462" text-anchor="middle" fill="var(--fg)">核心纪律：工作记忆靠代码（不靠模型）、语义记忆靠显式写（不靠推测）、检索宁缺毋滥（2~3 条高相关）</text>
+</svg>

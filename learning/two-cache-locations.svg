@@ -1,0 +1,79 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="680" viewBox="0 0 680 350" role="img" aria-label="两道缓存位置和节省内容">
+  <title>两道缓存位置和节省内容</title>
+  <desc>Query 语义缓存在应用层，命中后直接返回答案；Prompt 前缀缓存在模型推理层，命中后仍生成答案但跳过前缀计算。</desc>
+  <style>
+    :root {
+      --fg: #1f2328; --muted: #59636e; --border: #d0d7de;
+      --blue-bg: #ddf4ff; --blue-bd: #54aeff; --blue-fg: #0969da; --blue-sub: #0550ae;
+      --teal-bg: #d2f7f2; --teal-bd: #39c5cf; --teal-fg: #0f6b6b; --teal-sub: #07595a;
+      --gray-bg: #f6f8fa; --gray-bd: #d0d7de; --gray-fg: #59636e; --gray-sub: #59636e;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --fg: #e6edf3; --muted: #9198a1; --border: #3d444d;
+        --blue-bg: #122d44; --blue-bd: #388bfd; --blue-fg: #79c0ff; --blue-sub: #a5d6ff;
+        --teal-bg: #0d3b39; --teal-bd: #2da6a6; --teal-fg: #7ee0d5; --teal-sub: #a5f3ea;
+        --gray-bg: #161b22; --gray-bd: #3d444d; --gray-fg: #9198a1; --gray-sub: #9198a1;
+      }
+    }
+    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }
+    .th { font-size: 14px; font-weight: 500; }
+    .ts { font-size: 11px; font-weight: 400; }
+    .arr { fill: none; stroke: var(--muted); stroke-width: 1.5; marker-end: url(#arrowhead); }
+  </style>
+  <defs>
+    <marker id="arrowhead" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M2 1L8 5L2 9" fill="none" stroke="var(--muted)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+    </marker>
+  </defs>
+
+  <text class="th" x="40" y="28" fill="var(--fg)">两道缓存：一个在应用层，一个在模型推理层</text>
+
+  <rect x="40" y="50" width="280" height="36" rx="8" fill="var(--blue-bg)" stroke="var(--blue-bd)" stroke-width="0.5"/>
+  <text class="th" x="180" y="68" text-anchor="middle" dominant-baseline="central" fill="var(--blue-fg)">应用层 · 你的 Agent 服务</text>
+
+  <rect x="40" y="100" width="280" height="44" rx="8" fill="var(--gray-bg)" stroke="var(--gray-bd)" stroke-width="0.5"/>
+  <text class="ts" x="180" y="122" text-anchor="middle" dominant-baseline="central" fill="var(--gray-fg)">用户问题进来</text>
+  <line class="arr" x1="180" y1="144" x2="180" y2="158"/>
+
+  <rect x="40" y="160" width="280" height="48" rx="8" fill="var(--blue-bg)" stroke="var(--blue-bd)" stroke-width="0.5"/>
+  <text class="th" x="180" y="176" text-anchor="middle" fill="var(--blue-fg)">Query 语义缓存</text>
+  <text class="ts" x="180" y="196" text-anchor="middle" fill="var(--blue-sub)">问题 → 完整答案</text>
+  <line class="arr" x1="105" y1="208" x2="105" y2="228"/>
+  <line class="arr" x1="255" y1="208" x2="255" y2="228"/>
+
+  <rect x="40" y="230" width="130" height="60" rx="8" fill="var(--teal-bg)" stroke="var(--teal-bd)" stroke-width="0.5"/>
+  <text class="th" x="105" y="248" text-anchor="middle" fill="var(--teal-fg)">命中</text>
+  <text class="ts" x="105" y="266" text-anchor="middle" fill="var(--teal-sub)">直接返回答案</text>
+  <text class="ts" x="105" y="282" text-anchor="middle" fill="var(--teal-sub)">后面全跳过</text>
+
+  <rect x="190" y="230" width="130" height="60" rx="8" fill="var(--gray-bg)" stroke="var(--gray-bd)" stroke-width="0.5"/>
+  <text class="th" x="255" y="248" text-anchor="middle" fill="var(--gray-fg)">未命中</text>
+  <text class="ts" x="255" y="266" text-anchor="middle" fill="var(--gray-sub)">拼 prompt</text>
+  <text class="ts" x="255" y="282" text-anchor="middle" fill="var(--gray-sub)">继续进模型</text>
+
+  <rect x="360" y="50" width="280" height="36" rx="8" fill="var(--teal-bg)" stroke="var(--teal-bd)" stroke-width="0.5"/>
+  <text class="th" x="500" y="68" text-anchor="middle" dominant-baseline="central" fill="var(--teal-fg)">模型推理层 · 服务端</text>
+
+  <rect x="360" y="100" width="280" height="44" rx="8" fill="var(--gray-bg)" stroke="var(--gray-bd)" stroke-width="0.5"/>
+  <text class="ts" x="500" y="122" text-anchor="middle" dominant-baseline="central" fill="var(--gray-fg)">收到完整 prompt</text>
+  <line class="arr" x1="500" y1="144" x2="500" y2="158"/>
+
+  <rect x="360" y="160" width="280" height="48" rx="8" fill="var(--teal-bg)" stroke="var(--teal-bd)" stroke-width="0.5"/>
+  <text class="th" x="500" y="176" text-anchor="middle" fill="var(--teal-fg)">前缀 KV 缓存</text>
+  <text class="ts" x="500" y="196" text-anchor="middle" fill="var(--teal-sub)">固定前缀 → K/V 张量</text>
+  <line class="arr" x1="425" y1="208" x2="425" y2="228"/>
+  <line class="arr" x1="575" y1="208" x2="575" y2="228"/>
+
+  <rect x="360" y="230" width="130" height="60" rx="8" fill="var(--teal-bg)" stroke="var(--teal-bd)" stroke-width="0.5"/>
+  <text class="th" x="425" y="248" text-anchor="middle" fill="var(--teal-fg)">命中</text>
+  <text class="ts" x="425" y="266" text-anchor="middle" fill="var(--teal-sub)">跳过前缀计算</text>
+  <text class="ts" x="425" y="282" text-anchor="middle" fill="var(--teal-sub)">仍生成答案</text>
+
+  <rect x="510" y="230" width="130" height="60" rx="8" fill="var(--gray-bg)" stroke="var(--gray-bd)" stroke-width="0.5"/>
+  <text class="th" x="575" y="248" text-anchor="middle" fill="var(--gray-fg)">未命中</text>
+  <text class="ts" x="575" y="266" text-anchor="middle" fill="var(--gray-sub)">全部 token</text>
+  <text class="ts" x="575" y="282" text-anchor="middle" fill="var(--gray-sub)">重新计算</text>
+
+  <text class="th" x="340" y="326" text-anchor="middle" fill="var(--fg)">Query 缓存：请求根本不进模型；前缀缓存：进了模型但少算前面一段</text>
+</svg>
