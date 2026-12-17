@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="680" viewBox="0 0 680 340" role="img" aria-label="call、step、run 三层各自的前置与后置记录：三层都可能悬挂，所以都要前置记录；messages 快照挂 step 且必须当场存">
+  <title>三层的前置与后置记录</title>
+  <desc>任何可能不返回的边界都要有前置记录。call 层前置记 args、callId 和当时上下文，后置记返回摘要、evidence id 和错误分类，悬挂场景是崩溃、超时、取消。step 层前置记 messages 快照和模型与 prompt 版本，后置记 finish_reason、tool_calls 和 token 用量，悬挂场景是请求超时、连接断。run 层前置记派发参数、授权身份和预算上限，后置记结论、步数、成本和收尾原因，悬挂场景是被 cap 或用户取消。messages 快照挂 step 不挂 run，且必须当场存，因为 compaction 改的是这次发出去的，磁盘会话文件是完整原文。</desc>
+  <style>
+    :root {
+      --fg: #1f2328; --muted: #59636e;
+      --panel-bg: #f6f8fa; --panel-bd: #d0d7de;
+      --new-bg: #ddf4ff; --new-bd: #54aeff; --new-fg: #0969da;
+      --cur-bg: #dafbe1; --cur-bd: #4ac26b; --cur-fg: #116329;
+      --warn-bg: #fff8c5; --warn-bd: #d4a72c; --warn-fg: #7d4e00;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --fg: #e6edf3; --muted: #9198a1;
+        --panel-bg: #161b22; --panel-bd: #30363d;
+        --new-bg: #0c2d6b; --new-bd: #388bfd; --new-fg: #79c0ff;
+        --cur-bg: #0f2f1a; --cur-bd: #3fb950; --cur-fg: #7ee787;
+        --warn-bg: #352a00; --warn-bd: #9e6a03; --warn-fg: #eac54f;
+      }
+    }
+    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }
+    .hd { font-size: 12px; font-weight: 600; }
+    .name { font-size: 13px; font-weight: 600; fill: var(--fg); }
+    .val { font-size: 12px; font-weight: 400; fill: var(--fg); }
+    .desc { font-size: 11px; font-weight: 400; fill: var(--muted); }
+    .note { font-size: 11.5px; font-weight: 400; fill: var(--warn-fg); }
+    .sep { stroke: var(--panel-bd); stroke-width: 1; }
+  </style>
+
+  <rect x="40" y="40" width="600" height="34" rx="8" fill="var(--panel-bg)" stroke="var(--panel-bd)" stroke-width="1"/>
+  <text class="hd" x="52" y="57" dominant-baseline="central" fill="var(--fg)">层</text>
+  <text class="hd" x="136" y="57" dominant-baseline="central" fill="var(--new-fg)">前置：只有发起时才存在</text>
+  <text class="hd" x="404" y="57" dominant-baseline="central" fill="var(--cur-fg)">后置：返回时才有</text>
+
+  <text class="name" x="52" y="96" dominant-baseline="central">call</text>
+  <text class="desc" x="52" y="116" dominant-baseline="central">工具调用</text>
+  <text class="val" x="136" y="96" dominant-baseline="central">args + callId + 当时上下文</text>
+  <text class="desc" x="136" y="116" dominant-baseline="central">悬挂：崩溃 / 超时 / 取消</text>
+  <text class="val" x="404" y="96" dominant-baseline="central">返回摘要 · evidence id</text>
+  <text class="desc" x="404" y="116" dominant-baseline="central">错误分类 · 是否真执行</text>
+
+  <line class="sep" x1="40" y1="132" x2="640" y2="132"/>
+
+  <text class="name" x="52" y="154" dominant-baseline="central">step</text>
+  <text class="desc" x="52" y="174" dominant-baseline="central">模型调用</text>
+  <text class="val" x="136" y="154" dominant-baseline="central">messages 快照 + 模型与 prompt 版本</text>
+  <text class="desc" x="136" y="174" dominant-baseline="central">悬挂：请求超时 / 连接断</text>
+  <text class="val" x="404" y="154" dominant-baseline="central">finish_reason · tool_calls</text>
+  <text class="desc" x="404" y="174" dominant-baseline="central">token 用量 · 耗时</text>
+
+  <line class="sep" x1="40" y1="190" x2="640" y2="190"/>
+
+  <text class="name" x="52" y="212" dominant-baseline="central">run</text>
+  <text class="desc" x="52" y="232" dominant-baseline="central">主 / 子 agent</text>
+  <text class="val" x="136" y="212" dominant-baseline="central">派发参数 + 授权身份 + 预算上限</text>
+  <text class="desc" x="136" y="232" dominant-baseline="central">悬挂：被 cap / 用户取消</text>
+  <text class="val" x="404" y="212" dominant-baseline="central">结论 · 步数 · 成本</text>
+  <text class="desc" x="404" y="232" dominant-baseline="central">收尾原因（capped / cancelled）</text>
+
+  <line class="sep" x1="40" y1="248" x2="640" y2="248"/>
+
+  <rect x="40" y="264" width="600" height="56" rx="8" fill="var(--warn-bg)" stroke="var(--warn-bd)" stroke-width="1"/>
+  <text class="note" x="340" y="283" text-anchor="middle" dominant-baseline="central">messages 快照挂 step 不挂 run：同一 run 里每一步装配的上下文都不同</text>
+  <text class="note" x="340" y="303" text-anchor="middle" dominant-baseline="central">且必须当场存 —— compaction 改的是「这次发出去的」，磁盘会话文件是完整原文</text>
+</svg>

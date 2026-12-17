@@ -1,0 +1,98 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="680" viewBox="0 0 680 470" role="img" aria-label="Agentic RAG 一体化检索链路与四道过滤">
+  <title>Agentic RAG 检索链路</title>
+  <desc>任务先判断是否需要检索，再做 Query 改写，混合召回后 rerank，权限与时效过滤必须在生成之前，证据登记成 id 后由模型带引用生成。证据不足时改写重试，次数有上限并有停止条件。</desc>
+  <style>
+    :root {
+      --fg: #1f2328; --muted: #59636e;
+      --panel-bg: #f6f8fa; --panel-bd: #d0d7de;
+      --r-bg: #ddf4ff; --r-bd: #54aeff; --r-fg: #0969da;
+      --f-bg: #fff8c5; --f-bd: #d4a72c; --f-fg: #7d4e00;
+      --g-bg: #dafbe1; --g-bd: #4ac26b; --g-fg: #116329;
+      --x-bg: #ffebe9; --x-bd: #ff8182; --x-fg: #a40e26;
+      --s-bg: #eaeef2; --s-bd: #8c959f; --s-fg: #3d444d;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --fg: #e6edf3; --muted: #9198a1;
+        --panel-bg: #161b22; --panel-bd: #30363d;
+        --r-bg: #0c2d6b; --r-bd: #388bfd; --r-fg: #79c0ff;
+        --f-bg: #352a00; --f-bd: #9e6a03; --f-fg: #eac54f;
+        --g-bg: #0f2f1a; --g-bd: #3fb950; --g-fg: #7ee787;
+        --x-bg: #4b1113; --x-bd: #f85149; --x-fg: #ffa198;
+        --s-bg: #21262d; --s-bd: #6e7681; --s-fg: #c9d1d9;
+      }
+    }
+    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }
+    .ttl { font-size: 15px; font-weight: 600; fill: var(--fg); }
+    .sub { font-size: 11px; font-weight: 400; fill: var(--muted); }
+    .name { font-size: 12.5px; font-weight: 600; }
+    .desc { font-size: 11px; font-weight: 400; fill: var(--fg); }
+    .tag { font-size: 10.5px; font-weight: 400; fill: var(--muted); }
+    .box { stroke-width: 1; }
+    .arr { fill: none; stroke: var(--muted); stroke-width: 1.4; marker-end: url(#arrowhead); }
+    .loop { fill: none; stroke: var(--f-fg); stroke-width: 1.4; marker-end: url(#arrowhead-f); }
+  </style>
+  <defs>
+    <marker id="arrowhead" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M2 1L8 5L2 9" fill="none" stroke="context-stroke" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+    </marker>
+    <marker id="arrowhead-f" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M2 1L8 5L2 9" fill="none" stroke="var(--f-fg)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+    </marker>
+  </defs>
+
+  <text class="ttl" x="40" y="32">Agentic RAG：检索是工具，不是一次预处理</text>
+  <text class="sub" x="40" y="50">什么时候检索由模型判断，但过滤、权限和停止条件必须由代码定死</text>
+
+  <!-- 主链 5 步 -->
+  <rect class="box" x="40" y="70" width="112" height="56" rx="8" fill="var(--s-bg)" stroke="var(--s-bd)"/>
+  <text class="name" x="52" y="92" fill="var(--s-fg)">① 要不要检索</text>
+  <text class="desc" x="52" y="110">模型判断 / 规则前置</text>
+  <line class="arr" x1="152" y1="98" x2="176" y2="98"/>
+
+  <rect class="box" x="176" y="70" width="112" height="56" rx="8" fill="var(--r-bg)" stroke="var(--r-bd)"/>
+  <text class="name" x="188" y="92" fill="var(--r-fg)">② Query 改写</text>
+  <text class="desc" x="188" y="110">指代消解 / 多意图</text>
+  <line class="arr" x1="288" y1="98" x2="312" y2="98"/>
+
+  <rect class="box" x="312" y="70" width="112" height="56" rx="8" fill="var(--r-bg)" stroke="var(--r-bd)"/>
+  <text class="name" x="324" y="92" fill="var(--r-fg)">③ 混合召回</text>
+  <text class="desc" x="324" y="110">BM25 + 向量 + RRF</text>
+  <line class="arr" x1="424" y1="98" x2="448" y2="98"/>
+
+  <rect class="box" x="448" y="70" width="112" height="56" rx="8" fill="var(--r-bg)" stroke="var(--r-bd)"/>
+  <text class="name" x="460" y="92" fill="var(--r-fg)">④ rerank</text>
+  <text class="desc" x="460" y="110">精排 + 数量上限</text>
+  <line class="arr" x1="560" y1="98" x2="584" y2="98"/>
+
+  <rect class="box" x="584" y="70" width="56" height="56" rx="8" fill="var(--s-bg)" stroke="var(--s-bd)"/>
+  <text class="name" x="592" y="92" fill="var(--s-fg)">⑤ 生成</text>
+  <text class="desc" x="592" y="110">带引用</text>
+
+  <!-- 硬过滤 -->
+  <rect class="box" x="40" y="146" width="600" height="62" rx="8" fill="var(--x-bg)" stroke="var(--x-bd)"/>
+  <text class="name" x="56" y="168" fill="var(--x-fg)">硬过滤 · 必须在进模型之前，代码执行，不交给模型</text>
+  <text class="desc" x="56" y="188">权限隔离（按会话身份行级 / 字段级过滤）· 时效与版本过滤 · 相关性阈值（低于阈值宁可不带）</text>
+  <text class="desc" x="56" y="204">顺序不能换：先权限后召回会漏数据但安全，先召回后权限会在日志和缓存里留下越权内容</text>
+  <line class="arr" x1="504" y1="126" x2="504" y2="146"/>
+
+  <!-- 证据与生成 -->
+  <rect class="box" x="40" y="226" width="600" height="70" rx="8" fill="var(--g-bg)" stroke="var(--g-bd)"/>
+  <text class="name" x="56" y="248" fill="var(--g-fg)">证据登记 → 模型只拿短文本 + 引用 id</text>
+  <text class="desc" x="56" y="268">原文留证据库（不进上下文、不按 token 计费），上下文里放摘要 + id；生成时要求每个结论挂 id</text>
+  <text class="desc" x="56" y="286">没挂 id 的结论 = 不可核查，评测集里直接判错（B 轨断言）</text>
+
+  <!-- 回路 -->
+  <path class="loop" d="M640 261 H656 V138 H300 V126"/>
+  <text class="tag" x="318" y="134" fill="var(--f-fg)">证据不足 → 改写重试</text>
+
+  <rect class="box" x="40" y="314" width="600" height="62" rx="8" fill="var(--f-bg)" stroke="var(--f-bd)"/>
+  <text class="name" x="56" y="336" fill="var(--f-fg)">停止条件（否则会无限检索）</text>
+  <text class="desc" x="56" y="356">检索次数上限 · 连续两次没有新信息就停 · 已能回答就停 · 预算用尽就带着"证据不足"收尾</text>
+  <text class="desc" x="56" y="372">"再多查一次"没有代价意识是 Agentic RAG 最常见的退化</text>
+
+  <!-- 何时不该检索 -->
+  <rect class="box" x="40" y="394" width="600" height="50" rx="8" fill="var(--panel-bg)" stroke="var(--panel-bd)"/>
+  <text class="name" x="56" y="416" fill="var(--fg)">什么时候不该检索</text>
+  <text class="desc" x="56" y="434">答案在结构化接口里（直接调工具）· 靠推理不靠事实 · 实时状态（查库不是查文档）—— 检索是补充，不是默认动作</text>
+</svg>

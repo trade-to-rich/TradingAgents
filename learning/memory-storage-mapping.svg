@@ -46,7 +46,7 @@
   <text class="box" x="150" y="90" fill="var(--c1-fg)">Redis / 内存</text>
   <text class="sub" x="150" y="106" fill="var(--c1-fg)">或会话表</text>
   <text class="mono" x="330" y="88" fill="var(--fg)">session_id → {</text>
-  <text class="mono" x="330" y="100" fill="var(--fg)">&nbsp;&nbsp;messages, task_state }</text>
+  <text class="mono" x="330" y="100" fill="var(--fg)">&#160;&#160;messages, task_state }</text>
   <text class="mono" x="330" y="112" fill="var(--fg)">TTL = 会话时限</text>
   <text class="sub" x="330" y="127" fill="var(--c1-fg)">key-value 直接取</text>
   <text class="box" x="530" y="90" fill="var(--c1-fg)">SET + EXPIRE</text>
@@ -61,8 +61,8 @@
   <text class="box" x="150" y="164" fill="var(--c2-fg)">PostgreSQL / MySQL</text>
   <text class="sub" x="150" y="180" fill="var(--c2-fg)">或 Redis / SQLite</text>
   <text class="mono" x="330" y="160" fill="var(--fg)">TABLE memory(</text>
-  <text class="mono" x="330" y="172" fill="var(--fg)">&nbsp;&nbsp;tenant, user, key,</text>
-  <text class="mono" x="330" y="184" fill="var(--fg)">&nbsp;&nbsp;value, source, as_of ...)</text>
+  <text class="mono" x="330" y="172" fill="var(--fg)">&#160;&#160;tenant, user, key,</text>
+  <text class="mono" x="330" y="184" fill="var(--fg)">&#160;&#160;value, source, as_of ...)</text>
   <text class="mono" x="330" y="196" fill="var(--fg)">PK(tenant,user,key)</text>
   <text class="sub" x="330" y="209" fill="var(--c2-fg)">B+ 树索引精确查</text>
   <text class="box" x="530" y="164" fill="var(--c2-fg)">UPSERT by key</text>
@@ -79,8 +79,8 @@
   <text class="sub" x="150" y="260" fill="var(--c3-fg)">或 pgvector / ES</text>
   <text class="sub" x="150" y="276" fill="var(--c3-fg)">+ 关系库存正文</text>
   <text class="mono" x="330" y="240" fill="var(--fg)">collection:</text>
-  <text class="mono" x="330" y="252" fill="var(--fg)">&nbsp;&nbsp;{id, embedding,</text>
-  <text class="mono" x="330" y="264" fill="var(--fg)">&nbsp;&nbsp;&nbsp;user_id, occurred_at}</text>
+  <text class="mono" x="330" y="252" fill="var(--fg)">&#160;&#160;{id, embedding,</text>
+  <text class="mono" x="330" y="264" fill="var(--fg)">&#160;&#160;&#160;user_id, occurred_at}</text>
   <text class="sub" x="330" y="280" fill="var(--c3-fg)">向量索引 ANN 检索</text>
   <text class="box" x="530" y="244" fill="var(--c3-fg)">写入时算向量</text>
   <text class="mono" x="530" y="259" fill="var(--fg)">topK 相似召回</text>

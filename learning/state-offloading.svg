@@ -62,8 +62,8 @@
   <rect x="370" y="237" width="290" height="92" rx="6" fill="var(--blue-bg)" stroke="var(--blue-bd)" stroke-width="0.5"/>
   <text class="msg" x="382" y="256" fill="var(--blue-fg)">外部 state.json（固定大小）</text>
   <text class="mono" x="382" y="276" fill="var(--fg)">{ task: "查茅台",</text>
-  <text class="mono" x="382" y="291" fill="var(--fg)">&nbsp;&nbsp;step: "查周线", done: ["日线"],</text>
-  <text class="mono" x="382" y="306" fill="var(--fg)">&nbsp;&nbsp;lang: "zh" }</text>
+  <text class="mono" x="382" y="291" fill="var(--fg)">&#160;&#160;step: "查周线", done: ["日线"],</text>
+  <text class="mono" x="382" y="306" fill="var(--fg)">&#160;&#160;lang: "zh" }</text>
   <text class="sub" x="382" y="323" fill="var(--blue-fg)">覆盖更新，永远只留当前值</text>
 
   <!-- 底部 -->

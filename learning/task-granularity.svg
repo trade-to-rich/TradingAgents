@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="680" viewBox="0 0 680 276" role="img" aria-label="任务拆解粒度对比：太粗、合适、太碎，以及错误累积的代价">
+  <title>任务粒度：太粗、合适、太碎</title>
+  <desc>太粗的子任务一次失败要整体重来，定位不到哪一步错；合适的粒度是完成是什么样一眼能判断，错了只重做这一块；太碎的子任务按动作拆，没有可验证产出，错误还会累积。底部给出错误累积的算术：每步 95% 正确，10 步串联只剩约 60%。</desc>
+  <style>
+    :root {
+      --fg: #1f2328; --muted: #59636e;
+      --panel-bg: #f6f8fa; --panel-bd: #d0d7de;
+      --cur-bg: #dafbe1; --cur-bd: #4ac26b; --cur-fg: #116329;
+      --warn-bg: #fff8c5; --warn-bd: #d4a72c; --warn-fg: #7d4e00;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --fg: #e6edf3; --muted: #9198a1;
+        --panel-bg: #161b22; --panel-bd: #30363d;
+        --cur-bg: #0f2f1a; --cur-bd: #3fb950; --cur-fg: #7ee787;
+        --warn-bg: #352a00; --warn-bd: #9e6a03; --warn-fg: #eac54f;
+      }
+    }
+    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }
+    .h { font-size: 13px; font-weight: 600; }
+    .b { font-size: 11px; font-weight: 400; }
+    .note { font-size: 11.5px; font-weight: 400; }
+  </style>
+
+  <rect x="40" y="40" width="180" height="116" rx="8" fill="var(--panel-bg)" stroke="var(--panel-bd)" stroke-width="1"/>
+  <text class="h" x="56" y="64" fill="var(--fg)">太粗</text>
+  <text class="b" x="56" y="90" fill="var(--muted)">一个子任务包揽全部</text>
+  <text class="b" x="56" y="110" fill="var(--muted)">失败要整体重来</text>
+  <text class="b" x="56" y="130" fill="var(--muted)">定位不到哪一步错</text>
+
+  <rect x="250" y="40" width="180" height="116" rx="8" fill="var(--cur-bg)" stroke="var(--cur-bd)" stroke-width="1"/>
+  <text class="h" x="266" y="64" fill="var(--cur-fg)">合适</text>
+  <text class="b" x="266" y="90" fill="var(--cur-fg)">完成是什么样一眼能判断</text>
+  <text class="b" x="266" y="110" fill="var(--cur-fg)">错了只重做这一块</text>
+  <text class="b" x="266" y="130" fill="var(--cur-fg)">能并行、能独立验证</text>
+
+  <rect x="460" y="40" width="180" height="116" rx="8" fill="var(--panel-bg)" stroke="var(--panel-bd)" stroke-width="1"/>
+  <text class="h" x="476" y="64" fill="var(--fg)">太碎</text>
+  <text class="b" x="476" y="90" fill="var(--muted)">按动作拆，没有交付物</text>
+  <text class="b" x="476" y="110" fill="var(--muted)">上下文要重复传</text>
+  <text class="b" x="476" y="130" fill="var(--muted)">错误逐级累积</text>
+
+  <rect x="40" y="180" width="600" height="56" rx="8" fill="var(--warn-bg)" stroke="var(--warn-bd)" stroke-width="1"/>
+  <text class="note" x="56" y="200" dominant-baseline="central" fill="var(--warn-fg)">为什么不能拆太碎：每步 95% 正确，10 步串联只剩约 60%</text>
+  <text class="note" x="56" y="220" dominant-baseline="central" fill="var(--warn-fg)">粒度判据：完成是什么样，一眼能判断——可验证、可独立、不太小</text>
+</svg>

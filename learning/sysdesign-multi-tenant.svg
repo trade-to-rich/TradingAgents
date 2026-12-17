@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="680" viewBox="0 0 680 424" role="img" aria-label="单用户 Agent 改造成多租户服务：身份、授权、配额、隔离、审计五条线贯穿每一层">
+  <title>多租户改造：五条线贯穿每一层</title>
+  <desc>把单用户 Agent 改造成多租户服务要补五层：身份（三层 tenant_id、user_id、session_id）、授权信封（定身份后构建可用目录，只在子集里检索，执行时再校验）、配额闸门（并发、速率、token 预算，成本按租户归属）、数据隔离（会话、记忆、证据、索引；物理隔离最安全但贵，逻辑隔离便宜但漏带租户条件就是泄露）、可观测与审计（trace 带租户字段、指标按租户分组、审计日志）。</desc>
+  <style>
+    :root {
+      --fg: #1f2328; --muted: #59636e;
+      --panel-bg: #f6f8fa; --panel-bd: #d0d7de;
+      --new-bg: #ddf4ff; --new-bd: #54aeff; --new-fg: #0969da;
+      --cur-bg: #dafbe1; --cur-bd: #4ac26b; --cur-fg: #116329;
+      --warn-bg: #fff8c5; --warn-bd: #d4a72c; --warn-fg: #7d4e00;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --fg: #e6edf3; --muted: #9198a1;
+        --panel-bg: #161b22; --panel-bd: #30363d;
+        --new-bg: #0c2d6b; --new-bd: #388bfd; --new-fg: #79c0ff;
+        --cur-bg: #0f2f1a; --cur-bd: #3fb950; --cur-fg: #7ee787;
+        --warn-bg: #352a00; --warn-bd: #9e6a03; --warn-fg: #eac54f;
+      }
+    }
+    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }
+    .ttl { font-size: 15px; font-weight: 600; fill: var(--fg); }
+    .sub { font-size: 11.5px; font-weight: 400; fill: var(--muted); }
+    .name { font-size: 13px; font-weight: 600; }
+    .desc { font-size: 11px; font-weight: 400; fill: var(--muted); }
+    .note { font-size: 11.5px; font-weight: 400; fill: var(--fg); }
+    .box { stroke-width: 1; }
+  </style>
+
+  <text class="ttl" x="40" y="26">多租户改造：五条线贯穿每一层</text>
+  <text class="sub" x="40" y="48">身份 · 授权 · 配额 · 隔离 · 审计 —— 缺一条就是数据泄露或无法计费</text>
+
+  <rect class="box" x="40" y="64" width="600" height="52" rx="8" fill="var(--new-bg)" stroke="var(--new-bd)"/>
+  <text class="name" x="56" y="84" fill="var(--new-fg)">① 身份：tenant_id → user_id → session_id</text>
+  <text class="desc" x="56" y="102">认证走 SSO / 飞书企业应用；请求上下文带全三层，下游每一层都要能取到</text>
+
+  <rect class="box" x="40" y="130" width="600" height="52" rx="8" fill="var(--new-bg)" stroke="var(--new-bd)"/>
+  <text class="name" x="56" y="150" fill="var(--new-fg)">② 授权信封：定身份 → 构建可用目录 → 只在子集里检索 → 执行时再校验</text>
+  <text class="desc" x="56" y="168">顺序不能换：先搜后滤会泄露名字和描述，诱导模型围绕不可用能力做规划</text>
+
+  <rect class="box" x="40" y="196" width="600" height="52" rx="8" fill="var(--warn-bg)" stroke="var(--warn-bd)"/>
+  <text class="name" x="56" y="216" fill="var(--warn-fg)">③ 配额闸门：并发任务数 / 速率 / token 预算</text>
+  <text class="desc" x="56" y="234">满了排队给位置，不是直接 503；成本按 tenant_id 归属，否则无法计费</text>
+
+  <rect class="box" x="40" y="262" width="600" height="52" rx="8" fill="var(--cur-bg)" stroke="var(--cur-bd)"/>
+  <text class="name" x="56" y="282" fill="var(--cur-fg)">④ 数据隔离：会话 · trace / 记忆 / evidence / 索引</text>
+  <text class="desc" x="56" y="300">物理隔离最安全但贵；逻辑隔离便宜，但漏带 tenant_id 就是泄露 —— 必须存储层强制 scope</text>
+
+  <rect class="box" x="40" y="328" width="600" height="52" rx="8" fill="var(--panel-bg)" stroke="var(--panel-bd)"/>
+  <text class="name" x="56" y="348" fill="var(--fg)">⑤ 可观测与审计：trace 带租户字段 · 指标按租户分组 · 审计日志</text>
+  <text class="desc" x="56" y="366">谁在何时调了什么工具、写了什么数据；按租户打标签要注意高基数</text>
+
+  <text class="note" x="40" y="406">多租户不是"加个 user_id 字段"，是把五条线同时贯穿到每一层。</text>
+</svg>

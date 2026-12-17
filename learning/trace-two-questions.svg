@@ -1,0 +1,84 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="680" viewBox="0 0 680 372" role="img" aria-label="Trace 定位的两个问题：失败在哪一层，以及是哪一类失败；后两类失败在树上看不到 failed 标记">
+  <title>Trace 定位：先剥到层，再分清是哪一类失败</title>
+  <desc>Trace 是一棵四层树：turn、run、step、call，从外往里剥找到第一个状态不对的节点。但失败分三类：显式报错在树上有 failed 标记，看错误码就够；静默失败没有报错但结果不对，要看工具实际返回了什么；幻觉是没调工具就给了结论，要核对引用 id 是否存在。后两类在树上看起来一切正常，只能靠还原模型当时看到了什么查出来，所以 messages 快照是 trace 最不可省的一项。</desc>
+  <style>
+    :root {
+      --fg: #1f2328; --muted: #59636e;
+      --panel-bg: #f6f8fa; --panel-bd: #d0d7de;
+      --new-bg: #ddf4ff; --new-bd: #54aeff; --new-fg: #0969da;
+      --cur-bg: #dafbe1; --cur-bd: #4ac26b; --cur-fg: #116329;
+      --warn-bg: #fff8c5; --warn-bd: #d4a72c; --warn-fg: #7d4e00;
+      --bad-bg: #ffebe9; --bad-bd: #ff8182; --bad-fg: #cf222e;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --fg: #e6edf3; --muted: #9198a1;
+        --panel-bg: #161b22; --panel-bd: #30363d;
+        --new-bg: #0c2d6b; --new-bd: #388bfd; --new-fg: #79c0ff;
+        --cur-bg: #0f2f1a; --cur-bd: #3fb950; --cur-fg: #7ee787;
+        --warn-bg: #352a00; --warn-bd: #9e6a03; --warn-fg: #eac54f;
+        --bad-bg: #3d1214; --bad-bd: #f85149; --bad-fg: #ffa198;
+      }
+    }
+    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }
+    .ttl { font-size: 15px; font-weight: 600; fill: var(--fg); }
+    .name { font-size: 13px; font-weight: 600; fill: var(--fg); }
+    .sec { font-size: 12px; font-weight: 600; fill: var(--fg); }
+    .desc { font-size: 11px; font-weight: 400; fill: var(--muted); }
+    .mono { font-size: 10.5px; fill: var(--fg); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+    .box { stroke-width: 1; }
+    .arr { stroke: var(--muted); stroke-width: 1.2; fill: none; }
+  </style>
+
+  <text class="ttl" x="40" y="26">Trace 回答两个问题：失败在哪一层，是哪一类失败</text>
+
+  <text class="sec" x="40" y="50">问题一 · 失败在哪一层（从外往里剥）</text>
+
+  <rect class="box" x="40" y="62" width="138" height="40" rx="8" fill="var(--panel-bg)" stroke="var(--panel-bd)"/>
+  <text class="name" x="109" y="86" text-anchor="middle">turn 整轮</text>
+  <line class="arr" x1="178" y1="82" x2="194" y2="82"/>
+
+  <rect class="box" x="194" y="62" width="138" height="40" rx="8" fill="var(--panel-bg)" stroke="var(--panel-bd)"/>
+  <text class="name" x="263" y="86" text-anchor="middle">run 每个 agent</text>
+  <line class="arr" x1="332" y1="82" x2="348" y2="82"/>
+
+  <rect class="box" x="348" y="62" width="146" height="40" rx="8" fill="var(--new-bg)" stroke="var(--new-bd)"/>
+  <text class="name" x="421" y="86" text-anchor="middle">step 一次模型调用</text>
+  <line class="arr" x1="494" y1="82" x2="510" y2="82"/>
+
+  <rect class="box" x="510" y="62" width="130" height="40" rx="8" fill="var(--new-bg)" stroke="var(--new-bd)"/>
+  <text class="name" x="575" y="86" text-anchor="middle">call 一次工具</text>
+
+  <text class="desc" x="40" y="120">每层只看三样：状态（completed / capped / failed / cancelled）、耗时、这一步模型看到了什么</text>
+
+  <line class="arr" x1="40" y1="136" x2="640" y2="136" stroke="var(--panel-bd)"/>
+
+  <text class="sec" x="40" y="158">问题二 · 是哪一类失败（这才是关键）</text>
+
+  <rect class="box" x="40" y="172" width="190" height="118" rx="8" fill="var(--bad-bg)" stroke="var(--bad-bd)"/>
+  <text class="name" x="135" y="194" text-anchor="middle">① 显式报错</text>
+  <text class="desc" x="135" y="216" text-anchor="middle">树上有 failed 标记</text>
+  <text class="desc" x="135" y="234" text-anchor="middle">超时 · 限流 · schema 错</text>
+  <text class="desc" x="135" y="256" text-anchor="middle" fill="var(--bad-fg)">看错误码就够</text>
+  <text class="desc" x="135" y="274" text-anchor="middle">最好查的一类</text>
+
+  <rect class="box" x="245" y="172" width="190" height="118" rx="8" fill="var(--warn-bg)" stroke="var(--warn-bd)"/>
+  <text class="name" x="340" y="194" text-anchor="middle">② 静默失败</text>
+  <text class="desc" x="340" y="216" text-anchor="middle">没有报错，但结果不对</text>
+  <text class="desc" x="340" y="234" text-anchor="middle">no_data · 空 · 口径错</text>
+  <text class="desc" x="340" y="256" text-anchor="middle" fill="var(--warn-fg)">要看工具实际返回了什么</text>
+  <text class="desc" x="340" y="274" text-anchor="middle">树上看起来一切正常</text>
+
+  <rect class="box" x="450" y="172" width="190" height="118" rx="8" fill="var(--panel-bg)" stroke="var(--panel-bd)"/>
+  <text class="name" x="545" y="194" text-anchor="middle">③ 幻觉</text>
+  <text class="desc" x="545" y="216" text-anchor="middle">没调工具就给了结论</text>
+  <text class="desc" x="545" y="234" text-anchor="middle">答案里没挂 evidence</text>
+  <text class="desc" x="545" y="256" text-anchor="middle">要核对引用 id 是否存在</text>
+  <text class="desc" x="545" y="274" text-anchor="middle">树上看起来一切正常</text>
+
+  <rect class="box" x="40" y="302" width="600" height="56" rx="8" fill="var(--cur-bg)" stroke="var(--cur-bd)"/>
+  <text class="name" x="56" y="322">后两类只能靠「还原模型当时看到了什么」</text>
+  <text class="desc" x="56" y="342">参数错往往不是模型笨，而是它看到的信息里没有正确的值（压缩把关键数字压掉了）。</text>
+
+  <text class="desc" x="40" y="372">所以 messages 快照是 trace 最不可省的一项，缺了它就无法复盘。</text>
+</svg>

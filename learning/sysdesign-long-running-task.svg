@@ -1,0 +1,92 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="680" viewBox="0 0 680 470" role="img" aria-label="长耗时 Agent 任务的可靠投递、幂等与断点续跑">
+  <title>长耗时 Agent 任务：不丢、至少一次、断点续跑</title>
+  <desc>任务提交时带幂等键写入持久队列，保证不丢；worker 领取任务用租约加心跳，崩溃后租约超时重新投递，保证至少一次；执行中每步写 checkpoint 存可重建状态，恢复时从最近的 checkpoint 续跑；重复投递靠幂等键去重，写操作副作用靠业务幂等键挡住。</desc>
+  <style>
+    :root {
+      --fg: #1f2328; --muted: #59636e;
+      --panel-bg: #f6f8fa; --panel-bd: #d0d7de;
+      --q-bg: #fff8c5; --q-bd: #d4a72c; --q-fg: #7d4e00;
+      --w-bg: #dafbe1; --w-bd: #4ac26b; --w-fg: #116329;
+      --c-bg: #ddf4ff; --c-bd: #54aeff; --c-fg: #0969da;
+      --f-bg: #ffebe9; --f-bd: #ff8182; --f-fg: #a40e26;
+      --s-bg: #eaeef2; --s-bd: #8c959f; --s-fg: #3d444d;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --fg: #e6edf3; --muted: #9198a1;
+        --panel-bg: #161b22; --panel-bd: #30363d;
+        --q-bg: #352a00; --q-bd: #9e6a03; --q-fg: #eac54f;
+        --w-bg: #0f2f1a; --w-bd: #3fb950; --w-fg: #7ee787;
+        --c-bg: #0c2d6b; --c-bd: #388bfd; --c-fg: #79c0ff;
+        --f-bg: #4b1113; --f-bd: #f85149; --f-fg: #ffa198;
+        --s-bg: #21262d; --s-bd: #6e7681; --s-fg: #c9d1d9;
+      }
+    }
+    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }
+    .ttl { font-size: 15px; font-weight: 600; fill: var(--fg); }
+    .sub { font-size: 11px; font-weight: 400; fill: var(--muted); }
+    .name { font-size: 13px; font-weight: 600; }
+    .desc { font-size: 11px; font-weight: 400; fill: var(--fg); }
+    .tag { font-size: 10.5px; font-weight: 400; fill: var(--muted); }
+    .box { stroke-width: 1; }
+    .arr { fill: none; stroke: var(--muted); stroke-width: 1.4; marker-end: url(#arrowhead); }
+    .fail { fill: none; stroke: var(--f-fg); stroke-width: 1.4; stroke-dasharray: 5 4; marker-end: url(#arrowhead-f); }
+  </style>
+  <defs>
+    <marker id="arrowhead" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M2 1L8 5L2 9" fill="none" stroke="context-stroke" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+    </marker>
+    <marker id="arrowhead-f" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M2 1L8 5L2 9" fill="none" stroke="var(--f-fg)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+    </marker>
+  </defs>
+
+  <text class="ttl" x="40" y="32">长耗时 Agent 任务：三条保证分开做</text>
+  <text class="sub" x="40" y="50">不丢任务靠持久队列；至少一次靠租约 + 重新投递；不重复生效靠幂等键</text>
+
+  <!-- 提交 -->
+  <rect class="box" x="40" y="68" width="170" height="58" rx="8" fill="var(--s-bg)" stroke="var(--s-bd)"/>
+  <text class="name" x="54" y="90" fill="var(--s-fg)">提交</text>
+  <text class="desc" x="54" y="108">生成幂等键</text>
+  <text class="desc" x="54" y="122">落库即返回 task_id</text>
+  <line class="arr" x1="210" y1="97" x2="246" y2="97"/>
+
+  <!-- 队列 -->
+  <rect class="box" x="246" y="68" width="170" height="58" rx="8" fill="var(--q-bg)" stroke="var(--q-bd)"/>
+  <text class="name" x="260" y="90" fill="var(--q-fg)">持久队列</text>
+  <text class="desc" x="260" y="108">不丢任务</text>
+  <text class="desc" x="260" y="122">投递语义：至少一次</text>
+  <line class="arr" x1="416" y1="97" x2="452" y2="97"/>
+
+  <!-- worker -->
+  <rect class="box" x="452" y="68" width="188" height="58" rx="8" fill="var(--w-bg)" stroke="var(--w-bd)"/>
+  <text class="name" x="466" y="90" fill="var(--w-fg)">worker 领取</text>
+  <text class="desc" x="466" y="108">租约 + 心跳续期</text>
+  <text class="desc" x="466" y="122">崩溃 → 租约超时重投</text>
+
+  <!-- 幂等去重 -->
+  <rect class="box" x="452" y="140" width="188" height="44" rx="8" fill="var(--panel-bg)" stroke="var(--panel-bd)"/>
+  <text class="name" x="466" y="160" fill="var(--fg)">幂等去重</text>
+  <text class="desc" x="466" y="177">同一幂等键只执行一次</text>
+  <line class="arr" x1="546" y1="126" x2="546" y2="140"/>
+  <path class="fail" d="M416 97 V162 H452"/>
+
+  <!-- 执行 + checkpoint -->
+  <rect class="box" x="40" y="204" width="600" height="100" rx="8" fill="var(--c-bg)" stroke="var(--c-bd)"/>
+  <text class="name" x="56" y="226" fill="var(--c-fg)">执行循环：每步结束写 checkpoint（存"可重建状态"，不是内存态）</text>
+  <text class="desc" x="56" y="246">存：已完成的 step 与结论 · 工具结果引用 id（非原文）· 待执行计划 · 预算已用 · prompt / 模型版本</text>
+  <text class="desc" x="56" y="264">不存：绝对路径 · pid · 内存对象 · 临时句柄 —— 这些恢复时重建不了或已失效</text>
+  <text class="desc" x="56" y="284">带 schema_version，升级后走迁移器或只读归档，不能让旧存档把新代码带崩</text>
+  <line class="arr" x1="546" y1="184" x2="546" y2="204"/>
+
+  <!-- 恢复 -->
+  <path class="fail" d="M640 254 H656 V142 H640"/>
+  <rect class="box" x="40" y="322" width="600" height="58" rx="8" fill="var(--panel-bg)" stroke="var(--panel-bd)"/>
+  <text class="name" x="56" y="344" fill="var(--fg)">恢复：从最近 checkpoint 续跑</text>
+  <text class="desc" x="56" y="364">已完成的步骤不重做；重做只发生在"已发出但未确认结果"的那一步，所以写操作必须有业务幂等键</text>
+
+  <!-- 副作用 -->
+  <rect class="box" x="40" y="396" width="600" height="50" rx="8" fill="var(--f-bg)" stroke="var(--f-bd)"/>
+  <text class="name" x="56" y="418" fill="var(--f-fg)">最危险的一格：已发出但未确认的写操作</text>
+  <text class="desc" x="56" y="436">重投会再执行一次 —— 靠业务幂等键 + 先查后写 + 状态机（pending → confirmed）挡住，不能只靠"我记得做过"</text>
+</svg>

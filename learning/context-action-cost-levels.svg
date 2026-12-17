@@ -1,0 +1,68 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="680" viewBox="0 0 680 396" role="img" aria-label="改上下文的五个破坏等级：不动、尾部追加、尾部替换、中段改、改 system；级别越高缓存失效越多，成本越高">
+  <title>改上下文的五个破坏等级：从低到高用</title>
+  <desc>缓存复用是约束，压缩和状态更新是动作。按对前缀的破坏力分五级：0 级什么都不改缓存全保住；1 级尾部追加，前面没变缓存仍有效；2 级尾部替换，从替换点之后失效；3 级中段插入或删除，从插入点之后全失效；4 级改 system prompt 或工具定义，第一个字节就变了全部失效。同一需求换低级别实现就能保住缓存。</desc>
+  <style>
+    :root {
+      --fg: #1f2328; --muted: #59636e;
+      --panel-bg: #f6f8fa; --panel-bd: #d0d7de;
+      --new-bg: #ddf4ff; --new-bd: #54aeff; --new-fg: #0969da;
+      --cur-bg: #dafbe1; --cur-bd: #4ac26b; --cur-fg: #116329;
+      --warn-bg: #fff8c5; --warn-bd: #d4a72c; --warn-fg: #7d4e00;
+      --bad-bg: #ffebe9; --bad-bd: #ff8182; --bad-fg: #cf222e;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --fg: #e6edf3; --muted: #9198a1;
+        --panel-bg: #161b22; --panel-bd: #30363d;
+        --new-bg: #0c2d6b; --new-bd: #388bfd; --new-fg: #79c0ff;
+        --cur-bg: #0f2f1a; --cur-bd: #3fb950; --cur-fg: #7ee787;
+        --warn-bg: #352a00; --warn-bd: #9e6a03; --warn-fg: #eac54f;
+        --bad-bg: #3d1214; --bad-bd: #f85149; --bad-fg: #ffa198;
+      }
+    }
+    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }
+    .ttl { font-size: 15px; font-weight: 600; fill: var(--fg); }
+    .name { font-size: 12.5px; font-weight: 600; fill: var(--fg); }
+    .lv { font-size: 12px; font-weight: 600; }
+    .desc { font-size: 11px; font-weight: 400; fill: var(--muted); }
+    .mono { font-size: 10.5px; fill: var(--fg); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+    .box { stroke-width: 1; }
+    .arr { stroke: var(--muted); stroke-width: 1.2; fill: none; }
+  </style>
+
+  <text class="ttl" x="40" y="26">缓存复用是约束，压缩和状态更新是动作：按破坏力分级</text>
+
+  <rect class="box" x="40" y="42" width="600" height="52" rx="8" fill="var(--cur-bg)" stroke="var(--cur-bd)"/>
+  <text class="lv" x="56" y="62" fill="var(--cur-fg)">0 级</text>
+  <text class="name" x="100" y="62">什么都不改</text>
+  <text class="desc" x="56" y="82">缓存全保住 · 默认状态</text>
+  <text class="mono" x="600" y="68" text-anchor="end">[system][tools][历史][当前]</text>
+
+  <rect class="box" x="40" y="102" width="600" height="52" rx="8" fill="var(--cur-bg)" stroke="var(--cur-bd)"/>
+  <text class="lv" x="56" y="122" fill="var(--cur-fg)">1 级</text>
+  <text class="name" x="100" y="122">尾部追加</text>
+  <text class="desc" x="56" y="142">前面的没变，缓存仍有效 · 状态注入一律放这里</text>
+  <text class="mono" x="600" y="128" text-anchor="end">[system][tools][历史][当前][+新]</text>
+
+  <rect class="box" x="40" y="162" width="600" height="52" rx="8" fill="var(--new-bg)" stroke="var(--new-bd)"/>
+  <text class="lv" x="56" y="182" fill="var(--new-fg)">2 级</text>
+  <text class="name" x="100" y="182">尾部替换（旧结果换指针）</text>
+  <text class="desc" x="56" y="202">从替换点之后失效 · 腾空间的首选，结构不动</text>
+  <text class="mono" x="600" y="188" text-anchor="end">[system][tools][历史 ✂][当前]</text>
+
+  <rect class="box" x="40" y="222" width="600" height="52" rx="8" fill="var(--warn-bg)" stroke="var(--warn-bd)"/>
+  <text class="lv" x="56" y="242" fill="var(--warn-fg)">3 级</text>
+  <text class="name" x="100" y="242">中段插入 / 删除（记忆注入、压缩历史）</text>
+  <text class="desc" x="56" y="262">从插入点之后全失效 · 实在装不下才用</text>
+  <text class="mono" x="600" y="248" text-anchor="end">[system][tools][✂ 中段变了 ✂][当前]</text>
+
+  <rect class="box" x="40" y="282" width="600" height="52" rx="8" fill="var(--bad-bg)" stroke="var(--bad-bd)"/>
+  <text class="lv" x="56" y="302" fill="var(--bad-fg)">4 级</text>
+  <text class="name" x="100" y="302">改 system prompt / 工具定义 / 工具顺序</text>
+  <text class="desc" x="56" y="322">第一个字节就变了，全部失效 · 只在发版时做</text>
+  <text class="mono" x="600" y="308" text-anchor="end">[✂ 全部重算 ✂]</text>
+
+  <text class="name" x="40" y="356">同一需求换低级别实现就能保住缓存</text>
+  <text class="desc" x="40" y="376">状态要更新 → 追加尾部（1 级），别插中段（3 级）；旧结果占地方 → 换指针（2 级），别压整段历史（3 级）；</text>
+  <text class="desc" x="40" y="392">长期记忆 → 外置到文件/DB、需要时读（0 级），别每轮注入（3 级）。</text>
+</svg>

@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="680" viewBox="0 0 680 432" role="img" aria-label="一份标准 SKILL.md 的三层结构：frontmatter 常驻上下文，写给检索和模型选型；正文载入后才进上下文，写给已经决定用它的模型；references 与 assets 按需读取">
+  <title>标准 SKILL.md 的三层：各写给谁看</title>
+  <desc>frontmatter 里的 description 是唯一常驻上下文的部分，同时是检索索引字段和模型选型依据，只写「是什么」加「Use it when 用户会怎么说」，不写步骤。正文在 use_skill 载入后才进上下文，受众是已经决定用它的模型，写三段：做到什么算好、用哪些工具什么顺序、边界与交接，不重复描述、不写角色扮演、不写工具参数 schema。references 与 assets 按需读，放长表格模板示例。项目 20 个 skill 正文实测 200 到 660 词。</desc>
+  <style>
+    :root {
+      --fg: #1f2328; --muted: #59636e;
+      --panel-bg: #f6f8fa; --panel-bd: #d0d7de;
+      --new-bg: #ddf4ff; --new-bd: #54aeff; --new-fg: #0969da;
+      --cur-bg: #dafbe1; --cur-bd: #4ac26b; --cur-fg: #116329;
+      --warn-bg: #fff8c5; --warn-bd: #d4a72c; --warn-fg: #7d4e00;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --fg: #e6edf3; --muted: #9198a1;
+        --panel-bg: #161b22; --panel-bd: #30363d;
+        --new-bg: #0c2d6b; --new-bd: #388bfd; --new-fg: #79c0ff;
+        --cur-bg: #0f2f1a; --cur-bd: #3fb950; --cur-fg: #7ee787;
+        --warn-bg: #352a00; --warn-bd: #9e6a03; --warn-fg: #eac54f;
+      }
+    }
+    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }
+    .ttl { font-size: 15px; font-weight: 600; fill: var(--fg); }
+    .name { font-size: 13px; font-weight: 600; fill: var(--fg); }
+    .sec { font-size: 11.5px; font-weight: 600; }
+    .desc { font-size: 11px; font-weight: 400; fill: var(--muted); }
+    .mono { font-size: 10.5px; fill: var(--fg); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+    .box { stroke-width: 1; }
+    .dash { stroke: var(--panel-bd); stroke-width: 1; stroke-dasharray: 3 3; fill: none; }
+  </style>
+
+  <text class="ttl" x="40" y="26">一份标准 SKILL.md 的三层：各写给谁看</text>
+
+  <rect class="box" x="40" y="42" width="600" height="118" rx="8" fill="var(--new-bg)" stroke="var(--new-bd)"/>
+  <text class="name" x="56" y="64">① frontmatter</text>
+  <text class="sec" x="180" y="64" fill="var(--new-fg)">常驻上下文 · 写给「检索 + 模型选型」</text>
+  <line class="dash" x1="56" y1="76" x2="624" y2="76"/>
+  <text class="mono" x="56" y="96">name: 小写 + 单连字符，≤64 字符，必须与目录同名</text>
+  <text class="mono" x="56" y="114">description: ① 这能力是什么、覆盖哪些对象  ② Use it when + 用户会怎么说</text>
+  <text class="mono" x="56" y="132">metadata: 分组等管理信息（不进模型决策）</text>
+  <text class="desc" x="56" y="150">不写：步骤、工具名、参数 —— 常驻 token 白付，且正文载入后会重复</text>
+
+  <rect class="box" x="40" y="172" width="600" height="142" rx="8" fill="var(--cur-bg)" stroke="var(--cur-bd)"/>
+  <text class="name" x="56" y="194">② 正文</text>
+  <text class="sec" x="110" y="194" fill="var(--cur-fg)">use_skill 载入后才进上下文 · 写给「已经决定用它」的模型</text>
+  <line class="dash" x1="56" y1="206" x2="624" y2="206"/>
+  <text class="desc" x="56" y="226">第 1 段 · 做到什么算好 —— 给判断标准，不给死流程</text>
+  <text class="desc" x="56" y="246">第 2 段 · 用哪些工具、什么顺序、哪些值必须带 —— 工具名要准，schema 由工具自己带</text>
+  <text class="desc" x="56" y="266">第 3 段 · 边界与交接 —— 何时不适用、缺数据怎么说、邻居 skill 是谁</text>
+  <text class="desc" x="56" y="290">不写：重复 description、角色扮演（"你是资深分析师"）、工具参数 schema、通用免责声明</text>
+  <text class="desc" x="56" y="306">实测长度：200 ~ 660 词（项目 20 个 skill 的正文区间）</text>
+
+  <rect class="box" x="40" y="326" width="600" height="82" rx="8" fill="var(--warn-bg)" stroke="var(--warn-bd)"/>
+  <text class="name" x="56" y="348">③ references/ · assets/</text>
+  <text class="sec" x="222" y="348" fill="var(--warn-fg)">按需读 · 写给「深挖时」</text>
+  <line class="dash" x1="56" y1="360" x2="624" y2="360"/>
+  <text class="desc" x="56" y="378">放：长表格、模板、示例、口径说明</text>
+  <text class="desc" x="56" y="396">不写：超过 5k 词的正文 —— 那是载入预算，不是资料库</text>
+
+  <text class="desc" x="40" y="426">一句话：description 管「能不能被找到、要不要用」，正文管「用起来怎么算对」，资源层管「细节去哪查」。</text>
+</svg>

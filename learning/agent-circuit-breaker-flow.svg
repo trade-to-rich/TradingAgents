@@ -1,0 +1,108 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="680" viewBox="0 0 680 500" role="img" aria-label="一次 Agent 任务依次穿过的五道闸门与触顶收尾">
+  <title>Agent 的限流、超时、熔断：五道闸门与收尾</title>
+  <desc>一次任务依次穿过入口闸门、任务内自我闸门、模型闸门、工具闸门、循环闸门。每一道闸门触发后的处理不同：排队、转入收尾、重试或降级、把错误回灌让模型换路、熔断本任务。触顶不等于失败，统一进入收尾，用现有信息写出答案并说明缺什么。</desc>
+  <style>
+    :root {
+      --fg: #1f2328; --muted: #59636e;
+      --panel-bg: #f6f8fa; --panel-bd: #d0d7de;
+      --g1-bg: #ddf4ff; --g1-bd: #54aeff; --g1-fg: #0969da;
+      --g2-bg: #fff8c5; --g2-bd: #d4a72c; --g2-fg: #7d4e00;
+      --g3-bg: #dafbe1; --g3-bd: #4ac26b; --g3-fg: #116329;
+      --g4-bg: #fbefff; --g4-bd: #bf87ff; --g4-fg: #8250df;
+      --g5-bg: #ffebe9; --g5-bd: #ff8182; --g5-fg: #a40e26;
+      --w-bg: #eaeef2; --w-bd: #8c959f; --w-fg: #3d444d;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --fg: #e6edf3; --muted: #9198a1;
+        --panel-bg: #161b22; --panel-bd: #30363d;
+        --g1-bg: #0c2d6b; --g1-bd: #388bfd; --g1-fg: #79c0ff;
+        --g2-bg: #352a00; --g2-bd: #9e6a03; --g2-fg: #eac54f;
+        --g3-bg: #0f2f1a; --g3-bd: #3fb950; --g3-fg: #7ee787;
+        --g4-bg: #2b1a4a; --g4-bd: #a371f7; --g4-fg: #d2a8ff;
+        --g5-bg: #4b1113; --g5-bd: #f85149; --g5-fg: #ffa198;
+        --w-bg: #21262d; --w-bd: #6e7681; --w-fg: #c9d1d9;
+      }
+    }
+    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }
+    .ttl { font-size: 15px; font-weight: 600; fill: var(--fg); }
+    .sub { font-size: 11px; font-weight: 400; fill: var(--muted); }
+    .name { font-size: 12.5px; font-weight: 600; }
+    .desc { font-size: 11px; font-weight: 400; fill: var(--fg); }
+    .tag { font-size: 10.5px; font-weight: 400; fill: var(--muted); }
+    .box { stroke-width: 1; }
+    .arr { fill: none; stroke: var(--muted); stroke-width: 1.4; marker-end: url(#arrowhead); }
+    .side { fill: none; stroke: var(--muted); stroke-width: 1.2; stroke-dasharray: 4 3; marker-end: url(#arrowhead); }
+  </style>
+  <defs>
+    <marker id="arrowhead" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M2 1L8 5L2 9" fill="none" stroke="context-stroke" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+    </marker>
+  </defs>
+
+  <text class="ttl" x="40" y="32">一次任务会依次穿过五道闸门，触顶不是失败</text>
+  <text class="sub" x="40" y="50">越靠内越贵：入口管任务数，中间管"别把预算烧光"，出站管别打爆下游</text>
+
+  <!-- ① 入口 -->
+  <rect class="box" x="40" y="68" width="300" height="58" rx="8" fill="var(--g1-bg)" stroke="var(--g1-bd)"/>
+  <text class="name" x="56" y="90" fill="var(--g1-fg)">① 入口闸门 · 任务级</text>
+  <text class="desc" x="56" y="108">并发任务数 · 速率 · 租户配额 · 幂等键</text>
+  <text class="tag" x="56" y="122">单位是"在途任务"，不是 QPS</text>
+  <path class="side" d="M340 97 H378"/>
+  <rect x="378" y="72" width="262" height="50" rx="6" fill="var(--panel-bg)" stroke="var(--panel-bd)"/>
+  <text class="desc" x="390" y="92">触发 → 排队并给位置，或拒绝</text>
+  <text class="tag" x="390" y="110">别直接 503：排队提示体验好得多</text>
+
+  <line class="arr" x1="190" y1="126" x2="190" y2="144"/>
+
+  <!-- ② 自我 -->
+  <rect class="box" x="40" y="144" width="300" height="58" rx="8" fill="var(--g2-bg)" stroke="var(--g2-bd)"/>
+  <text class="name" x="56" y="166" fill="var(--g2-fg)">② 自我闸门 · 每步开始前查</text>
+  <text class="desc" x="56" y="184">步数上限 · token 预算 · 墙钟总时长</text>
+  <text class="tag" x="56" y="198">Agent 特有：任务会自己无限烧钱</text>
+  <path class="side" d="M340 173 H378"/>
+  <rect x="378" y="148" width="262" height="50" rx="6" fill="var(--panel-bg)" stroke="var(--panel-bd)"/>
+  <text class="desc" x="390" y="168">触发 → 立即转收尾，不是报错</text>
+  <text class="tag" x="390" y="186">必须留收尾余量，否则写不出答案</text>
+
+  <line class="arr" x1="190" y1="202" x2="190" y2="220"/>
+
+  <!-- ③ 模型 -->
+  <rect class="box" x="40" y="220" width="300" height="58" rx="8" fill="var(--g3-bg)" stroke="var(--g3-bd)"/>
+  <text class="name" x="56" y="242" fill="var(--g3-fg)">③ 模型闸门 · 出站</text>
+  <text class="desc" x="56" y="260">并发路数配额 · 单次超时 · 失败重试</text>
+  <text class="tag" x="56" y="274">并发 ≈ 任务并发 × 平均步数</text>
+  <path class="side" d="M340 249 H378"/>
+  <rect x="378" y="224" width="262" height="50" rx="6" fill="var(--panel-bg)" stroke="var(--panel-bd)"/>
+  <text class="desc" x="390" y="244">偶发 → 重试；持续失败 → 降级链</text>
+  <text class="tag" x="390" y="262">换备用模型，trace 记降级原因</text>
+
+  <line class="arr" x1="190" y1="278" x2="190" y2="296"/>
+
+  <!-- ④ 工具 -->
+  <rect class="box" x="40" y="296" width="300" height="58" rx="8" fill="var(--g4-bg)" stroke="var(--g4-bd)"/>
+  <text class="name" x="56" y="318" fill="var(--g4-fg)">④ 工具闸门 · 出站</text>
+  <text class="desc" x="56" y="336">工具级限流 · 熔断器 · 工具超时</text>
+  <text class="tag" x="56" y="350">写操作限流更严，不能重复执行</text>
+  <path class="side" d="M340 325 H378"/>
+  <rect x="378" y="300" width="262" height="50" rx="6" fill="var(--panel-bg)" stroke="var(--panel-bd)"/>
+  <text class="desc" x="390" y="320">熔断 → 不快速失败，回灌结构化错误</text>
+  <text class="tag" x="390" y="338">让模型换一条路，而不是整个任务失败</text>
+
+  <line class="arr" x1="190" y1="354" x2="190" y2="372"/>
+
+  <!-- ⑤ 循环 -->
+  <rect class="box" x="40" y="372" width="300" height="58" rx="8" fill="var(--g5-bg)" stroke="var(--g5-bd)"/>
+  <text class="name" x="56" y="394" fill="var(--g5-fg)">⑤ 循环闸门 · 每步结束后查</text>
+  <text class="desc" x="56" y="412">同工具同参数重复次数 · 连续无进展</text>
+  <text class="tag" x="56" y="426">传统服务没有这一类</text>
+  <path class="side" d="M340 401 H378"/>
+  <rect x="378" y="376" width="262" height="50" rx="6" fill="var(--panel-bg)" stroke="var(--panel-bd)"/>
+  <text class="desc" x="390" y="396">触发 → 熔断本任务并转收尾</text>
+  <text class="tag" x="390" y="414">说明卡在哪，别让它继续空转</text>
+
+  <!-- 收尾 -->
+  <rect class="box" x="40" y="444" width="600" height="44" rx="8" fill="var(--w-bg)" stroke="var(--w-bd)"/>
+  <text class="name" x="56" y="464" fill="var(--w-fg)">收尾（② ④ ⑤ 触顶都汇到这里）</text>
+  <text class="desc" x="56" y="480">注入一句"用现有信息写出答案，并说明还缺什么"再请求一次模型 —— 这是超时/熔断与"任务失败"最大的区别</text>
+</svg>

@@ -1,0 +1,92 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="680" viewBox="0 0 680 470" role="img" aria-label="Agent 越权防护的四层闸门与身份来源">
+  <title>越权防护：身份从哪来 + 四层硬闸门</title>
+  <desc>模型给的 user_id 不可信，身份必须从会话上下文取。身份确认后依次过四层闸门：功能权限决定能不能调这个工具，数据权限决定能碰哪些行（水平越权主战场），业务权限决定操作合不合规，审计留着事后追溯。默认拒绝，每层都查。</desc>
+  <style>
+    :root {
+      --fg: #1f2328; --muted: #59636e;
+      --panel-bg: #f6f8fa; --panel-bd: #d0d7de;
+      --id-bg: #fbefff; --id-bd: #a475f9; --id-fg: #6639ba;
+      --bad-bg: #ffebe9; --bad-bd: #ff8182; --bad-fg: #cf222e;
+      --g1-bg: #ddf4ff; --g1-bd: #54aeff; --g1-fg: #0969da;
+      --g2-bg: #fff8c5; --g2-bd: #d4a72c; --g2-fg: #7d4e00;
+      --g3-bg: #dafbe1; --g3-bd: #4ac26b; --g3-fg: #116329;
+      --g4-bg: #f0f3f6; --g4-bd: #8c959f; --g4-fg: #3d444d;
+      --tag-bg: #eaeef2;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --fg: #e6edf3; --muted: #9198a1;
+        --panel-bg: #161b22; --panel-bd: #30363d;
+        --id-bg: #2d1f4d; --id-bd: #8957e5; --id-fg: #d2a8ff;
+        --bad-bg: #4d1215; --bad-bd: #f85149; --bad-fg: #ffa198;
+        --g1-bg: #0c2d6b; --g1-bd: #388bfd; --g1-fg: #79c0ff;
+        --g2-bg: #352a00; --g2-bd: #9e6a03; --g2-fg: #eac54f;
+        --g3-bg: #0f2f1a; --g3-bd: #3fb950; --g3-fg: #7ee787;
+        --g4-bg: #21262d; --g4-bd: #6e7681; --g4-fg: #c9d1d9;
+        --tag-bg: #21262d;
+      }
+    }
+    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }
+    .ttl { font-size: 15px; font-weight: 600; fill: var(--fg); }
+    .sub { font-size: 11px; font-weight: 400; fill: var(--muted); }
+    .name { font-size: 13px; font-weight: 600; }
+    .desc { font-size: 11px; font-weight: 400; fill: var(--fg); }
+    .when { font-size: 10.5px; font-weight: 400; fill: var(--muted); }
+    .tag { font-size: 10.5px; font-weight: 400; fill: var(--muted); }
+    .arr { fill: none; stroke: var(--muted); stroke-width: 1.4; marker-end: url(#arrowhead); }
+    .box { stroke-width: 1; }
+  </style>
+  <defs>
+    <marker id="arrowhead" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M2 1L8 5L2 9" fill="none" stroke="context-stroke" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+    </marker>
+  </defs>
+
+  <text class="ttl" x="40" y="34">越权防护：身份从哪来 + 四层硬闸门</text>
+  <text class="sub" x="40" y="52">每层都查、默认拒绝、审计兜底；模型给的参数一律不信</text>
+
+  <g>
+    <rect class="box" x="40" y="70" width="300" height="56" rx="8" fill="var(--bad-bg)" stroke="var(--bad-bd)"/>
+    <text class="name" x="56" y="90" fill="var(--bad-fg)">模型参数里的 user_id</text>
+    <text class="desc" x="56" y="108">被注入后可能换成别人的 → 不可信</text>
+  </g>
+  <line class="arr" x1="190" y1="126" x2="190" y2="150"/>
+
+  <g>
+    <rect class="box" x="40" y="150" width="300" height="62" rx="8" fill="var(--id-bg)" stroke="var(--id-bd)"/>
+    <text class="name" x="56" y="171" fill="var(--id-fg)">身份从会话上下文取</text>
+    <text class="desc" x="56" y="189">token / session → (tenant, user, role)</text>
+    <text class="when" x="56" y="203">自己解析出来的才可信</text>
+  </g>
+
+  <line class="arr" x1="190" y1="212" x2="190" y2="240"/>
+
+  <g>
+    <rect class="box" x="40" y="240" width="300" height="52" rx="8" fill="var(--g1-bg)" stroke="var(--g1-bd)"/>
+    <text class="name" x="56" y="259" fill="var(--g1-fg)">① 功能权限：能不能调这个工具</text>
+    <text class="desc" x="56" y="278">垂直越权防线：工具根本不在牌桌上</text>
+  </g>
+  <line class="arr" x1="190" y1="292" x2="190" y2="316"/>
+
+  <g>
+    <rect class="box" x="40" y="316" width="300" height="52" rx="8" fill="var(--g2-bg)" stroke="var(--g2-bd)"/>
+    <text class="name" x="56" y="335" fill="var(--g2-fg)">② 数据权限：能碰哪些行</text>
+    <text class="desc" x="56" y="354">水平越权主战场：按归属/租户过滤</text>
+  </g>
+  <line class="arr" x1="190" y1="368" x2="190" y2="392"/>
+
+  <g>
+    <rect class="box" x="40" y="392" width="300" height="52" rx="8" fill="var(--g3-bg)" stroke="var(--g3-bd)"/>
+    <text class="name" x="56" y="411" fill="var(--g3-fg)">③ 业务权限：操作合不合规</text>
+    <text class="desc" x="56" y="430">金额上限、状态前置、审批流程</text>
+  </g>
+
+  <g>
+    <rect x="368" y="240" width="272" height="52" rx="8" fill="var(--g4-bg)" stroke="var(--g4-bd)"/>
+    <text class="name" x="384" y="259" fill="var(--g4-fg)">④ 审计：事后追溯</text>
+    <text class="desc" x="384" y="278">谁、何时、用什么参数、结果如何</text>
+    <line class="arr" x1="340" y1="266" x2="368" y2="266"/>
+  </g>
+
+  <text class="sub" x="40" y="462">垂直越权撞 ①，水平越权撞 ②——两类越权防线不同，别只做一道</text>
+</svg>

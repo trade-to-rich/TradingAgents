@@ -8,6 +8,7 @@
       --amber-bg: #fff8c5; --amber-bd: #d4a72c; --amber-fg: #7d4e00;
       --teal-bg: #d2f7f2; --teal-bd: #39c5cf; --teal-fg: #0f6b6b; --teal-sub: #07595a;
       --blue-bg: #ddf4ff; --blue-bd: #54aeff; --blue-fg: #0969da; --blue-sub: #0550ae;
+      --red-bg: #ffebe9; --red-bd: #ff8182; --red-fg: #cf222e;
     }
     @media (prefers-color-scheme: dark) {
       :root {
@@ -16,6 +17,7 @@
         --amber-bg: #3b2e00; --amber-bd: #9e6a03; --amber-fg: #e3b341;
         --teal-bg: #0d3b39; --teal-bd: #2da6a6; --teal-fg: #7ee0d5; --teal-sub: #a5f3ea;
         --blue-bg: #0c2d6b; --blue-bd: #388bfd; --blue-fg: #79c0ff; --blue-sub: #a5d6ff;
+        --red-bg: #3c1418; --red-bd: #f85149; --red-fg: #ffa198;
       }
     }
     text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }

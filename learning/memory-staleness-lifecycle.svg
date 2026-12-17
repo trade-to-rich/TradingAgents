@@ -1,0 +1,96 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="680" viewBox="0 0 680 462" role="img" aria-label="一条记忆从写入到注入要过的四道关与反馈回路">
+  <title>记忆脏数据治理：一条记忆的四道关</title>
+  <desc>一条记忆依次经过写入闸门、冲突消解、检索过滤、注入标注四道关，每道关都可能丢弃或降权。用户纠正与批量整理通过反馈回路回到写入闸门，整理可整版回滚。</desc>
+  <style>
+    :root {
+      --fg: #1f2328; --muted: #59636e;
+      --panel-bg: #f6f8fa; --panel-bd: #d0d7de;
+      --g1-bg: #ddf4ff; --g1-bd: #54aeff; --g1-fg: #0969da;
+      --g2-bg: #fff8c5; --g2-bd: #d4a72c; --g2-fg: #7d4e00;
+      --g3-bg: #dafbe1; --g3-bd: #4ac26b; --g3-fg: #116329;
+      --g4-bg: #fbefff; --g4-bd: #bf87ff; --g4-fg: #8250df;
+      --f-bg: #ffebe9; --f-bd: #ff8182; --f-fg: #a40e26;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --fg: #e6edf3; --muted: #9198a1;
+        --panel-bg: #161b22; --panel-bd: #30363d;
+        --g1-bg: #0c2d6b; --g1-bd: #388bfd; --g1-fg: #79c0ff;
+        --g2-bg: #352a00; --g2-bd: #9e6a03; --g2-fg: #eac54f;
+        --g3-bg: #0f2f1a; --g3-bd: #3fb950; --g3-fg: #7ee787;
+        --g4-bg: #2b1a4a; --g4-bd: #a371f7; --g4-fg: #d2a8ff;
+        --f-bg: #4b1113; --f-bd: #f85149; --f-fg: #ffa198;
+      }
+    }
+    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }
+    .ttl { font-size: 15px; font-weight: 600; fill: var(--fg); }
+    .sub { font-size: 11px; font-weight: 400; fill: var(--muted); }
+    .name { font-size: 12.5px; font-weight: 600; }
+    .desc { font-size: 11px; font-weight: 400; fill: var(--fg); }
+    .tag { font-size: 10.5px; font-weight: 400; fill: var(--muted); }
+    .box { stroke-width: 1; }
+    .arr { fill: none; stroke: var(--muted); stroke-width: 1.4; marker-end: url(#arrowhead); }
+    .side { fill: none; stroke: var(--muted); stroke-width: 1.2; stroke-dasharray: 4 3; marker-end: url(#arrowhead); }
+    .back { fill: none; stroke: var(--f-fg); stroke-width: 1.4; marker-end: url(#arrowhead-f); }
+  </style>
+  <defs>
+    <marker id="arrowhead" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M2 1L8 5L2 9" fill="none" stroke="context-stroke" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+    </marker>
+    <marker id="arrowhead-f" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M2 1L8 5L2 9" fill="none" stroke="var(--f-fg)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+    </marker>
+  </defs>
+
+  <text class="ttl" x="40" y="32">脏数据最大的危害不是"错"，是被当成事实反复注入</text>
+  <text class="sub" x="40" y="50">一条错记忆会在之后每个会话被召回 —— 所以要在四道关里拦，而不是等模型自己判断</text>
+
+  <rect class="box" x="40" y="70" width="300" height="58" rx="8" fill="var(--g1-bg)" stroke="var(--g1-bd)"/>
+  <text class="name" x="56" y="92" fill="var(--g1-fg)">① 写入闸门</text>
+  <text class="desc" x="56" y="110">只存强信号：用户明说 / 明确纠正</text>
+  <text class="tag" x="56" y="124">模型推测、实时状态一律不进长期记忆</text>
+  <path class="side" d="M340 99 H378"/>
+  <rect x="378" y="74" width="262" height="50" rx="6" fill="var(--panel-bg)" stroke="var(--panel-bd)"/>
+  <text class="desc" x="390" y="94">不过关 → 直接丢弃</text>
+  <text class="tag" x="390" y="112">宁缺毋滥：少记一条比记错一条便宜</text>
+
+  <line class="arr" x1="190" y1="128" x2="190" y2="146"/>
+
+  <rect class="box" x="40" y="146" width="300" height="58" rx="8" fill="var(--g2-bg)" stroke="var(--g2-bd)"/>
+  <text class="name" x="56" y="168" fill="var(--g2-fg)">② 冲突消解</text>
+  <text class="desc" x="56" y="186">同 key 新覆盖旧（代码判定）</text>
+  <text class="tag" x="56" y="200">语义冲突才交给模型判，用户纠正优先级最高</text>
+  <path class="side" d="M340 175 H378"/>
+  <rect x="378" y="150" width="262" height="50" rx="6" fill="var(--panel-bg)" stroke="var(--panel-bd)"/>
+  <text class="desc" x="390" y="170">输出 add / update / delete，不是只 append</text>
+  <text class="tag" x="390" y="188">旧值留历史，别物理删除</text>
+
+  <line class="arr" x1="190" y1="204" x2="190" y2="222"/>
+
+  <rect class="box" x="40" y="222" width="300" height="58" rx="8" fill="var(--g3-bg)" stroke="var(--g3-bd)"/>
+  <text class="name" x="56" y="244" fill="var(--g3-fg)">③ 检索过滤</text>
+  <text class="desc" x="56" y="262">TTL 硬过滤 → 时间衰减 → 相关性阈值</text>
+  <text class="tag" x="56" y="276">过期直接不召回，别指望模型自己忽略</text>
+  <path class="side" d="M340 251 H378"/>
+  <rect x="378" y="226" width="262" height="50" rx="6" fill="var(--panel-bg)" stroke="var(--panel-bd)"/>
+  <text class="desc" x="390" y="246">三类记忆 TTL 不同，别一刀切</text>
+  <text class="tag" x="390" y="264">偏好长、事实短、结论有有效期</text>
+
+  <line class="arr" x1="190" y1="280" x2="190" y2="298"/>
+
+  <rect class="box" x="40" y="298" width="300" height="58" rx="8" fill="var(--g4-bg)" stroke="var(--g4-bd)"/>
+  <text class="name" x="56" y="320" fill="var(--g4-fg)">④ 注入标注</text>
+  <text class="desc" x="56" y="338">带 as_of、来源、置信度一起进上下文</text>
+  <text class="tag" x="56" y="352">让模型"知道这是旧信息"，而不是当成现状</text>
+  <path class="side" d="M340 327 H378"/>
+  <rect x="378" y="302" width="262" height="50" rx="6" fill="var(--panel-bg)" stroke="var(--panel-bd)"/>
+  <text class="desc" x="390" y="322">结论类记忆挂证据 id</text>
+  <text class="tag" x="390" y="340">证据失效 → 结论连带失效</text>
+
+  <!-- 反馈回路 -->
+  <path class="back" d="M40 327 H24 V99 H40"/>
+  <rect class="box" x="40" y="380" width="600" height="62" rx="8" fill="var(--f-bg)" stroke="var(--f-bd)"/>
+  <text class="name" x="56" y="402" fill="var(--f-fg)">反馈回路（没有这条，前面四道关迟早失效）</text>
+  <text class="desc" x="56" y="422">用户纠正 → 立刻改记忆并记一条"纠正事件"（可查谁改的、为什么）· 离线批量整理（合并去重）必须可整版回滚</text>
+  <text class="desc" x="56" y="438">观测三个数：记忆命中率 · 冲突率 · 被用户纠正率 —— 纠正率长期不降说明写入闸门太松</text>
+</svg>

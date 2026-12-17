@@ -1,0 +1,106 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="680" viewBox="0 0 680 446" role="img" aria-label="好 Prompt 的四层结构与缓存边界">
+  <title>好 Prompt 的结构：稳定前缀 + 可变后缀</title>
+  <desc>Prompt 按稳定性从上到下分四层：角色与边界、硬约束与铁律、流程与工具策略、输出格式与 few-shot，这四层构成稳定前缀。缓存边界之后才放用户输入、动态工具清单、检索结果和历史消息等可变内容。右侧标注每层的设计要点。</desc>
+  <style>
+    :root {
+      --fg: #1f2328; --muted: #59636e;
+      --panel-bg: #f6f8fa; --panel-bd: #d0d7de;
+      --l1-bg: #ddf4ff; --l1-bd: #54aeff; --l1-fg: #0969da;
+      --l2-bg: #fff8c5; --l2-bd: #d4a72c; --l2-fg: #7d4e00;
+      --l3-bg: #fbefff; --l3-bd: #bf87ff; --l3-fg: #8250df;
+      --l4-bg: #dafbe1; --l4-bd: #4ac26b; --l4-fg: #116329;
+      --dyn-bg: #eaeef2; --dyn-bd: #8c959f; --dyn-fg: #3d444d;
+      --cut: #cf222e; --tag-bg: #f6f8fa;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --fg: #e6edf3; --muted: #9198a1;
+        --panel-bg: #161b22; --panel-bd: #30363d;
+        --l1-bg: #0c2d6b; --l1-bd: #388bfd; --l1-fg: #79c0ff;
+        --l2-bg: #352a00; --l2-bd: #9e6a03; --l2-fg: #eac54f;
+        --l3-bg: #2b1a4a; --l3-bd: #a371f7; --l3-fg: #d2a8ff;
+        --l4-bg: #0f2f1a; --l4-bd: #3fb950; --l4-fg: #7ee787;
+        --dyn-bg: #21262d; --dyn-bd: #6e7681; --dyn-fg: #c9d1d9;
+        --cut: #f85149; --tag-bg: #161b22;
+      }
+    }
+    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }
+    .ttl { font-size: 15px; font-weight: 600; fill: var(--fg); }
+    .sub { font-size: 11px; font-weight: 400; fill: var(--muted); }
+    .name { font-size: 13px; font-weight: 600; }
+    .desc { font-size: 11.5px; font-weight: 400; fill: var(--fg); }
+    .tag { font-size: 10.5px; font-weight: 400; fill: var(--muted); }
+    .box { stroke-width: 1; }
+    .cutline { fill: none; stroke: var(--cut); stroke-width: 1.4; stroke-dasharray: 5 4; }
+  </style>
+
+  <text class="ttl" x="40" y="32">好 Prompt 的结构：稳定前缀 + 可变后缀</text>
+  <text class="sub" x="40" y="50">按"稳定性"从上往下排，不是按重要性排；能被代码校验的，别只写在文字里</text>
+
+  <!-- 稳定前缀四层 -->
+  <g>
+    <rect class="box" x="40" y="70" width="380" height="52" rx="8" fill="var(--l1-bg)" stroke="var(--l1-bd)"/>
+    <text class="name" x="56" y="92" fill="var(--l1-fg)">① 角色与边界</text>
+    <text class="desc" x="56" y="111">我是谁 / 不做什么 / 什么时候该交给别人</text>
+  </g>
+  <g>
+    <rect class="box" x="40" y="130" width="380" height="52" rx="8" fill="var(--l2-bg)" stroke="var(--l2-bd)"/>
+    <text class="name" x="56" y="152" fill="var(--l2-fg)">② 硬约束 / 铁律</text>
+    <text class="desc" x="56" y="171">可判定的规则 + 明确优先级，别写"尽量""务必专业"</text>
+  </g>
+  <g>
+    <rect class="box" x="40" y="190" width="380" height="52" rx="8" fill="var(--l3-bg)" stroke="var(--l3-bd)"/>
+    <text class="name" x="56" y="212" fill="var(--l3-fg)">③ 流程与工具策略</text>
+    <text class="desc" x="56" y="231">何时调什么、何时停、出错怎么办、何时问人</text>
+  </g>
+  <g>
+    <rect class="box" x="40" y="250" width="380" height="52" rx="8" fill="var(--l4-bg)" stroke="var(--l4-bd)"/>
+    <text class="name" x="56" y="272" fill="var(--l4-fg)">④ 输出格式与 few-shot</text>
+    <text class="desc" x="56" y="291">格式契约，能配 B 轨断言；示例会被当成格式来学</text>
+  </g>
+
+  <rect x="40" y="70" width="16" height="232" rx="4" fill="var(--tag-bg)" stroke="var(--panel-bd)" stroke-width="0.5"/>
+  <text class="tag" x="30" y="190" transform="rotate(-90 30 190)" text-anchor="middle">稳定前缀</text>
+
+  <!-- 右侧注释 -->
+  <g>
+    <rect x="440" y="70" width="200" height="52" rx="6" fill="var(--tag-bg)" stroke="var(--panel-bd)" stroke-width="0.5"/>
+    <text class="tag" x="452" y="91">分区固定、顺序不动</text>
+    <text class="tag" x="452" y="109">→ 前缀缓存容易命中</text>
+  </g>
+  <g>
+    <rect x="440" y="130" width="200" height="52" rx="6" fill="var(--tag-bg)" stroke="var(--panel-bd)" stroke-width="0.5"/>
+    <text class="tag" x="452" y="151">事实与规范分开写</text>
+    <text class="tag" x="452" y="169">→ 模型才知道哪条不能违反</text>
+  </g>
+  <g>
+    <rect x="440" y="190" width="200" height="52" rx="6" fill="var(--tag-bg)" stroke="var(--panel-bd)" stroke-width="0.5"/>
+    <text class="tag" x="452" y="211">要给退出条件</text>
+    <text class="tag" x="452" y="229">→ 只给目标容易绕圈</text>
+  </g>
+  <g>
+    <rect x="440" y="250" width="200" height="52" rx="6" fill="var(--tag-bg)" stroke="var(--panel-bd)" stroke-width="0.5"/>
+    <text class="tag" x="452" y="271">规范必须可判定</text>
+    <text class="tag" x="452" y="289">→ 才能进评测集断言</text>
+  </g>
+
+  <!-- 缓存边界 -->
+  <line class="cutline" x1="40" y1="318" x2="640" y2="318"/>
+  <text class="tag" x="40" y="312" fill="var(--cut)">缓存边界：改了这以上任何一个字，前缀缓存就失效（第 28 / 76 / 77 题）</text>
+
+  <!-- 可变区 -->
+  <g>
+    <rect class="box" x="40" y="330" width="380" height="52" rx="8" fill="var(--dyn-bg)" stroke="var(--dyn-bd)"/>
+    <text class="name" x="56" y="352" fill="var(--dyn-fg)">可变后缀</text>
+    <text class="desc" x="56" y="371">用户输入 / 动态工具清单 / 检索结果 / 历史消息</text>
+  </g>
+  <g>
+    <rect x="440" y="330" width="200" height="52" rx="6" fill="var(--tag-bg)" stroke="var(--panel-bd)" stroke-width="0.5"/>
+    <text class="tag" x="452" y="351">时间戳、随机示例、全量清单</text>
+    <text class="tag" x="452" y="369">别写进前缀，放这里</text>
+  </g>
+
+  <!-- 结论 -->
+  <rect x="40" y="398" width="600" height="36" rx="8" fill="var(--panel-bg)" stroke="var(--panel-bd)" stroke-width="1"/>
+  <text class="desc" x="56" y="421">好 prompt 的标准不是"读起来通顺"，而是行为可预测、可判定、可回归；靠 badcase 迭代，不靠措辞灵感</text>
+</svg>

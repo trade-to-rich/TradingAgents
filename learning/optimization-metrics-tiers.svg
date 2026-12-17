@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="680" viewBox="0 0 680 372" role="img" aria-label="评定优化效果时指标分两类：主指标要证明涨了，护栏指标只要求不变差；护栏必须与主指标一起判读，还要看失败类型分布">
+  <title>评定优化效果：主指标与护栏指标</title>
+  <desc>主指标是质量类，包括任务完成率、回答质量、事实正确率，要证明它涨了，涨了才叫优化。护栏指标是成本类，包括 token、延迟、执行步数，只要求不变差，不是越低越好，单独变好没有意义。护栏必须和主指标一起判读：步数少了可能是更高效也可能是提前放弃，token 降了可能是省了废话也可能是检索漏了，完成率涨了可能是真修好了也可能是把参数错换成了超时。只有主指标涨、护栏没恶化、失败类型没搬家，才叫真提升。</desc>
+  <style>
+    :root {
+      --fg: #1f2328; --muted: #59636e;
+      --panel-bg: #f6f8fa; --panel-bd: #d0d7de;
+      --new-bg: #ddf4ff; --new-bd: #54aeff; --new-fg: #0969da;
+      --cur-bg: #dafbe1; --cur-bd: #4ac26b; --cur-fg: #116329;
+      --warn-bg: #fff8c5; --warn-bd: #d4a72c; --warn-fg: #7d4e00;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --fg: #e6edf3; --muted: #9198a1;
+        --panel-bg: #161b22; --panel-bd: #30363d;
+        --new-bg: #0c2d6b; --new-bd: #388bfd; --new-fg: #79c0ff;
+        --cur-bg: #0f2f1a; --cur-bd: #3fb950; --cur-fg: #7ee787;
+        --warn-bg: #352a00; --warn-bd: #9e6a03; --warn-fg: #eac54f;
+      }
+    }
+    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }
+    .ttl { font-size: 15px; font-weight: 600; fill: var(--fg); }
+    .name { font-size: 13px; font-weight: 600; fill: var(--fg); }
+    .desc { font-size: 11px; font-weight: 400; fill: var(--muted); }
+    .box { stroke-width: 1; }
+    .arr { stroke: var(--panel-bd); stroke-width: 1; fill: none; }
+  </style>
+
+  <text class="ttl" x="40" y="26">指标分两类，判读规则完全不同</text>
+
+  <rect class="box" x="40" y="42" width="290" height="156" rx="8" fill="var(--new-bg)" stroke="var(--new-bd)"/>
+  <text class="name" x="56" y="64">主指标 · 要证明它涨了</text>
+  <line class="arr" x1="56" y1="76" x2="314" y2="76"/>
+  <text class="desc" x="56" y="96">任务完成率</text>
+  <text class="desc" x="56" y="116">回答质量（断言 + judge）</text>
+  <text class="desc" x="56" y="136">事实正确率</text>
+  <text class="name" x="56" y="162">涨了才叫优化</text>
+  <text class="desc" x="56" y="182">唯一直接衡量「有没有用」</text>
+
+  <rect class="box" x="350" y="42" width="290" height="156" rx="8" fill="var(--warn-bg)" stroke="var(--warn-bd)"/>
+  <text class="name" x="366" y="64">护栏指标 · 只要求不变差</text>
+  <line class="arr" x1="366" y1="76" x2="624" y2="76"/>
+  <text class="desc" x="366" y="96">token 成本</text>
+  <text class="desc" x="366" y="116">延迟 P50 / P95</text>
+  <text class="desc" x="366" y="136">执行步数</text>
+  <text class="name" x="366" y="162">不是越低越好</text>
+  <text class="desc" x="366" y="182">它们只是代价；单独变好没有意义</text>
+
+  <line class="arr" x1="40" y1="214" x2="640" y2="214"/>
+
+  <text class="name" x="40" y="236">护栏必须和主指标一起判读，否则每个都能讲成好故事</text>
+  <text class="desc" x="40" y="258">步数少了 → 可能是更高效，也可能是提前放弃（没走完就收尾）</text>
+  <text class="desc" x="40" y="278">token 降了 → 可能是省了废话，也可能是检索漏了</text>
+  <text class="desc" x="40" y="298">完成率涨了 → 可能是真修好了，也可能是把「参数错」换成了「超时」</text>
+
+  <rect class="box" x="40" y="316" width="600" height="40" rx="8" fill="var(--cur-bg)" stroke="var(--cur-bd)"/>
+  <text class="name" x="340" y="336" text-anchor="middle" fill="var(--cur-fg)">主指标涨 + 护栏没恶化 + 失败类型没搬家 = 真提升</text>
+</svg>

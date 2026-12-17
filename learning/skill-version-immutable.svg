@@ -1,0 +1,84 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="680" viewBox="0 0 680 400" role="img" aria-label="不可变版本：版本表只追加，当前版本是一个指针">
+  <title>不可变版本与回滚</title>
+  <desc>版本表只追加不修改：v_001、v_002、v_003 各存一份全量正文和内容哈希。另有一张当前指向表，记录每个 skill 现在用哪个 version_id。改内容是新增一行；回滚只是把当前指向改回旧行，不新建版本。任务日志记当时实际读的 version_id。</desc>
+  <style>
+    :root {
+      --fg: #1f2328; --muted: #59636e;
+      --panel-bg: #f6f8fa; --panel-bd: #d0d7de;
+      --cur-bg: #dafbe1; --cur-bd: #4ac26b; --cur-fg: #116329;
+      --old-bg: #eaeef2; --old-bd: #8c959f; --old-fg: #3d444d;
+      --new-bg: #ddf4ff; --new-bd: #54aeff; --new-fg: #0969da;
+      --warn-bg: #fff8c5; --warn-bd: #d4a72c; --warn-fg: #7d4e00;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --fg: #e6edf3; --muted: #9198a1;
+        --panel-bg: #161b22; --panel-bd: #30363d;
+        --cur-bg: #0f2f1a; --cur-bd: #3fb950; --cur-fg: #7ee787;
+        --old-bg: #21262d; --old-bd: #6e7681; --old-fg: #c9d1d9;
+        --new-bg: #0c2d6b; --new-bd: #388bfd; --new-fg: #79c0ff;
+        --warn-bg: #352a00; --warn-bd: #9e6a03; --warn-fg: #eac54f;
+      }
+    }
+    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }
+    .ttl { font-size: 15px; font-weight: 600; fill: var(--fg); }
+    .sub { font-size: 11px; font-weight: 400; fill: var(--muted); }
+    .name { font-size: 12.5px; font-weight: 600; }
+    .desc { font-size: 11px; font-weight: 400; fill: var(--fg); }
+    .tag { font-size: 10.5px; font-weight: 400; fill: var(--muted); }
+    .mono { font-size: 10.5px; font-weight: 400; fill: var(--fg); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+    .box { stroke-width: 1; }
+    .arr { fill: none; stroke: var(--muted); stroke-width: 1.4; marker-end: url(#arrowhead); }
+    .roll { fill: none; stroke: var(--warn-fg); stroke-width: 1.5; stroke-dasharray: 5 4; marker-end: url(#arrowhead-w); }
+  </style>
+  <defs>
+    <marker id="arrowhead" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M2 1L8 5L2 9" fill="none" stroke="context-stroke" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+    </marker>
+    <marker id="arrowhead-w" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M2 1L8 5L2 9" fill="none" stroke="var(--warn-fg)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+    </marker>
+  </defs>
+
+  <text class="ttl" x="40" y="32">不可变版本：版本表只追加，"当前用哪个"是一个指针</text>
+  <text class="sub" x="40" y="50">改内容 = 新增一行；回滚 = 改指针，不新建版本</text>
+
+  <!-- 版本表 -->
+  <rect class="box" x="40" y="68" width="380" height="170" rx="8" fill="var(--panel-bg)" stroke="var(--panel-bd)"/>
+  <text class="name" x="56" y="90" fill="var(--fg)">skill_versions（只追加，永不 UPDATE）</text>
+
+  <rect x="56" y="100" width="348" height="38" rx="4" fill="var(--old-bg)" stroke="var(--old-bd)"/>
+  <text class="mono" x="66" y="116">v_001 · 1.0.0 · hash a3f9</text>
+  <text class="tag" x="66" y="131">正文：先算同比，再算环比</text>
+
+  <rect x="56" y="144" width="348" height="38" rx="4" fill="var(--old-bg)" stroke="var(--old-bd)"/>
+  <text class="mono" x="66" y="160">v_002 · 1.1.0 · hash 7c21</text>
+  <text class="tag" x="66" y="175">正文：先算环比，再算同比，再加毛利率</text>
+
+  <rect x="56" y="188" width="348" height="38" rx="4" fill="var(--new-bg)" stroke="var(--new-bd)"/>
+  <text class="mono" x="66" y="204" fill="var(--new-fg)">v_003 · 1.2.0 · hash e4b0　← 新增一行</text>
+  <text class="tag" x="66" y="219">正文：…（本次改动）</text>
+
+  <!-- 当前指针 -->
+  <rect class="box" x="440" y="68" width="200" height="84" rx="8" fill="var(--cur-bg)" stroke="var(--cur-bd)"/>
+  <text class="name" x="456" y="90" fill="var(--cur-fg)">skill_current</text>
+  <text class="mono" x="456" y="112">weekly-report</text>
+  <text class="mono" x="456" y="128">  → v_003</text>
+  <text class="tag" x="456" y="144">唯一会被 UPDATE 的地方</text>
+  <line class="arr" x1="440" y1="110" x2="404" y2="110"/>
+
+  <!-- 回滚 -->
+  <path class="roll" d="M540 152 V240 H230 V182"/>
+  <rect x="404" y="196" width="236" height="52" rx="6" fill="var(--warn-bg)" stroke="var(--warn-bd)"/>
+  <text class="name" x="416" y="216" fill="var(--warn-fg)">回滚 = 只改指针</text>
+  <text class="desc" x="416" y="236">指回 v_002，不新建版本、不删 v_003</text>
+
+  <!-- 底部 -->
+  <rect class="box" x="40" y="262" width="600" height="58" rx="8" fill="var(--panel-bg)" stroke="var(--panel-bd)"/>
+  <text class="name" x="56" y="284" fill="var(--fg)">为什么值得这么设计</text>
+  <text class="desc" x="56" y="304">① 查得到"上周那单用了哪版"——任务日志记 version_id　② 回滚是一行 UPDATE，随时可做</text>
+
+  <rect class="box" x="40" y="332" width="600" height="58" rx="8" fill="var(--old-bg)" stroke="var(--old-bd)"/>
+  <text class="name" x="56" y="354" fill="var(--old-fg)">对比：直接 UPDATE 一行（不推荐）</text>
+  <text class="desc" x="56" y="374">版本号没变但内容被覆盖 → 上周用了哪版查不出、想回滚回不去、出问题只知道"1.0.0 有问题"但它其实有两个内容</text>
+</svg>

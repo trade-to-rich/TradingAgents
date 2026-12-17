@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="680" viewBox="0 0 680 316" role="img" aria-label="RAG 完整链路：离线建库五步、在线查询六步，以及与 SkillSearch 六步的区别">
+  <title>RAG 完整链路：离线五步与在线六步</title>
+  <desc>离线建库五步是解析、清洗、切分、向量化、索引，入库时跑一次；在线查询六步是改写、召回、融合、重排、生成、溯源，每次提问跑一遍。RAG 的下游是生成答案，SkillSearch 的下游是载入方法正文，所以两条六步链路中段像、两头不一样。</desc>
+  <style>
+    :root {
+      --fg: #1f2328; --muted: #59636e;
+      --panel-bg: #f6f8fa; --panel-bd: #d0d7de;
+      --new-bg: #ddf4ff; --new-bd: #54aeff; --new-fg: #0969da;
+      --cur-bg: #dafbe1; --cur-bd: #4ac26b; --cur-fg: #116329;
+      --warn-bg: #fff8c5; --warn-bd: #d4a72c; --warn-fg: #7d4e00;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --fg: #e6edf3; --muted: #9198a1;
+        --panel-bg: #161b22; --panel-bd: #30363d;
+        --new-bg: #0c2d6b; --new-bd: #388bfd; --new-fg: #79c0ff;
+        --cur-bg: #0f2f1a; --cur-bd: #3fb950; --cur-fg: #7ee787;
+        --warn-bg: #352a00; --warn-bd: #9e6a03; --warn-fg: #eac54f;
+      }
+    }
+    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }
+    .lbl { font-size: 12px; font-weight: 600; fill: var(--fg); }
+    .step { font-size: 13px; font-weight: 600; }
+    .note { font-size: 11.5px; font-weight: 400; }
+  </style>
+
+  <text class="lbl" x="40" y="56">离线建库 · 入库时跑一次</text>
+  <g fill="var(--new-bg)" stroke="var(--new-bd)" stroke-width="1">
+    <rect x="40" y="66" width="92" height="44" rx="8"/>
+    <rect x="140" y="66" width="92" height="44" rx="8"/>
+    <rect x="240" y="66" width="92" height="44" rx="8"/>
+    <rect x="340" y="66" width="92" height="44" rx="8"/>
+    <rect x="440" y="66" width="92" height="44" rx="8"/>
+  </g>
+  <g class="step" fill="var(--new-fg)" text-anchor="middle" dominant-baseline="central">
+    <text x="86" y="88">① 解析</text>
+    <text x="186" y="88">② 清洗</text>
+    <text x="286" y="88">③ 切分</text>
+    <text x="386" y="88">④ 向量化</text>
+    <text x="486" y="88">⑤ 索引</text>
+  </g>
+
+  <text class="lbl" x="40" y="138">在线查询 · 每次提问跑一遍</text>
+  <g fill="var(--cur-bg)" stroke="var(--cur-bd)" stroke-width="1">
+    <rect x="40" y="148" width="92" height="44" rx="8"/>
+    <rect x="140" y="148" width="92" height="44" rx="8"/>
+    <rect x="240" y="148" width="92" height="44" rx="8"/>
+    <rect x="340" y="148" width="92" height="44" rx="8"/>
+    <rect x="440" y="148" width="92" height="44" rx="8"/>
+    <rect x="540" y="148" width="92" height="44" rx="8"/>
+  </g>
+  <g class="step" fill="var(--cur-fg)" text-anchor="middle" dominant-baseline="central">
+    <text x="86" y="170">① 改写</text>
+    <text x="186" y="170">② 召回</text>
+    <text x="286" y="170">③ 融合</text>
+    <text x="386" y="170">④ 重排</text>
+    <text x="486" y="170">⑤ 生成</text>
+    <text x="586" y="170">⑥ 溯源</text>
+  </g>
+
+  <rect x="40" y="212" width="600" height="64" rx="8" fill="var(--warn-bg)" stroke="var(--warn-bd)" stroke-width="1"/>
+  <text class="note" x="56" y="232" dominant-baseline="central" fill="var(--warn-fg)">别和 SkillSearch 的六步搞混：它也是六步，但下游不同</text>
+  <text class="note" x="56" y="252" dominant-baseline="central" fill="var(--warn-fg)">RAG 下游 = 生成答案（生成 + 溯源）；SkillSearch 下游 = 载入方法正文（截断 + 注入 + 载入）</text>
+</svg>

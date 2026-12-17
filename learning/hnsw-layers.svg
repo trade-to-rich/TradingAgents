@@ -1,0 +1,82 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="680" viewBox="0 0 680 358" role="img" aria-label="HNSW 分层图：上层稀疏长跳、下层稠密短跳，查询从顶层入口贪心逐层下沉收敛到目标">
+  <title>HNSW 分层图与贪心搜索路径</title>
+  <desc>HNSW 把向量连成多层图：上层节点少、边长，一次能跳很远；下层节点全、边短，用来精确收敛。查询从最上层的入口点出发，每层都往离目标更近的邻居走，走不动了就下沉一层，最后在第 0 层收敛到目标。核心思想是用长跳快速接近目标区域，用短跳精确收敛。</desc>
+  <style>
+    :root {
+      --fg: #1f2328; --muted: #59636e;
+      --panel-bg: #f6f8fa; --panel-bd: #d0d7de;
+      --new-bg: #ddf4ff; --new-bd: #54aeff; --new-fg: #0969da;
+      --warn-bg: #fff8c5; --warn-bd: #d4a72c; --warn-fg: #7d4e00;
+      --cur-bg: #dafbe1; --cur-bd: #4ac26b; --cur-fg: #116329;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --fg: #e6edf3; --muted: #9198a1;
+        --panel-bg: #161b22; --panel-bd: #30363d;
+        --new-bg: #0c2d6b; --new-bd: #388bfd; --new-fg: #79c0ff;
+        --warn-bg: #352a00; --warn-bd: #9e6a03; --warn-fg: #eac54f;
+        --cur-bg: #0f2f1a; --cur-bd: #3fb950; --cur-fg: #7ee787;
+      }
+    }
+    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }
+    .lbl { font-size: 12px; font-weight: 600; fill: var(--fg); }
+    .desc { font-size: 11px; font-weight: 400; fill: var(--muted); }
+    .edge { stroke: var(--panel-bd); stroke-width: 1.2; fill: none; }
+    .path { stroke: var(--warn-bd); stroke-width: 2.4; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+    .node { fill: var(--panel-bg); stroke: var(--muted); stroke-width: 1.4; }
+    .hit { fill: var(--warn-bg); stroke: var(--warn-bd); stroke-width: 1.6; }
+    .band { fill: var(--panel-bg); stroke: var(--panel-bd); stroke-width: 1; }
+  </style>
+
+  <text class="lbl" x="40" y="76">第 2 层 · 节点最少 · 边最长（长跳）</text>
+  <rect class="band" x="40" y="86" width="600" height="48" rx="8"/>
+  <line class="edge" x1="60" y1="110" x2="330" y2="110"/>
+  <line class="edge" x1="330" y1="110" x2="600" y2="110"/>
+  <circle class="node" cx="60" cy="110" r="6"/>
+  <circle class="node" cx="330" cy="110" r="6"/>
+  <circle class="node" cx="600" cy="110" r="6"/>
+
+  <text class="lbl" x="40" y="156">第 1 层 · 节点变多 · 边变短</text>
+  <rect class="band" x="40" y="166" width="600" height="48" rx="8"/>
+  <line class="edge" x1="60" y1="190" x2="195" y2="190"/>
+  <line class="edge" x1="195" y1="190" x2="330" y2="190"/>
+  <line class="edge" x1="330" y1="190" x2="465" y2="190"/>
+  <line class="edge" x1="465" y1="190" x2="600" y2="190"/>
+  <line class="edge" x1="195" y1="190" x2="465" y2="190"/>
+  <circle class="node" cx="60" cy="190" r="6"/>
+  <circle class="node" cx="195" cy="190" r="6"/>
+  <circle class="node" cx="330" cy="190" r="6"/>
+  <circle class="node" cx="465" cy="190" r="6"/>
+  <circle class="node" cx="600" cy="190" r="6"/>
+
+  <text class="lbl" x="40" y="236">第 0 层 · 全部节点 · 边最短（短跳收敛）</text>
+  <rect class="band" x="40" y="246" width="600" height="48" rx="8"/>
+  <line class="edge" x1="60" y1="270" x2="127.5" y2="270"/>
+  <line class="edge" x1="127.5" y1="270" x2="195" y2="270"/>
+  <line class="edge" x1="195" y1="270" x2="262.5" y2="270"/>
+  <line class="edge" x1="262.5" y1="270" x2="330" y2="270"/>
+  <line class="edge" x1="330" y1="270" x2="397.5" y2="270"/>
+  <line class="edge" x1="397.5" y1="270" x2="465" y2="270"/>
+  <line class="edge" x1="465" y1="270" x2="532.5" y2="270"/>
+  <line class="edge" x1="532.5" y1="270" x2="600" y2="270"/>
+  <line class="edge" x1="195" y1="270" x2="330" y2="270"/>
+  <line class="edge" x1="330" y1="270" x2="465" y2="270"/>
+  <circle class="node" cx="60" cy="270" r="6"/>
+  <circle class="node" cx="127.5" cy="270" r="6"/>
+  <circle class="node" cx="195" cy="270" r="6"/>
+  <circle class="node" cx="262.5" cy="270" r="6"/>
+  <circle class="node" cx="330" cy="270" r="6"/>
+  <circle class="node" cx="397.5" cy="270" r="6"/>
+  <circle class="node" cx="465" cy="270" r="6"/>
+  <circle class="hit" cx="532.5" cy="270" r="7"/>
+  <circle class="node" cx="600" cy="270" r="6"/>
+
+  <path class="path" d="M60 110 L330 110 L600 110 L600 190 L465 190 L465 270 L532.5 270"/>
+  <circle class="hit" cx="60" cy="110" r="6"/>
+  <circle class="hit" cx="330" cy="110" r="6"/>
+  <circle class="hit" cx="600" cy="110" r="6"/>
+  <circle class="hit" cx="465" cy="190" r="6"/>
+
+  <text class="desc" x="40" y="318">黄线是查询路径：上层两跳就到了目标区域，下层再走两跳精确收敛</text>
+  <text class="desc" x="40" y="338">代价：贪心只走「更近的邻居」，所以可能错过真正的最近邻 —— 不保证 100% 召回</text>
+</svg>

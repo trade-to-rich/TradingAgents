@@ -1,0 +1,91 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="680" viewBox="0 0 680 480" role="img" aria-label="高并发 Agent 平台的五层与背压降级">
+  <title>高并发 Agent 平台：限流、排队、削峰、弹性</title>
+  <desc>请求经接入层鉴权、幂等键与限流后进入队列分层；短任务与长任务分开排队，worker 池按并发配额领取任务；执行时模型路由、缓存与降级共同削峰；模型、向量库、下游工具三个瓶颈各自有背压手段；弹性按队列深度与平均步数扩容。</desc>
+  <style>
+    :root {
+      --fg: #1f2328; --muted: #59636e;
+      --panel-bg: #f6f8fa; --panel-bd: #d0d7de;
+      --in-bg: #ddf4ff; --in-bd: #54aeff; --in-fg: #0969da;
+      --q-bg: #fff8c5; --q-bd: #d4a72c; --q-fg: #7d4e00;
+      --w-bg: #dafbe1; --w-bd: #4ac26b; --w-fg: #116329;
+      --d-bg: #ffebe9; --d-bd: #ff8182; --d-fg: #a40e26;
+      --s-bg: #eaeef2; --s-bd: #8c959f; --s-fg: #3d444d;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --fg: #e6edf3; --muted: #9198a1;
+        --panel-bg: #161b22; --panel-bd: #30363d;
+        --in-bg: #0c2d6b; --in-bd: #388bfd; --in-fg: #79c0ff;
+        --q-bg: #352a00; --q-bd: #9e6a03; --q-fg: #eac54f;
+        --w-bg: #0f2f1a; --w-bd: #3fb950; --w-fg: #7ee787;
+        --d-bg: #4b1113; --d-bd: #f85149; --d-fg: #ffa198;
+        --s-bg: #21262d; --s-bd: #6e7681; --s-fg: #c9d1d9;
+      }
+    }
+    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }
+    .ttl { font-size: 15px; font-weight: 600; fill: var(--fg); }
+    .sub { font-size: 11px; font-weight: 400; fill: var(--muted); }
+    .name { font-size: 13px; font-weight: 600; }
+    .desc { font-size: 11px; font-weight: 400; fill: var(--fg); }
+    .tag { font-size: 10.5px; font-weight: 400; fill: var(--muted); }
+    .box { stroke-width: 1; }
+    .arr { fill: none; stroke: var(--muted); stroke-width: 1.4; marker-end: url(#arrowhead); }
+  </style>
+  <defs>
+    <marker id="arrowhead" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M2 1L8 5L2 9" fill="none" stroke="context-stroke" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+    </marker>
+  </defs>
+
+  <text class="ttl" x="40" y="32">高并发 Agent 平台：瓶颈在"并发任务数"，不在 QPS</text>
+  <text class="sub" x="40" y="50">一个任务可能跑 60 秒、占着资源 —— 容量按并发数算；流量打进来先排队削峰，再谈扩容</text>
+
+  <!-- 接入层 -->
+  <rect class="box" x="40" y="68" width="600" height="52" rx="8" fill="var(--in-bg)" stroke="var(--in-bd)"/>
+  <text class="name" x="56" y="90" fill="var(--in-fg)">① 接入层</text>
+  <text class="desc" x="56" y="109">鉴权与租户配额 · 幂等键（同一请求重发不重复执行）· 按用户 / 租户限流 · 超额给排队位置而不是 503</text>
+
+  <line class="arr" x1="340" y1="120" x2="340" y2="138"/>
+
+  <!-- 队列分层 -->
+  <rect class="box" x="40" y="138" width="600" height="62" rx="8" fill="var(--q-bg)" stroke="var(--q-bd)"/>
+  <text class="name" x="56" y="160" fill="var(--q-fg)">② 队列分层（削峰的关键）</text>
+  <text class="desc" x="56" y="180">短任务 / 长任务分队列 · 优先级（付费 / 交互式 &gt; 批处理）· 队列深度与等待时长可见 · 有界队列防堆积雪崩</text>
+  <text class="desc" x="56" y="196">长任务走异步 + 进度推送，不占交互连接；批处理放低优先级，天然错峰</text>
+
+  <line class="arr" x1="340" y1="200" x2="340" y2="218"/>
+
+  <!-- 执行层 -->
+  <rect class="box" x="40" y="218" width="600" height="62" rx="8" fill="var(--w-bg)" stroke="var(--w-bd)"/>
+  <text class="name" x="56" y="240" fill="var(--w-fg)">③ 执行层 · worker 池</text>
+  <text class="desc" x="56" y="260">按并发配额领任务（不是按线程数）· 单任务预算 / 步数上限 · 模型路由（大模型只给难步骤）· 前缀缓存尽量命中</text>
+  <text class="desc" x="56" y="276">优雅降级链：小模型 → 减步数 → 缩短上下文 → 排队提示 → 拒绝，每级都记录降级原因</text>
+
+  <line class="arr" x1="340" y1="280" x2="340" y2="298"/>
+
+  <!-- 三个瓶颈 -->
+  <rect class="box" x="40" y="298" width="192" height="84" rx="8" fill="var(--d-bg)" stroke="var(--d-bd)"/>
+  <text class="name" x="54" y="320" fill="var(--d-fg)">模型 / GPU</text>
+  <text class="desc" x="54" y="340">并发路数 ≈ 任务并发 × 步数</text>
+  <text class="desc" x="54" y="357">背压：配额令牌桶</text>
+  <text class="desc" x="54" y="374">手段：缓存 / 小模型 / 批处理</text>
+
+  <rect class="box" x="244" y="298" width="192" height="84" rx="8" fill="var(--d-bg)" stroke="var(--d-bd)"/>
+  <text class="name" x="258" y="320" fill="var(--d-fg)">向量库 / 检索</text>
+  <text class="desc" x="258" y="340">读多写少，QPS 集中</text>
+  <text class="desc" x="258" y="357">背压：检索结果缓存</text>
+  <text class="desc" x="258" y="374">手段：混合召回降调用</text>
+
+  <rect class="box" x="448" y="298" width="192" height="84" rx="8" fill="var(--d-bg)" stroke="var(--d-bd)"/>
+  <text class="name" x="462" y="320" fill="var(--d-fg)">下游工具 / API</text>
+  <text class="desc" x="462" y="340">最容易被自家限流打爆</text>
+  <text class="desc" x="462" y="357">背压：工具级限流 + 熔断</text>
+  <text class="desc" x="462" y="374">手段：结果缓存 / 降级数据源</text>
+
+  <!-- 弹性 -->
+  <rect class="box" x="40" y="396" width="600" height="52" rx="8" fill="var(--panel-bg)" stroke="var(--panel-bd)"/>
+  <text class="name" x="56" y="418" fill="var(--fg)">④ 弹性伸缩</text>
+  <text class="desc" x="56" y="437">扩容指标用"队列深度 ÷ worker 并发"和"平均步数"，不是 CPU；模型配额扩不动时，先降步数、提缓存命中、再谈加机器</text>
+
+  <text class="tag" x="40" y="470">关键区别：普通服务扩容看 CPU / QPS；Agent 要看"在途任务数 × 每任务步数"，因为它决定模型并发路数</text>
+</svg>

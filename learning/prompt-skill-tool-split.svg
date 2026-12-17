@@ -1,0 +1,70 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="680" viewBox="0 0 680 362" role="img" aria-label="prompt、skill、tool 三层划分判据链：要不要执行代码、每一类任务都要遵守吗、只有某一类任务才需要吗">
+  <title>Prompt / Skill / Tool 的划分判据链</title>
+  <desc>按顺序问三个问题：要不要执行代码或有没有副作用，要则是 Tool；否则问每一类任务都要遵守吗，是则放 Prompt；否则问只有某一类任务才需要吗，是则做 Skill；都不是就是知识，进 RAG 或 references，不进这三层。</desc>
+  <style>
+    :root {
+      --fg: #1f2328; --muted: #59636e;
+      --panel-bg: #f6f8fa; --panel-bd: #d0d7de;
+      --new-bg: #ddf4ff; --new-bd: #54aeff; --new-fg: #0969da;
+      --cur-bg: #dafbe1; --cur-bd: #4ac26b; --cur-fg: #116329;
+      --warn-bg: #fff8c5; --warn-bd: #d4a72c; --warn-fg: #7d4e00;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --fg: #e6edf3; --muted: #9198a1;
+        --panel-bg: #161b22; --panel-bd: #30363d;
+        --new-bg: #0c2d6b; --new-bd: #388bfd; --new-fg: #79c0ff;
+        --cur-bg: #0f2f1a; --cur-bd: #3fb950; --cur-fg: #7ee787;
+        --warn-bg: #352a00; --warn-bd: #9e6a03; --warn-fg: #eac54f;
+      }
+    }
+    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }
+    .q { font-size: 13px; font-weight: 600; fill: var(--fg); }
+    .a { font-size: 13px; font-weight: 600; }
+    .desc { font-size: 11px; font-weight: 400; }
+    .lbl { font-size: 11px; font-weight: 400; fill: var(--muted); }
+    .arr { stroke: var(--muted); stroke-width: 1.2; fill: none; }
+  </style>
+  <defs>
+    <marker id="arrowhead" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M2 1L8 5L2 9" fill="none" stroke="context-stroke" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+    </marker>
+  </defs>
+
+  <rect x="40" y="56" width="380" height="44" rx="8" fill="var(--panel-bg)" stroke="var(--panel-bd)" stroke-width="1"/>
+  <text class="q" x="56" y="78" dominant-baseline="central">① 要不要执行代码、有没有副作用？</text>
+  <line class="arr" x1="424" y1="78" x2="466" y2="78" marker-end="url(#arrowhead)"/>
+  <text class="lbl" x="445" y="68" text-anchor="middle">是</text>
+  <rect x="470" y="56" width="170" height="44" rx="8" fill="var(--cur-bg)" stroke="var(--cur-bd)" stroke-width="1"/>
+  <text class="a" x="486" y="71" dominant-baseline="central" fill="var(--cur-fg)">Tool</text>
+  <text class="desc" x="486" y="88" dominant-baseline="central" fill="var(--cur-fg)">能执行的能力</text>
+
+  <line class="arr" x1="230" y1="100" x2="230" y2="126" marker-end="url(#arrowhead)"/>
+  <text class="lbl" x="242" y="114">否</text>
+  <rect x="40" y="130" width="380" height="44" rx="8" fill="var(--panel-bg)" stroke="var(--panel-bd)" stroke-width="1"/>
+  <text class="q" x="56" y="152" dominant-baseline="central">② 每一类任务都要遵守吗？</text>
+  <line class="arr" x1="424" y1="152" x2="466" y2="152" marker-end="url(#arrowhead)"/>
+  <text class="lbl" x="445" y="142" text-anchor="middle">是</text>
+  <rect x="470" y="130" width="170" height="44" rx="8" fill="var(--new-bg)" stroke="var(--new-bd)" stroke-width="1"/>
+  <text class="a" x="486" y="145" dominant-baseline="central" fill="var(--new-fg)">Prompt</text>
+  <text class="desc" x="486" y="162" dominant-baseline="central" fill="var(--new-fg)">常驻的行为约束</text>
+
+  <line class="arr" x1="230" y1="174" x2="230" y2="200" marker-end="url(#arrowhead)"/>
+  <text class="lbl" x="242" y="188">否</text>
+  <rect x="40" y="204" width="380" height="44" rx="8" fill="var(--panel-bg)" stroke="var(--panel-bd)" stroke-width="1"/>
+  <text class="q" x="56" y="226" dominant-baseline="central">③ 只有某一类任务才需要吗？</text>
+  <line class="arr" x1="424" y1="226" x2="466" y2="226" marker-end="url(#arrowhead)"/>
+  <text class="lbl" x="445" y="216" text-anchor="middle">是</text>
+  <rect x="470" y="204" width="170" height="44" rx="8" fill="var(--warn-bg)" stroke="var(--warn-bd)" stroke-width="1"/>
+  <text class="a" x="486" y="219" dominant-baseline="central" fill="var(--warn-fg)">Skill</text>
+  <text class="desc" x="486" y="236" dominant-baseline="central" fill="var(--warn-fg)">按需载入的方法</text>
+
+  <line class="arr" x1="230" y1="248" x2="230" y2="274" marker-end="url(#arrowhead)"/>
+  <text class="lbl" x="242" y="262">否</text>
+  <rect x="40" y="278" width="380" height="44" rx="8" fill="var(--panel-bg)" stroke="var(--panel-bd)" stroke-width="1"/>
+  <text class="q" x="56" y="300" dominant-baseline="central">④ 都不是</text>
+  <line class="arr" x1="424" y1="300" x2="466" y2="300" marker-end="url(#arrowhead)"/>
+  <rect x="470" y="278" width="170" height="44" rx="8" fill="var(--panel-bg)" stroke="var(--panel-bd)" stroke-width="1"/>
+  <text class="a" x="486" y="293" dominant-baseline="central" fill="var(--fg)">RAG / references</text>
+  <text class="desc" x="486" y="310" dominant-baseline="central" fill="var(--muted)">是知识，不进这三层</text>
+</svg>

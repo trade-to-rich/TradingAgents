@@ -1,0 +1,102 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="680" viewBox="0 0 680 470" role="img" aria-label="Trace 的通用结构：按父子因果组织的 span 树">
+  <title>Trace 的通用结构：span 树</title>
+  <desc>树表达的是父子因果（谁触发/包含谁）：root span 代表一次任务，下面是 run（一个 agent 的一次执行），run 里面串行的多个 step 是兄弟节点，step 里并行的工具调用也是兄弟节点。同层顺序靠 start_time，不靠树的深度。异步任务、断点续跑、跨 trace 的引用不是父子，用 Link 虚线补，主干是树加 link 后接近 DAG。</desc>
+  <style>
+    :root {
+      --fg: #1f2328; --muted: #59636e;
+      --panel-bg: #f6f8fa; --panel-bd: #d0d7de;
+      --root-bg: #ddf4ff; --root-bd: #54aeff; --root-fg: #0969da;
+      --run-bg: #fbefff; --run-bd: #a475f9; --run-fg: #6639ba;
+      --step-bg: #fff8c5; --step-bd: #d4a72c; --step-fg: #7d4e00;
+      --call-bg: #dafbe1; --call-bd: #4ac26b; --call-fg: #116329;
+      --link-bg: #f0f3f6; --link-bd: #8c959f; --link-fg: #3d444d;
+      --tag-bg: #eaeef2;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --fg: #e6edf3; --muted: #9198a1;
+        --panel-bg: #161b22; --panel-bd: #30363d;
+        --root-bg: #0c2d6b; --root-bd: #388bfd; --root-fg: #79c0ff;
+        --run-bg: #2d1f4d; --run-bd: #8957e5; --run-fg: #d2a8ff;
+        --step-bg: #352a00; --step-bd: #9e6a03; --step-fg: #eac54f;
+        --call-bg: #0f2f1a; --call-bd: #3fb950; --call-fg: #7ee787;
+        --link-bg: #21262d; --link-bd: #6e7681; --link-fg: #c9d1d9;
+        --tag-bg: #21262d;
+      }
+    }
+    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }
+    .ttl { font-size: 15px; font-weight: 600; fill: var(--fg); }
+    .sub { font-size: 11px; fill: var(--muted); }
+    .name { font-size: 12px; font-weight: 600; }
+    .note { font-size: 10.5px; fill: var(--muted); }
+    .pt { font-size: 11px; fill: var(--fg); }
+    .pt-b { font-size: 11px; font-weight: 600; fill: var(--fg); }
+    .arr { fill: none; stroke: var(--muted); stroke-width: 1.3; }
+    .link { fill: none; stroke: var(--link-fg); stroke-width: 1.5; stroke-dasharray: 5 4; marker-end: url(#arrowhead); }
+    .box { stroke-width: 1; rx: 6; }
+  </style>
+  <defs>
+    <marker id="arrowhead" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M2 1L8 5L2 9" fill="none" stroke="context-stroke" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+    </marker>
+  </defs>
+
+  <text class="ttl" x="30" y="30">Trace 的通用结构：按父子因果组织成 span 树</text>
+  <text class="sub" x="30" y="50">父子 = 谁触发/包含谁；同层是兄弟，顺序靠 start_time，不靠树深</text>
+
+  <!-- 父子连线（先画，压在框下面） -->
+  <path class="arr" d="M290 108 V124 H195 V140"/>
+  <path class="arr" d="M290 108 V124 H430 V140"/>
+  <path class="arr" d="M195 174 V194 H112 V210"/>
+  <path class="arr" d="M195 174 V194 H210 V210"/>
+  <path class="arr" d="M195 174 V194 H308 V210"/>
+  <path class="arr" d="M210 242 V264 H190 V280"/>
+  <path class="arr" d="M210 242 V264 H292 V280"/>
+  <path class="arr" d="M210 242 V264 H392 V280"/>
+  <path class="arr" d="M430 174 V194 V210"/>
+
+  <!-- root span -->
+  <rect class="box" x="180" y="74" width="220" height="34" fill="var(--root-bg)" stroke="var(--root-bd)"/>
+  <text class="name" x="290" y="95" text-anchor="middle" fill="var(--root-fg)">root span（一次任务）</text>
+  <text class="note" x="410" y="95">trace_id = t1</text>
+
+  <!-- run 层 -->
+  <rect class="box" x="90" y="140" width="210" height="34" fill="var(--run-bg)" stroke="var(--run-bd)"/>
+  <text class="name" x="195" y="161" text-anchor="middle" fill="var(--run-fg)">run: main（一个 agent 的一次执行）</text>
+  <rect class="box" x="340" y="140" width="180" height="34" fill="var(--run-bg)" stroke="var(--run-bd)"/>
+  <text class="name" x="430" y="161" text-anchor="middle" fill="var(--run-fg)">run: sub（子 agent / 重试）</text>
+  <text class="note" x="530" y="161">parent_id = root</text>
+
+  <!-- step 层：串行兄弟 -->
+  <rect class="box" x="68" y="210" width="88" height="32" fill="var(--step-bg)" stroke="var(--step-bd)"/>
+  <text class="name" x="112" y="230" text-anchor="middle" fill="var(--step-fg)">step 1</text>
+  <rect class="box" x="166" y="210" width="88" height="32" fill="var(--step-bg)" stroke="var(--step-bd)"/>
+  <text class="name" x="210" y="230" text-anchor="middle" fill="var(--step-fg)">step 2</text>
+  <rect class="box" x="264" y="210" width="88" height="32" fill="var(--step-bg)" stroke="var(--step-bd)"/>
+  <text class="name" x="308" y="230" text-anchor="middle" fill="var(--step-fg)">step 3</text>
+  <text class="note" x="68" y="258">↑ 同一 run 内的串行兄弟（循环发生在 run 内部）</text>
+  <rect class="box" x="340" y="210" width="180" height="32" fill="var(--step-bg)" stroke="var(--step-bd)"/>
+  <text class="name" x="430" y="230" text-anchor="middle" fill="var(--step-fg)">step … → call …（自己的循环）</text>
+
+  <!-- call 层：并行兄弟 -->
+  <rect class="box" x="140" y="280" width="100" height="30" fill="var(--call-bg)" stroke="var(--call-bd)"/>
+  <text class="name" x="190" y="299" text-anchor="middle" fill="var(--call-fg)">llm call</text>
+  <rect class="box" x="242" y="280" width="100" height="30" fill="var(--call-bg)" stroke="var(--call-bd)"/>
+  <text class="name" x="292" y="299" text-anchor="middle" fill="var(--call-fg)">tool A</text>
+  <rect class="box" x="342" y="280" width="100" height="30" fill="var(--call-bg)" stroke="var(--call-bd)"/>
+  <text class="name" x="392" y="299" text-anchor="middle" fill="var(--call-fg)">tool B</text>
+  <text class="note" x="242" y="326">↑ 同一 step 内的并行兄弟，仍是同层，不是更深一层</text>
+
+  <!-- Link：跨链路引用 -->
+  <rect class="box" x="470" y="280" width="168" height="30" fill="var(--link-bg)" stroke="var(--link-bd)"/>
+  <text class="name" x="554" y="299" text-anchor="middle" fill="var(--link-fg)">异步任务 / 续跑 span</text>
+  <path class="link" d="M470 295 H446"/>
+  <text class="note" x="470" y="326">虚线 = Link（跨 trace 引用，无父子）</text>
+
+  <!-- 底部要点 -->
+  <rect class="box" x="30" y="346" width="620" height="100" fill="var(--panel-bg)" stroke="var(--panel-bd)"/>
+  <text class="pt-b" x="46" y="370">三条要记准</text>
+  <text class="pt" x="46" y="392">① 树表达父子因果，不是"层级越深越晚"；同层兄弟按 start_time 排</text>
+  <text class="pt" x="46" y="412">② trace = 共享 trace_id 的一组 span，root span 才是树根；五层只是 agent 场景常见切法，层数不固定</text>
+  <text class="pt" x="46" y="432">③ 异步 / 断点续跑 / 跨 trace 用 Link 补 —— 主干是树，加 link 后接近 DAG</text>
+</svg>

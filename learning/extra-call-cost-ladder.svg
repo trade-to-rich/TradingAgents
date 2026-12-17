@@ -1,0 +1,87 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="680" viewBox="0 0 680 388" role="img" aria-label="多一次模型调用的替代手段阶梯：同一个缺口，先用零成本的改描述，再是规则，然后小模型、缓存，最后才轮到大模型调用">
+  <title>多一次调用之前，先看这个缺口能不能用更便宜的手段补</title>
+  <desc>同样是补「召回漏了」这个缺口，有五种手段，成本从左到右递增：改 skill 的 description 零调用零延迟，规则改写 query 零调用，小模型重排一次廉价调用，缓存命中时零调用，大模型调用最贵。只有前面都试过或做不到，才轮到最右边。</desc>
+  <style>
+    :root {
+      --fg: #1f2328; --muted: #59636e;
+      --panel-bg: #f6f8fa; --panel-bd: #d0d7de;
+      --new-bg: #ddf4ff; --new-bd: #54aeff; --new-fg: #0969da;
+      --cur-bg: #dafbe1; --cur-bd: #4ac26b; --cur-fg: #116329;
+      --warn-bg: #fff8c5; --warn-bd: #d4a72c; --warn-fg: #7d4e00;
+      --bad-bg: #ffebe9; --bad-bd: #ff8182; --bad-fg: #cf222e;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --fg: #e6edf3; --muted: #9198a1;
+        --panel-bg: #161b22; --panel-bd: #30363d;
+        --new-bg: #0c2d6b; --new-bd: #388bfd; --new-fg: #79c0ff;
+        --cur-bg: #0f2f1a; --cur-bd: #3fb950; --cur-fg: #7ee787;
+        --warn-bg: #352a00; --warn-bd: #9e6a03; --warn-fg: #eac54f;
+        --bad-bg: #3d1214; --bad-bd: #f85149; --bad-fg: #ffa198;
+      }
+    }
+    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }
+    .ttl { font-size: 15px; font-weight: 600; fill: var(--fg); }
+    .name { font-size: 12.5px; font-weight: 600; fill: var(--fg); }
+    .desc { font-size: 11px; font-weight: 400; fill: var(--muted); }
+    .cost { font-size: 11px; font-weight: 600; }
+    .box { stroke-width: 1; }
+    .arr { stroke: var(--muted); stroke-width: 1.2; fill: none; }
+  </style>
+  <defs>
+    <marker id="ah" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M2 1L8 5L2 9" fill="none" stroke="context-stroke" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+    </marker>
+  </defs>
+
+  <text class="ttl" x="40" y="26">多一次调用之前：先问这个缺口能不能用更便宜的手段补</text>
+  <text class="desc" x="40" y="46">同一个缺口（正确 skill 排不进 Top-5），五种手段的成本阶梯</text>
+
+  <rect class="box" x="40" y="62" width="112" height="112" rx="8" fill="var(--cur-bg)" stroke="var(--cur-bd)"/>
+  <text class="name" x="96" y="84" text-anchor="middle">改 description</text>
+  <text class="desc" x="96" y="104" text-anchor="middle">把「何时用」</text>
+  <text class="desc" x="96" y="120" text-anchor="middle">写清楚</text>
+  <text class="cost" x="96" y="146" text-anchor="middle" fill="var(--cur-fg)">0 调用 · 0 延迟</text>
+  <text class="desc" x="96" y="162" text-anchor="middle">收益往往最大</text>
+
+  <rect class="box" x="162" y="62" width="112" height="112" rx="8" fill="var(--cur-bg)" stroke="var(--cur-bd)"/>
+  <text class="name" x="218" y="84" text-anchor="middle">规则改写 query</text>
+  <text class="desc" x="218" y="104" text-anchor="middle">同义词表、</text>
+  <text class="desc" x="218" y="120" text-anchor="middle">术语归一</text>
+  <text class="cost" x="218" y="146" text-anchor="middle" fill="var(--cur-fg)">0 调用 · 0 延迟</text>
+  <text class="desc" x="218" y="162" text-anchor="middle">可解释、可测</text>
+
+  <rect class="box" x="284" y="62" width="112" height="112" rx="8" fill="var(--new-bg)" stroke="var(--new-bd)"/>
+  <text class="name" x="340" y="84" text-anchor="middle">小模型 / 编码器</text>
+  <text class="desc" x="340" y="104" text-anchor="middle">cross-encoder 重排</text>
+  <text class="desc" x="340" y="120" text-anchor="middle">意图分类</text>
+  <text class="cost" x="340" y="146" text-anchor="middle" fill="var(--new-fg)">1 次廉价调用</text>
+  <text class="desc" x="340" y="162" text-anchor="middle">不用推理能力</text>
+
+  <rect class="box" x="406" y="62" width="112" height="112" rx="8" fill="var(--new-bg)" stroke="var(--new-bd)"/>
+  <text class="name" x="462" y="84" text-anchor="middle">缓存</text>
+  <text class="desc" x="462" y="104" text-anchor="middle">相同 query</text>
+  <text class="desc" x="462" y="120" text-anchor="middle">不重复算</text>
+  <text class="cost" x="462" y="146" text-anchor="middle" fill="var(--new-fg)">命中时 0 调用</text>
+  <text class="desc" x="462" y="162" text-anchor="middle">要带索引版本</text>
+
+  <rect class="box" x="528" y="62" width="112" height="112" rx="8" fill="var(--bad-bg)" stroke="var(--bad-bd)"/>
+  <text class="name" x="584" y="84" text-anchor="middle">大模型调用</text>
+  <text class="desc" x="584" y="104" text-anchor="middle">拆子查询、</text>
+  <text class="desc" x="584" y="120" text-anchor="middle">迭代检索</text>
+  <text class="cost" x="584" y="146" text-anchor="middle" fill="var(--bad-fg)">1 次完整调用</text>
+  <text class="desc" x="584" y="162" text-anchor="middle">最贵，最后才轮</text>
+
+  <line class="arr" x1="40" y1="196" x2="640" y2="196" marker-end="url(#ah)"/>
+  <text class="desc" x="40" y="214">成本递增 →</text>
+  <text class="desc" x="640" y="214" text-anchor="end">能补同一个缺口，但代价差两个数量级</text>
+
+  <rect class="box" x="40" y="234" width="600" height="72" rx="8" fill="var(--panel-bg)" stroke="var(--panel-bd)"/>
+  <text class="name" x="56" y="256">关键判断：这次多出来的调用，修的是哪一类失败？</text>
+  <text class="desc" x="56" y="276">修「压根没进候选」→ 改 description，不要调模型；修「进了候选被截断」→ 先上 cross-encoder 重排；</text>
+  <text class="desc" x="56" y="294">修「任务要多个 skill」→ 拆子查询（并行发，延迟不叠加）。用错手段就是白付钱。</text>
+
+  <rect class="box" x="40" y="318" width="600" height="54" rx="8" fill="var(--warn-bg)" stroke="var(--warn-bd)"/>
+  <text class="name" x="56" y="340">边际收益递减：第 1 次额外调用补最大缺口，第 3 次可能只补 0.5 个点</text>
+  <text class="desc" x="56" y="360">所以别问「要不要多调一次」，要问「第 N 次还值不值」——画累积成功率 vs 调用次数，找拐点。</text>
+</svg>

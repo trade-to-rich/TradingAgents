@@ -1,0 +1,99 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="680" viewBox="0 0 680 470" role="img" aria-label="通用 Agent 编排引擎：Planner、Executor、Reflector 三段与四道闸门">
+  <title>通用 Agent 编排引擎架构</title>
+  <desc>任务进入后由 Planner 拆解计划，Executor 逐步执行工具调用，Reflector 校验结果并决定继续、重试还是重规划。三者共享状态与预算闸门，所有出站工具调用都要过闸门层：预算与步数、循环检测、权限、结果校验。收敛出口是最终答案或体面收尾。</desc>
+  <style>
+    :root {
+      --fg: #1f2328; --muted: #59636e;
+      --panel-bg: #f6f8fa; --panel-bd: #d0d7de;
+      --p-bg: #ddf4ff; --p-bd: #54aeff; --p-fg: #0969da;
+      --e-bg: #dafbe1; --e-bd: #4ac26b; --e-fg: #116329;
+      --r-bg: #fbefff; --r-bd: #bf87ff; --r-fg: #8250df;
+      --g-bg: #fff8c5; --g-bd: #d4a72c; --g-fg: #7d4e00;
+      --s-bg: #eaeef2; --s-bd: #8c959f; --s-fg: #3d444d;
+      --tag-bg: #f6f8fa;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --fg: #e6edf3; --muted: #9198a1;
+        --panel-bg: #161b22; --panel-bd: #30363d;
+        --p-bg: #0c2d6b; --p-bd: #388bfd; --p-fg: #79c0ff;
+        --e-bg: #0f2f1a; --e-bd: #3fb950; --e-fg: #7ee787;
+        --r-bg: #2b1a4a; --r-bd: #a371f7; --r-fg: #d2a8ff;
+        --g-bg: #352a00; --g-bd: #9e6a03; --g-fg: #eac54f;
+        --s-bg: #21262d; --s-bd: #6e7681; --s-fg: #c9d1d9;
+        --tag-bg: #161b22;
+      }
+    }
+    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }
+    .ttl { font-size: 15px; font-weight: 600; fill: var(--fg); }
+    .sub { font-size: 11px; font-weight: 400; fill: var(--muted); }
+    .name { font-size: 13px; font-weight: 600; }
+    .desc { font-size: 11px; font-weight: 400; fill: var(--fg); }
+    .tag { font-size: 10.5px; font-weight: 400; fill: var(--muted); }
+    .box { stroke-width: 1; }
+    .arr { fill: none; stroke: var(--muted); stroke-width: 1.4; marker-end: url(#arrowhead); }
+    .loop { fill: none; stroke: var(--r-fg); stroke-width: 1.4; marker-end: url(#arrowhead-r); }
+  </style>
+  <defs>
+    <marker id="arrowhead" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M2 1L8 5L2 9" fill="none" stroke="context-stroke" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+    </marker>
+    <marker id="arrowhead-r" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M2 1L8 5L2 9" fill="none" stroke="var(--r-fg)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+    </marker>
+  </defs>
+
+  <text class="ttl" x="40" y="32">通用 Agent 编排引擎：Planner → Executor ⇄ Reflector</text>
+  <text class="sub" x="40" y="50">三段各自职责单一，共享同一份状态与预算；Reflector 是唯一能决定"重试 / 重规划 / 收尾"的地方</text>
+
+  <!-- 入口 -->
+  <rect class="box" x="40" y="70" width="120" height="44" rx="8" fill="var(--s-bg)" stroke="var(--s-bd)"/>
+  <text class="name" x="54" y="90" fill="var(--s-fg)">任务入口</text>
+  <text class="tag" x="54" y="106">trace_id · 预算</text>
+  <line class="arr" x1="160" y1="92" x2="196" y2="92"/>
+
+  <!-- Planner -->
+  <rect class="box" x="196" y="66" width="146" height="52" rx="8" fill="var(--p-bg)" stroke="var(--p-bd)"/>
+  <text class="name" x="210" y="88" fill="var(--p-fg)">Planner 规划</text>
+  <text class="desc" x="210" y="106">拆子任务 + 依赖 + 停止条件</text>
+  <line class="arr" x1="342" y1="92" x2="378" y2="92"/>
+
+  <!-- Executor -->
+  <rect class="box" x="378" y="66" width="146" height="52" rx="8" fill="var(--e-bg)" stroke="var(--e-bd)"/>
+  <text class="name" x="392" y="88" fill="var(--e-fg)">Executor 执行</text>
+  <text class="desc" x="392" y="106">逐步跑：模型 → 工具 → 回灌</text>
+
+  <!-- Reflector -->
+  <rect class="box" x="378" y="158" width="146" height="52" rx="8" fill="var(--r-bg)" stroke="var(--r-bd)"/>
+  <text class="name" x="392" y="180" fill="var(--r-fg)">Reflector 校验</text>
+  <text class="desc" x="392" y="198">结果够不够 / 前提还成立吗</text>
+  <line class="arr" x1="451" y1="118" x2="451" y2="158"/>
+
+  <!-- 回环 -->
+  <path class="loop" d="M378 184 H300 V92 H342"/>
+  <text class="tag" x="244" y="148" fill="var(--r-fg)">继续下一步</text>
+
+  <path class="loop" d="M451 210 V236 H196 V118"/>
+  <text class="tag" x="212" y="252" fill="var(--r-fg)">前提不成立 → 重规划（回到 Planner）</text>
+
+  <!-- 闸门层 -->
+  <rect class="box" x="196" y="272" width="444" height="84" rx="8" fill="var(--g-bg)" stroke="var(--g-bd)"/>
+  <text class="name" x="212" y="294" fill="var(--g-fg)">闸门层 · 所有出站动作都要过（默认拒绝）</text>
+  <text class="desc" x="212" y="314">预算 / 步数 / 墙钟　·　循环与重复调用指纹　·　权限与写操作确认　·　结果 schema 校验</text>
+  <text class="desc" x="212" y="334">任一不过 → 异常回灌给模型或体面收尾，不静默丢弃；每次判断都进 trace</text>
+  <line class="arr" x1="451" y1="236" x2="451" y2="272"/>
+
+  <!-- 状态层 -->
+  <rect class="box" x="40" y="272" width="140" height="84" rx="8" fill="var(--panel-bg)" stroke="var(--panel-bd)"/>
+  <text class="name" x="54" y="294" fill="var(--fg)">共享状态</text>
+  <text class="desc" x="54" y="314">消息与证据 id</text>
+  <text class="desc" x="54" y="332">checkpoint</text>
+  <text class="desc" x="54" y="350">预算计数</text>
+
+  <!-- 出口 -->
+  <rect class="box" x="40" y="384" width="600" height="50" rx="8" fill="var(--panel-bg)" stroke="var(--panel-bd)"/>
+  <text class="name" x="56" y="406" fill="var(--fg)">两个出口，缺一不可</text>
+  <text class="desc" x="56" y="424">① 收敛：Reflector 判定目标达成 → 最终答案　② 触顶：预算 / 步数 / 循环任一熔断 → 体面收尾，说明已完成什么、卡在哪</text>
+
+  <text class="tag" x="40" y="456">反模式：把 Reflector 省掉只留重试（重复调用打转）；重规划没有次数上限（越错越规划）；闸门只挡工具名不挡参数与权限</text>
+</svg>
