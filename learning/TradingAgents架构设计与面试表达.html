@@ -112,7 +112,7 @@ table{border-collapse:collapse;width:100%;display:block;overflow-x:auto;margin:1
 <a class="toc-l3" href="#sec-92" data-title="8.5 安全与密钥">8.5 安全与密钥</a>
 <a class="toc-l2" href="#sec-93" data-title="九、值得追问的地方（可疑点 / 技术债 / 权衡）">九、值得追问的地方（可疑点 / 技术债 / 权衡）</a>
 <a class="toc-l2" href="#sec-94" data-title="十、可以讲的下一版设计（面试加分项）">十、可以讲的下一版设计（面试加分项）</a>
-<a class="toc-l2" href="#sec-95" data-title="十一、面试官最可能深挖的 10 个问题（只列问题）">十一、面试官最可能深挖的 10 个问题（只列问题）</a>
+<a class="toc-l2" href="#sec-95" data-title="十一、面试官最可能深挖的问题（只列问题）">十一、面试官最可能深挖的问题（只列问题）</a>
 <a class="toc-l2" href="#sec-96" data-title="附：一分钟自检清单（面试前过一遍）">附：一分钟自检清单（面试前过一遍）</a>
 </nav></aside>
 <div id="toolbar"><button id="toggle-toc" type="button">收起目录</button><button id="theme" type="button">切换主题</button></div>
@@ -3173,7 +3173,7 @@ tsc -p tsconfig.build.json → dist
 <li><strong>给 prompt / skill / tool 生成统一 <code>bundle_id</code> 并写进 trace</strong>，出问题按 bundle 聚合归因。</li>
 </ol>
 <hr />
-<h2 id="sec-95">十一、面试官最可能深挖的 10 个问题（只列问题）</h2>
+<h2 id="sec-95">十一、面试官最可能深挖的问题（只列问题）</h2>
 <ol>
 <li>上下文装不下时，为什么裁剪是"改写 output 成指针"而不是删消息？哪三类内容永不裁，判据是什么？</li>
 <li>token 数为什么是估的而不是精确的？为什么新增按 2 字符/token、删减按 4 字符/token？如果实际偏差远大于估计会怎样？</li>
@@ -3185,7 +3185,22 @@ tsc -p tsconfig.build.json → dist
 <li>会话同步为什么不做合并？分叉后暂停同步，用户怎么恢复？</li>
 <li>触顶后那一次"不带工具的最终步"的预算是怎么留出来的？如果最终步也失败或超时，用户拿到什么？</li>
 <li>这套系统怎么保证质量？（41 个用例只覆盖两块纯函数 + 评测未实现，剩下的优先级怎么排？）</li>
+<li>裁剪改动了历史之后，为什么必须清掉后面 assistant 消息的推理签名？换模型或换端点时为什么又要清一次？</li>
+<li>引用是纯形状匹配，模型不写引用、直接把数字抄进 <code>calc.values</code> 怎么办？为什么不给参数设体量上限？</li>
+<li>brief 的内容范围谁定？写歪了会怎样？为什么不把主 agent 的上下文直接继承给子 agent？</li>
+<li>子 agent 和主 agent 是同一套实现吗？它能不能自己再派 agent？为什么子 agent 的报告永不裁剪、一直占主窗口？</li>
+<li>提示注入你防到什么程度？为什么不做输入侧检测？<code>record_decision</code> 会不会被新闻里的指令触发？</li>
+<li>可观测为什么做成纯读侧？"每轮恰好一个终止事件"为什么是硬约束？没有 metrics 导出怎么接监控？</li>
+<li>一个数字"对不对"取决于口径（复权、修订、交易日历、源口径差），你怎么保证？标注了但没拦住算什么？</li>
+<li>如果要上生产：为什么不用步级 checkpoint？重放时怎么保证不重复执行有副作用的工具？</li>
 </ol>
+<p><strong>备选追问</strong>（也常被问到）：</p>
+<ul>
+<li>为什么出参也要校验？错误消息为什么要写成"下一步怎么改"而不是错误码？</li>
+<li>三个并发上限（单步 4、整轮数据 6、每问子 agent 数）怎么一起调？为什么"先占坑再 await"？子 agent 失败为什么不重派？</li>
+<li>prompt 顺序为什么那样排？裁剪为什么反而会打掉缓存？token 成本怎么监控？</li>
+<li>证据编号是单进程自增，多副本怎么办？</li>
+</ul>
 <hr />
 <h2 id="sec-96">附：一分钟自检清单（面试前过一遍）</h2>
 <ul>
