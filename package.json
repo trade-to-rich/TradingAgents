@@ -18,7 +18,8 @@
     "ci:install": "npm ci --ignore-scripts && node node_modules/bun/install.js",
     "build": "tsc -p tsconfig.build.json",
     "compile": "npm run build && bun scripts/compile.ts",
-    "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p scripts/tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p scripts/tsconfig.json && tsc -p tests/tsconfig.json",
+    "test": "bun test",
     "lint": "biome check .",
     "format": "biome format --write .",
     "build:agents": "bun scripts/build-agents.ts"
