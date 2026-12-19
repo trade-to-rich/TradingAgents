@@ -1,0 +1,108 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="680" viewBox="0 0 680 388" role="img" aria-label="OpenHands 事件溯源：EventLog 只增不改，LLM 视图与恢复都由它派生">
+  <title>OpenHands 事件溯源：日志是唯一真相</title>
+  <desc>写入侧只有 Agent.step() 往 EventLog 追加事件；读取侧有三个消费者：View.from_events() 过滤被 Condensation 遗忘的事件并插入摘要后送 LLM，重放事件恢复会话，以及监控与持久化等观察者。蓝色事件进入模型上下文，橙色事件只给系统看。</desc>
+  <style>
+    :root {
+      --fg: #1f2328; --muted: #59636e;
+      --neutral-bg: #f6f8fa; --neutral-bd: #d0d7de;
+      --blue-bg: #ddf4ff; --blue-bd: #54aeff; --blue-fg: #0969da; --blue-sub: #0550ae;
+      --green-bg: #dafbe1; --green-bd: #4ac26b; --green-fg: #1a7f37; --green-sub: #116329;
+      --orange-bg: #fff1e5; --orange-bd: #fb8f44; --orange-fg: #bc4c00; --orange-sub: #953800;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --fg: #e6edf3; --muted: #9198a1;
+        --neutral-bg: #161b22; --neutral-bd: #30363d;
+        --blue-bg: #0c2d6b; --blue-bd: #388bfd; --blue-fg: #79c0ff; --blue-sub: #a5d6ff;
+        --green-bg: #12261a; --green-bd: #3fb950; --green-fg: #7ee787; --green-sub: #aff5b4;
+        --orange-bg: #3d1e00; --orange-bd: #f0883e; --orange-fg: #ffa657; --orange-sub: #ffd8a8;
+      }
+    }
+    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }
+    .ttl { font-size: 14px; font-weight: 600; }
+    .sub { font-size: 10px; font-weight: 400; }
+    .h { font-size: 11px; font-weight: 600; }
+    .m { font-size: 9.5px; font-weight: 400; }
+    .s { font-size: 9px; font-weight: 400; }
+    .arr { fill: none; stroke: var(--muted); stroke-width: 1.4; marker-end: url(#ah); }
+  </style>
+  <defs>
+    <marker id="ah" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M2 1L8 5L2 9" fill="none" stroke="var(--muted)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+    </marker>
+  </defs>
+
+  <text class="ttl" x="20" y="24" fill="var(--fg)">OpenHands 的事件溯源：日志只增不改，状态和视图都是派生的</text>
+  <text class="sub" x="20" y="42" fill="var(--muted)">写入只有一条路：往 EventLog 追加事件；LLM 视图、会话恢复、监控、持久化都从日志读</text>
+
+  <!-- Agent.step -->
+  <rect x="14" y="74" width="152" height="112" rx="8" fill="var(--green-bg)" stroke="var(--green-bd)" stroke-width="0.5"/>
+  <text class="h" x="26" y="96" fill="var(--green-fg)">Agent.step()</text>
+  <text class="m" x="26" y="120" fill="var(--green-sub)">无状态：每步只读事件</text>
+  <text class="m" x="26" y="140" fill="var(--green-sub)">输出只有新事件</text>
+  <text class="s" x="26" y="168" fill="var(--green-sub)">状态更新走 FIFO 锁，</text>
+  <text class="s" x="26" y="180" fill="var(--green-sub)">回调在提交后触发</text>
+
+  <line class="arr" x1="166" y1="130" x2="226" y2="130"/>
+  <text class="s" x="196" y="121" fill="var(--muted)">append</text>
+
+  <!-- EventLog -->
+  <rect x="228" y="62" width="196" height="240" rx="8" fill="var(--neutral-bg)" stroke="var(--neutral-bd)" stroke-width="0.5"/>
+  <text class="h" x="326" y="82" text-anchor="middle" fill="var(--fg)">EventLog（append-only）</text>
+
+  <rect x="238" y="92" width="176" height="21" rx="4" fill="var(--blue-bg)" stroke="var(--blue-bd)" stroke-width="0.5"/>
+  <rect x="238" y="92" width="4" height="21" rx="2" fill="var(--blue-fg)"/>
+  <text class="s" x="250" y="106" fill="var(--blue-fg)">MessageEvent（用户 / 模型）</text>
+
+  <rect x="238" y="117" width="176" height="21" rx="4" fill="var(--blue-bg)" stroke="var(--blue-bd)" stroke-width="0.5"/>
+  <rect x="238" y="117" width="4" height="21" rx="2" fill="var(--blue-fg)"/>
+  <text class="s" x="250" y="131" fill="var(--blue-fg)">SystemPromptEvent</text>
+
+  <rect x="238" y="142" width="176" height="21" rx="4" fill="var(--blue-bg)" stroke="var(--blue-bd)" stroke-width="0.5"/>
+  <rect x="238" y="142" width="4" height="21" rx="2" fill="var(--blue-fg)"/>
+  <text class="s" x="250" y="156" fill="var(--blue-fg)">ActionEvent（工具调用）</text>
+
+  <rect x="238" y="167" width="176" height="21" rx="4" fill="var(--blue-bg)" stroke="var(--blue-bd)" stroke-width="0.5"/>
+  <rect x="238" y="167" width="4" height="21" rx="2" fill="var(--blue-fg)"/>
+  <text class="s" x="250" y="181" fill="var(--blue-fg)">ObservationEvent</text>
+
+  <rect x="238" y="192" width="176" height="21" rx="4" fill="var(--blue-bg)" stroke="var(--blue-bd)" stroke-width="0.5"/>
+  <rect x="238" y="192" width="4" height="21" rx="2" fill="var(--blue-fg)"/>
+  <text class="s" x="250" y="206" fill="var(--blue-fg)">UserRejectObservation</text>
+
+  <rect x="238" y="217" width="176" height="21" rx="4" fill="var(--orange-bg)" stroke="var(--orange-bd)" stroke-width="0.5"/>
+  <rect x="238" y="217" width="4" height="21" rx="2" fill="var(--orange-fg)"/>
+  <text class="s" x="250" y="231" fill="var(--orange-fg)">Condensation · forgotten ids</text>
+
+  <rect x="238" y="242" width="176" height="21" rx="4" fill="var(--orange-bg)" stroke="var(--orange-bd)" stroke-width="0.5"/>
+  <rect x="238" y="242" width="4" height="21" rx="2" fill="var(--orange-fg)"/>
+  <text class="s" x="250" y="256" fill="var(--orange-fg)">CondensationRequest</text>
+
+  <rect x="238" y="267" width="176" height="21" rx="4" fill="var(--orange-bg)" stroke="var(--orange-bd)" stroke-width="0.5"/>
+  <rect x="238" y="267" width="4" height="21" rx="2" fill="var(--orange-fg)"/>
+  <text class="s" x="250" y="281" fill="var(--orange-fg)">PauseEvent · StateUpdate</text>
+
+  <!-- 右侧：LLM 视图 -->
+  <rect x="470" y="62" width="196" height="110" rx="8" fill="var(--blue-bg)" stroke="var(--blue-bd)" stroke-width="0.5"/>
+  <text class="h" x="482" y="84" fill="var(--blue-fg)">View.from_events() → LLM</text>
+  <text class="s" x="482" y="106" fill="var(--blue-sub)">① 过滤 forgotten_event_ids</text>
+  <text class="s" x="482" y="126" fill="var(--blue-sub)">② 按 summary_offset 插摘要</text>
+  <text class="s" x="482" y="146" fill="var(--blue-sub)">③ 并行动作按 response_id 合并</text>
+
+  <!-- 右侧：重放 -->
+  <rect x="470" y="186" width="196" height="112" rx="8" fill="var(--green-bg)" stroke="var(--green-bd)" stroke-width="0.5"/>
+  <text class="h" x="482" y="208" fill="var(--green-fg)">重放 / 恢复</text>
+  <text class="s" x="482" y="230" fill="var(--green-sub)">加载 ConversationState</text>
+  <text class="s" x="482" y="250" fill="var(--green-sub)">重放事件，或从快照继续</text>
+  <text class="s" x="482" y="270" fill="var(--green-sub)">未完成会话从断点接着跑</text>
+
+  <line class="arr" x1="424" y1="112" x2="468" y2="112"/>
+  <text class="s" x="446" y="104" fill="var(--muted)">读</text>
+  <line class="arr" x1="424" y1="240" x2="468" y2="240"/>
+  <text class="s" x="446" y="232" fill="var(--muted)">重放</text>
+
+  <!-- 底部说明 -->
+  <rect x="14" y="314" width="652" height="58" rx="8" fill="var(--neutral-bg)" stroke="var(--neutral-bd)" stroke-width="0.5"/>
+  <text class="s" x="26" y="334" fill="var(--fg)">蓝条 = 会进模型上下文的 LLMConvertibleEvent；橙条 = 只给系统看的 Internal Event（状态更新 · 压缩 · 暂停）。</text>
+  <text class="s" x="26" y="354" fill="var(--muted)">同一份日志多个消费者：LLM 视图 / 恢复重放 / 监控、持久化、卡住检测 —— 都只订阅事件流，不改日志。</text>
+</svg>

@@ -1,0 +1,87 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="680" viewBox="0 0 680 356" role="img" aria-label="三家一览：每个项目四条「需求到设计」的对应关系">
+  <title>三家一览：每个项目四条「需求 → 设计」</title>
+  <desc>三行：OpenClaw（常驻待命）——多渠道找得到→单内核 Gateway、多会话并发不串线→sessionKey 分桶、隔天还记得我→会话与记忆分家、真能替我动手→三层闸门。OpenHands（编码长任务）——几百步不丢进度→不可变事件日志、跑几百步不超窗→Condensation 折叠、改文件前要点头→确认做成状态、工具杂危险各异→契约加注解加分级。LangGraph（流程编排库）——流程有分支并行→状态图、并行写同一状态→reducer channels、崩了能续跑→超步 checkpoint、中途停下等人→interrupt 加幂等。</desc>
+  <style>
+    :root {
+      --fg: #1f2328; --muted: #59636e;
+      --neutral-bg: #f6f8fa; --neutral-bd: #d0d7de;
+      --green-bg: #dafbe1; --green-bd: #4ac26b; --green-fg: #1a7f37; --green-sub: #116329;
+      --blue-bg: #ddf4ff; --blue-bd: #54aeff; --blue-fg: #0969da; --blue-sub: #0550ae;
+      --purple-bg: #fbefff; --purple-bd: #c297ff; --purple-fg: #8250df; --purple-sub: #6639ba;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --fg: #e6edf3; --muted: #9198a1;
+        --neutral-bg: #161b22; --neutral-bd: #30363d;
+        --green-bg: #12261a; --green-bd: #3fb950; --green-fg: #7ee787; --green-sub: #aff5b4;
+        --blue-bg: #0c2d6b; --blue-bd: #388bfd; --blue-fg: #79c0ff; --blue-sub: #a5d6ff;
+        --purple-bg: #2a1a4a; --purple-bd: #a371f7; --purple-fg: #d2a8ff; --purple-sub: #e2c5ff;
+      }
+    }
+    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }
+    .ttl { font-size: 14px; font-weight: 600; }
+    .sub { font-size: 10px; font-weight: 400; }
+    .h { font-size: 10.5px; font-weight: 600; }
+    .m { font-size: 9.5px; font-weight: 400; }
+    .s { font-size: 8.5px; font-weight: 400; }
+    .q { font-size: 8.5px; font-weight: 600; }
+  </style>
+
+  <text class="ttl" x="20" y="24" fill="var(--fg)">三家一览：每个项目四条「需求 → 设计」</text>
+  <text class="sub" x="20" y="42" fill="var(--muted)">每格上行是需求短标签（要什么），下行是对应的设计；为什么非这样不可看 1.3 的四栏表</text>
+
+  <!-- OpenClaw -->
+  <rect x="10" y="56" width="660" height="70" rx="8" fill="var(--blue-bg)" stroke="var(--blue-bd)" stroke-width="0.5"/>
+  <text class="h" x="24" y="86" fill="var(--blue-fg)">OpenClaw</text>
+  <text class="s" x="24" y="100" fill="var(--blue-sub)">常驻待命</text>
+  <rect x="150" y="66" width="122" height="50" rx="5" fill="var(--neutral-bg)" stroke="var(--blue-bd)" stroke-width="0.5"/>
+  <text class="q" x="158" y="84" fill="var(--blue-fg)">多渠道找得到</text>
+  <text class="s" x="158" y="102" fill="var(--fg)">→ 单内核 Gateway</text>
+  <rect x="278" y="66" width="122" height="50" rx="5" fill="var(--neutral-bg)" stroke="var(--blue-bd)" stroke-width="0.5"/>
+  <text class="q" x="286" y="84" fill="var(--blue-fg)">多会话并发不串线</text>
+  <text class="s" x="286" y="102" fill="var(--fg)">→ sessionKey 分桶</text>
+  <rect x="406" y="66" width="122" height="50" rx="5" fill="var(--neutral-bg)" stroke="var(--blue-bd)" stroke-width="0.5"/>
+  <text class="q" x="414" y="84" fill="var(--blue-fg)">隔天还记得我</text>
+  <text class="s" x="414" y="102" fill="var(--fg)">→ 会话与记忆分家</text>
+  <rect x="534" y="66" width="122" height="50" rx="5" fill="var(--neutral-bg)" stroke="var(--blue-bd)" stroke-width="0.5"/>
+  <text class="q" x="542" y="84" fill="var(--blue-fg)">真能替我动手</text>
+  <text class="s" x="542" y="102" fill="var(--fg)">→ 三层闸门</text>
+
+  <!-- OpenHands -->
+  <rect x="10" y="132" width="660" height="70" rx="8" fill="var(--green-bg)" stroke="var(--green-bd)" stroke-width="0.5"/>
+  <text class="h" x="24" y="162" fill="var(--green-fg)">OpenHands</text>
+  <text class="s" x="24" y="176" fill="var(--green-sub)">编码长任务</text>
+  <rect x="150" y="142" width="122" height="50" rx="5" fill="var(--neutral-bg)" stroke="var(--green-bd)" stroke-width="0.5"/>
+  <text class="q" x="158" y="160" fill="var(--green-fg)">几百步不丢进度</text>
+  <text class="s" x="158" y="178" fill="var(--fg)">→ 不可变事件日志</text>
+  <rect x="278" y="142" width="122" height="50" rx="5" fill="var(--neutral-bg)" stroke="var(--green-bd)" stroke-width="0.5"/>
+  <text class="q" x="286" y="160" fill="var(--green-fg)">跑几百步不超窗</text>
+  <text class="s" x="286" y="178" fill="var(--fg)">→ Condensation 折叠</text>
+  <rect x="406" y="142" width="122" height="50" rx="5" fill="var(--neutral-bg)" stroke="var(--green-bd)" stroke-width="0.5"/>
+  <text class="q" x="414" y="160" fill="var(--green-fg)">改文件前要点头</text>
+  <text class="s" x="414" y="178" fill="var(--fg)">→ 确认做成状态</text>
+  <rect x="534" y="142" width="122" height="50" rx="5" fill="var(--neutral-bg)" stroke="var(--green-bd)" stroke-width="0.5"/>
+  <text class="q" x="542" y="160" fill="var(--green-fg)">工具杂、危险各异</text>
+  <text class="s" x="542" y="178" fill="var(--fg)">→ 契约+注解+分级</text>
+
+  <!-- LangGraph -->
+  <rect x="10" y="208" width="660" height="70" rx="8" fill="var(--purple-bg)" stroke="var(--purple-bd)" stroke-width="0.5"/>
+  <text class="h" x="24" y="238" fill="var(--purple-fg)">LangGraph</text>
+  <text class="s" x="24" y="252" fill="var(--purple-sub)">流程编排库</text>
+  <rect x="150" y="218" width="122" height="50" rx="5" fill="var(--neutral-bg)" stroke="var(--purple-bd)" stroke-width="0.5"/>
+  <text class="q" x="158" y="236" fill="var(--purple-fg)">流程有分支并行</text>
+  <text class="s" x="158" y="254" fill="var(--fg)">→ 状态图</text>
+  <rect x="278" y="218" width="122" height="50" rx="5" fill="var(--neutral-bg)" stroke="var(--purple-bd)" stroke-width="0.5"/>
+  <text class="q" x="286" y="236" fill="var(--purple-fg)">并行写同一状态</text>
+  <text class="s" x="286" y="254" fill="var(--fg)">→ reducer channels</text>
+  <rect x="406" y="218" width="122" height="50" rx="5" fill="var(--neutral-bg)" stroke="var(--purple-bd)" stroke-width="0.5"/>
+  <text class="q" x="414" y="236" fill="var(--purple-fg)">崩了能续跑</text>
+  <text class="s" x="414" y="254" fill="var(--fg)">→ 超步 checkpoint</text>
+  <rect x="534" y="218" width="122" height="50" rx="5" fill="var(--neutral-bg)" stroke="var(--purple-bd)" stroke-width="0.5"/>
+  <text class="q" x="542" y="236" fill="var(--purple-fg)">中途停下等人</text>
+  <text class="s" x="542" y="254" fill="var(--fg)">→ interrupt + 幂等</text>
+
+  <rect x="10" y="292" width="660" height="44" rx="8" fill="var(--neutral-bg)" stroke="var(--neutral-bd)" stroke-width="0.5"/>
+  <text class="m" x="24" y="310" fill="var(--fg)">读图：横着看一家 = 它的四个「需求 → 设计」；竖着看一列 = 三家都在回答的那类问题。</text>
+  <text class="s" x="24" y="326" fill="var(--muted)">同一类需求，不同约束，就会长出不同设计——比如「不丢状态」：OpenClaw 靠压缩前落盘，OpenHands 靠事件日志 + 快照，LangGraph 靠超步 checkpoint。</text>
+</svg>

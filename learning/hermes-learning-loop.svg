@@ -1,0 +1,96 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="680" viewBox="0 0 680 322" role="img" aria-label="Hermes 学习闭环：干活计数 → 触发复盘 → 后台 fork 复盘 → 写回技能与记忆 → 下次加载；以及 curator 技能生命周期">
+  <title>Hermes 学习闭环：计数 → 触发 → 后台复盘 → 写回</title>
+  <desc>上排四步循环：主对话干活时计两种数（用户轮 / 工具迭代）；数到了就 nudge 触发（默认各 10），或用户 /learn，或空闲 curator；触发后 fork 一个后台 AIAgent，带着会话快照和 memory/skills 白名单工具复盘「有没有值得存或改的」；成功就经 skill_manage 写回技能与记忆（带账本、门禁、回滚），下次会话技能索引自动加载。下排是 curator 技能生命周期 active→stale(14 天)→archived(30 天，可恢复)，pinned 不参与自动流转。底栏三条护栏。</desc>
+  <style>
+    :root {
+      --fg: #1f2328; --muted: #59636e;
+      --neutral-bg: #f6f8fa; --neutral-bd: #d0d7de;
+      --green-bg: #dafbe1; --green-bd: #4ac26b; --green-fg: #1a7f37; --green-sub: #116329;
+      --blue-bg: #ddf4ff; --blue-bd: #54aeff; --blue-fg: #0969da; --blue-sub: #0550ae;
+      --purple-bg: #fbefff; --purple-bd: #c297ff; --purple-fg: #8250df; --purple-sub: #6639ba;
+      --orange-bg: #fff1e5; --orange-bd: #fb8f44; --orange-fg: #bc4c00; --orange-sub: #953800;
+      --red-bg: #ffebe9; --red-bd: #ff8182; --red-fg: #cf222e; --red-sub: #a40e26;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --fg: #e6edf3; --muted: #9198a1;
+        --neutral-bg: #161b22; --neutral-bd: #30363d;
+        --green-bg: #12261a; --green-bd: #3fb950; --green-fg: #7ee787; --green-sub: #aff5b4;
+        --blue-bg: #0c2d6b; --blue-bd: #388bfd; --blue-fg: #79c0ff; --blue-sub: #a5d6ff;
+        --purple-bg: #2a1a4a; --purple-bd: #a371f7; --purple-fg: #d2a8ff; --purple-sub: #e2c5ff;
+        --orange-bg: #3d1e00; --orange-bd: #f0883e; --orange-fg: #ffa657; --orange-sub: #ffd8a8;
+        --red-bg: #4d0f13; --red-bd: #f85149; --red-fg: #ff7b72; --red-sub: #ffa198;
+      }
+    }
+    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }
+    .ttl { font-size: 14px; font-weight: 600; }
+    .sub { font-size: 10px; font-weight: 400; }
+    .h { font-size: 10.5px; font-weight: 600; }
+    .m { font-size: 9.5px; font-weight: 400; }
+    .s { font-size: 8.5px; font-weight: 400; }
+    .n { font-size: 9px; font-weight: 600; }
+  </style>
+
+  <text class="ttl" x="20" y="24" fill="var(--fg)">Hermes 学习闭环：干活计数 → 触发 → 后台复盘 → 写回技能与记忆</text>
+  <text class="sub" x="20" y="42" fill="var(--muted)">核心不是「模型自己会学」，而是把「该复盘了」「复盘什么」「写去哪」「怎么清理」全部做成系统机制</text>
+
+  <!-- ① 干活 -->
+  <rect x="12" y="56" width="150" height="96" rx="8" fill="var(--blue-bg)" stroke="var(--blue-bd)" stroke-width="0.5"/>
+  <text class="h" x="24" y="76" fill="var(--blue-fg)">① 干活（主对话）</text>
+  <text class="m" x="24" y="94" fill="var(--fg)">每一轮提两个计数器：</text>
+  <text class="s" x="24" y="110" fill="var(--fg)">· 用户轮计数（距上次记忆复盘）</text>
+  <text class="s" x="24" y="124" fill="var(--fg)">· 工具迭代计数（距上次技能复盘）</text>
+  <text class="s" x="24" y="140" fill="var(--muted)">review_signals 只读地传给钩子</text>
+
+  <!-- ② 触发 -->
+  <polygon points="168,104 158,98 158,110" fill="var(--muted)"/>
+  <rect x="170" y="56" width="150" height="96" rx="8" fill="var(--orange-bg)" stroke="var(--orange-bd)" stroke-width="0.5"/>
+  <text class="h" x="182" y="76" fill="var(--orange-fg)">② 触发（数到了）</text>
+  <text class="s" x="182" y="94" fill="var(--fg)">· nudge：记忆 10 用户轮 /</text>
+  <text class="s" x="182" y="107" fill="var(--fg)">  技能 10 次工具迭代</text>
+  <text class="s" x="182" y="122" fill="var(--fg)">· /learn：用户主动要沉淀</text>
+  <text class="s" x="182" y="137" fill="var(--fg)">· curator：空闲时维护清理</text>
+
+  <!-- ③ 复盘 -->
+  <polygon points="326,104 316,98 316,110" fill="var(--muted)"/>
+  <rect x="328" y="56" width="160" height="96" rx="8" fill="var(--purple-bg)" stroke="var(--purple-bd)" stroke-width="0.5"/>
+  <text class="h" x="340" y="76" fill="var(--purple-fg)">③ 后台复盘（fork）</text>
+  <text class="s" x="340" y="94" fill="var(--fg)">· 后台线程 fork 一个 AIAgent</text>
+  <text class="s" x="340" y="107" fill="var(--fg)">· 喂本次会话快照，问：</text>
+  <text class="s" x="340" y="120" fill="var(--fg)">  「有没有技能/记忆该存或改？」</text>
+  <text class="s" x="340" y="136" fill="var(--muted)">· 工具白名单 only memory + skills</text>
+
+  <!-- ④ 写回 -->
+  <polygon points="494,104 484,98 484,110" fill="var(--muted)"/>
+  <rect x="496" y="56" width="172" height="96" rx="8" fill="var(--green-bg)" stroke="var(--green-bd)" stroke-width="0.5"/>
+  <text class="h" x="508" y="76" fill="var(--green-fg)">④ 写回</text>
+  <text class="s" x="508" y="94" fill="var(--fg)">· skill_manage：create / patch</text>
+  <text class="s" x="508" y="107" fill="var(--fg)">  （原子批量，失败整体回滚）</text>
+  <text class="s" x="508" y="121" fill="var(--fg)">· 记忆文件（硬上限 2200 / 1375）</text>
+  <text class="s" x="508" y="137" fill="var(--muted)">· 账本 JSONL + usage.json 计数</text>
+
+  <!-- 回到 ① 的回路 -->
+  <path d="M 582 152 L 582 172 L 87 172 L 87 158" fill="none" stroke="var(--muted)" stroke-width="1" stroke-dasharray="3 2"/>
+  <polygon points="87,152 82,160 92,160" fill="var(--muted)"/>
+  <text class="s" x="300" y="168" fill="var(--muted)">下次会话：技能索引（描述 ≤60 字符）自动进系统提示 → 同类任务直接按技能干</text>
+
+  <!-- curator 生命周期 -->
+  <rect x="12" y="186" width="656" height="70" rx="8" fill="var(--neutral-bg)" stroke="var(--neutral-bd)" stroke-width="0.5"/>
+  <text class="h" x="24" y="206" fill="var(--fg)">⑤ 维护：curator 技能生命周期（空闲触发，不是 cron 守护进程；默认 7 天间隔）</text>
+  <rect x="24" y="216" width="120" height="28" rx="5" fill="var(--green-bg)" stroke="var(--green-bd)" stroke-width="0.5"/>
+  <text class="s" x="84" y="234" fill="var(--green-fg)" text-anchor="middle">active（在用）</text>
+  <text class="s" x="152" y="234" fill="var(--muted)">→  14 天没动</text>
+  <rect x="230" y="216" width="120" height="28" rx="5" fill="var(--orange-bg)" stroke="var(--orange-bd)" stroke-width="0.5"/>
+  <text class="s" x="290" y="234" fill="var(--orange-fg)" text-anchor="middle">stale（该想想了）</text>
+  <text class="s" x="358" y="234" fill="var(--muted)">→  30 天没动</text>
+  <rect x="436" y="216" width="170" height="28" rx="5" fill="var(--neutral-bg)" stroke="var(--neutral-bd)" stroke-width="0.5"/>
+  <text class="s" x="521" y="234" fill="var(--fg)" text-anchor="middle">archived（移进 .archive/，可恢复）</text>
+  <text class="s" x="612" y="234" fill="var(--purple-fg)">pinned 不流转</text>
+  <text class="s" x="24" y="250" fill="var(--muted)">只动 curator 管的（created_by: agent）技能；永不硬删；合并（consolidate）是 opt-in、走备份；用户前台删除才真删</text>
+
+  <!-- 护栏 -->
+  <rect x="12" y="262" width="656" height="50" rx="8" fill="var(--neutral-bg)" stroke="var(--neutral-bd)" stroke-width="0.5"/>
+  <text class="m" x="24" y="280" fill="var(--fg)">三条护栏：① 有边界——记忆/描述硬上限、技能 linter + 硬校验，写大了、写歪了进不来；</text>
+  <text class="m" x="24" y="296" fill="var(--fg)">② 不打断——复盘在后台线程，不碰主会话与提示缓存，用户新消息一到就抢占；/learn 一次提示词直出技能；</text>
+  <text class="m" x="24" y="312" fill="var(--fg)">③ 可回滚——写前过门禁、记 JSONL 账本（前后快照）、失败回滚；后台写的技能打上 agent-created 标记，供 curator 后续清理。</text>
+</svg>

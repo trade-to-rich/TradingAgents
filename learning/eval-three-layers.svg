@@ -1,0 +1,70 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="680" viewBox="0 0 680 436" role="img" aria-label="评测三层：单工具层、单步层、端到端任务层；每层评什么、指标、什么时候跑；底部是 LLM-as-judge 的偏差与校准、trace 必备字段">
+  <title>评测三层：单工具层、单步层、端到端任务层</title>
+  <desc>三层横条：L1 单工具层评 schema 校验与选工具准确率，改工具时毫秒级单测；L2 单步层评该不该调、调哪个、参数与重试，改提示词或模型时回放 50–100 条固定对话；L3 端到端任务层评终态断言，指标是任务成功率、pass^k、平均步数、单任务成本、HITL 触发率、恢复成功率，用作发版前门禁与每周回归。底部说明 LLM-as-judge 的三种偏差与校准办法，以及 trace 必备字段。</desc>
+  <style>
+    :root {
+      --fg: #1f2328; --muted: #59636e;
+      --neutral-bg: #f6f8fa; --neutral-bd: #d0d7de;
+      --green-bg: #dafbe1; --green-bd: #4ac26b; --green-fg: #1a7f37; --green-sub: #116329;
+      --blue-bg: #ddf4ff; --blue-bd: #54aeff; --blue-fg: #0969da; --blue-sub: #0550ae;
+      --purple-bg: #fbefff; --purple-bd: #c297ff; --purple-fg: #8250df; --purple-sub: #6639ba;
+      --orange-bg: #fff1e5; --orange-bd: #fb8f44; --orange-fg: #bc4c00; --orange-sub: #953800;
+      --red-bg: #ffebe9; --red-bd: #ff8182; --red-fg: #cf222e; --red-sub: #a40e26;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --fg: #e6edf3; --muted: #9198a1;
+        --neutral-bg: #161b22; --neutral-bd: #30363d;
+        --green-bg: #12261a; --green-bd: #3fb950; --green-fg: #7ee787; --green-sub: #aff5b4;
+        --blue-bg: #0c2d6b; --blue-bd: #388bfd; --blue-fg: #79c0ff; --blue-sub: #a5d6ff;
+        --purple-bg: #2a1a4a; --purple-bd: #a371f7; --purple-fg: #d2a8ff; --purple-sub: #e2c5ff;
+        --orange-bg: #3d1e00; --orange-bd: #f0883e; --orange-fg: #ffa657; --orange-sub: #ffd8a8;
+        --red-bg: #4d0f13; --red-bd: #f85149; --red-fg: #ff7b72; --red-sub: #ffa198;
+      }
+    }
+    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }
+    .ttl { font-size: 14px; font-weight: 600; }
+    .sub { font-size: 10px; font-weight: 400; }
+    .h { font-size: 10.5px; font-weight: 600; }
+    .m { font-size: 9.5px; font-weight: 400; }
+    .s { font-size: 8.5px; font-weight: 400; }
+  </style>
+
+  <text class="ttl" x="20" y="24" fill="var(--fg)">评测三层：越往上越贵、越晚发现问题</text>
+  <text class="sub" x="20" y="42" fill="var(--muted)">单工具 → 单步 → 端到端任务：每层评什么、拿什么指标、什么时候跑；能不能上线看最上层</text>
+
+  <!-- L1 -->
+  <rect x="20" y="60" width="640" height="86" rx="8" fill="var(--blue-bg)" stroke="var(--blue-bd)" stroke-width="0.5"/>
+  <text class="h" x="34" y="84" fill="var(--blue-fg)">L1 · 单工具层</text>
+  <text class="s" x="34" y="101" fill="var(--blue-sub)">一个工具本身对不对</text>
+  <text class="s" x="34" y="117" fill="var(--blue-sub)">毫秒级，纯单测</text>
+  <text class="m" x="214" y="84" fill="var(--fg)">评什么：入参 schema 校验 · 选工具的准确率（路由）· 报错是否按 13.2 规则回填</text>
+  <text class="m" x="214" y="102" fill="var(--fg)">指标：单测通过率 · 错参率 · 结果是否超长被截断 / 指针化</text>
+  <text class="m" x="214" y="120" fill="var(--muted)">时点：改工具描述或 schema 时；不需要模型，直接调工具函数 + 校验器</text>
+
+  <!-- L2 -->
+  <rect x="20" y="154" width="640" height="86" rx="8" fill="var(--orange-bg)" stroke="var(--orange-bd)" stroke-width="0.5"/>
+  <text class="h" x="34" y="178" fill="var(--orange-fg)">L2 · 单步层</text>
+  <text class="s" x="34" y="195" fill="var(--orange-sub)">一轮里选对了吗</text>
+  <text class="s" x="34" y="211" fill="var(--orange-sub)">回放固定对话</text>
+  <text class="m" x="214" y="178" fill="var(--fg)">评什么：该不该调工具 · 调哪个 · 参数对不对 · 并行还是串行 · 错了重试还是放弃</text>
+  <text class="m" x="214" y="196" fill="var(--fg)">指标：单步正确率 · 错调率 · 冗余调用率 · 重试是否在 2–3 次内收敛</text>
+  <text class="m" x="214" y="214" fill="var(--muted)">时点：改系统提示 / 工具集 / 模型版本时；回放 50–100 条固定对话</text>
+
+  <!-- L3 -->
+  <rect x="20" y="248" width="640" height="94" rx="8" fill="var(--green-bg)" stroke="var(--green-bd)" stroke-width="0.5"/>
+  <text class="h" x="34" y="272" fill="var(--green-fg)">L3 · 端到端任务层</text>
+  <text class="s" x="34" y="289" fill="var(--green-sub)">整件事办成了吗</text>
+  <text class="s" x="34" y="305" fill="var(--green-sub)">最贵、最晚发现</text>
+  <text class="m" x="214" y="270" fill="var(--fg)">评什么：终态断言（库里的状态 / 文件内容 / 回复满足 rubric），不锁工具顺序</text>
+  <text class="m" x="214" y="288" fill="var(--fg)">指标：任务成功率 · pass^k（同一任务 k 次全对的比例，测一致性）· 平均步数 · 单任务成本</text>
+  <text class="m" x="214" y="306" fill="var(--fg)">　　　HITL 触发率及误触发率 · 崩溃 / 中断后的恢复成功率</text>
+  <text class="m" x="214" y="324" fill="var(--muted)">时点：发版前门禁 + 每周回归；线上失败样本当天进回归集</text>
+
+  <!-- 底部 -->
+  <rect x="20" y="352" width="640" height="76" rx="8" fill="var(--neutral-bg)" stroke="var(--neutral-bd)" stroke-width="0.5"/>
+  <text class="m" x="32" y="371" fill="var(--fg)">LLM-as-judge 能用但要校准：成对比较交换位置（位置偏差）· 压冗长（冗长偏差）· 别让同一模型自评（自我偏好）</text>
+  <text class="m" x="32" y="388" fill="var(--fg)">rubric 写到可判定（「给了具体金额并说明依据」而不是「答得好」）；抽 20–50 条人工对一致性，judge 与被评不同族</text>
+  <text class="s" x="32" y="406" fill="var(--muted)">trace 必备：trace_id · 模型 + prompt 版本 · 每步 token 分项（cache 读 / 写 / 输入 / 输出）· 成本 · 工具名 + 参数 hash + 耗时 + 状态</text>
+  <text class="s" x="32" y="420" fill="var(--muted)">　　　　　重试次数 · 审批结果 · 压缩事件 · 失败分层标签（模型 / 工具 / 编排 / 外部 / 对抗）</text>
+</svg>

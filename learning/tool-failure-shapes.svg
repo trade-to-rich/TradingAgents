@@ -1,0 +1,78 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="680" viewBox="0 0 680 416" role="img" aria-label="工具失败的六种形状与对应回填：参数不合法、超时或瞬时失败、永久失败、被拒或待人确认、结果过大、部分成功；底部三条硬规则">
+  <title>工具失败的六种形状：每种回填方式不同</title>
+  <desc>六张卡片：参数不合法（回填校验错误让模型改参）、超时或瞬时失败（幂等才退避重试）、永久失败（不重试）、被拒或待人确认（作为观察回填并写明不要重复）、结果过大（截断加外置加指针）、部分成功（回填成功失败清单）。底部三条硬规则：错误是数据不是堆栈、重试次数与时限由代码定、工具结果是不可信输入。</desc>
+  <style>
+    :root {
+      --fg: #1f2328; --muted: #59636e;
+      --neutral-bg: #f6f8fa; --neutral-bd: #d0d7de;
+      --green-bg: #dafbe1; --green-bd: #4ac26b; --green-fg: #1a7f37; --green-sub: #116329;
+      --blue-bg: #ddf4ff; --blue-bd: #54aeff; --blue-fg: #0969da; --blue-sub: #0550ae;
+      --purple-bg: #fbefff; --purple-bd: #c297ff; --purple-fg: #8250df; --purple-sub: #6639ba;
+      --orange-bg: #fff1e5; --orange-bd: #fb8f44; --orange-fg: #bc4c00; --orange-sub: #953800;
+      --red-bg: #ffebe9; --red-bd: #ff8182; --red-fg: #cf222e; --red-sub: #a40e26;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --fg: #e6edf3; --muted: #9198a1;
+        --neutral-bg: #161b22; --neutral-bd: #30363d;
+        --green-bg: #12261a; --green-bd: #3fb950; --green-fg: #7ee787; --green-sub: #aff5b4;
+        --blue-bg: #0c2d6b; --blue-bd: #388bfd; --blue-fg: #79c0ff; --blue-sub: #a5d6ff;
+        --purple-bg: #2a1a4a; --purple-bd: #a371f7; --purple-fg: #d2a8ff; --purple-sub: #e2c5ff;
+        --orange-bg: #3d1e00; --orange-bd: #f0883e; --orange-fg: #ffa657; --orange-sub: #ffd8a8;
+        --red-bg: #4d0f13; --red-bd: #f85149; --red-fg: #ff7b72; --red-sub: #ffa198;
+      }
+    }
+    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }
+    .ttl { font-size: 14px; font-weight: 600; }
+    .sub { font-size: 10px; font-weight: 400; }
+    .h { font-size: 10.5px; font-weight: 600; }
+    .m { font-size: 9.5px; font-weight: 400; }
+    .s { font-size: 8.5px; font-weight: 400; }
+  </style>
+
+  <text class="ttl" x="20" y="24" fill="var(--fg)">工具失败的六种形状：每种回填方式不同</text>
+  <text class="sub" x="20" y="42" fill="var(--muted)">把同一个 error 字符串糊给模型，它要么重复同一动作、要么直接放弃；错误是给模型看的「数据」——短、分型、可操作</text>
+
+  <!-- ① 参数不合法 -->
+  <rect x="20" y="60" width="314" height="78" rx="6" fill="var(--blue-bg)" stroke="var(--blue-bd)" stroke-width="0.5"/>
+  <text class="h" x="34" y="80" fill="var(--blue-fg)">① 参数不合法（模型给的 JSON 不合 schema）</text>
+  <text class="s" x="34" y="98" fill="var(--blue-sub)">例：少传必填字段 · 枚举值写错 · 类型不对</text>
+  <text class="m" x="34" y="118" fill="var(--fg)">不执行；回填校验错误 + 期望格式，让模型改参重试（≤3 次）</text>
+
+  <!-- ② 超时 / 瞬时失败 -->
+  <rect x="346" y="60" width="314" height="78" rx="6" fill="var(--orange-bg)" stroke="var(--orange-bd)" stroke-width="0.5"/>
+  <text class="h" x="360" y="80" fill="var(--orange-fg)">② 超时 / 瞬时失败</text>
+  <text class="s" x="360" y="98" fill="var(--orange-sub)">例：503 / 429 限流 · 网络抖动 · 读超时</text>
+  <text class="m" x="360" y="118" fill="var(--fg)">只对幂等调用退避重试 2–3 次；仍失败 → 短错误码回填</text>
+
+  <!-- ③ 永久失败 -->
+  <rect x="20" y="146" width="314" height="78" rx="6" fill="var(--red-bg)" stroke="var(--red-bd)" stroke-width="0.5"/>
+  <text class="h" x="34" y="166" fill="var(--red-fg)">③ 永久失败</text>
+  <text class="s" x="34" y="184" fill="var(--red-sub)">例：404 · 无权限 · 业务规则拒绝 · 余额不足</text>
+  <text class="m" x="34" y="204" fill="var(--fg)">不重试；回填一句人话原因 + 错误码，提示换路或停</text>
+
+  <!-- ④ 被拒 / 待人确认 -->
+  <rect x="346" y="146" width="314" height="78" rx="6" fill="var(--purple-bg)" stroke="var(--purple-bd)" stroke-width="0.5"/>
+  <text class="h" x="360" y="166" fill="var(--purple-fg)">④ 被拒 / 待人确认</text>
+  <text class="s" x="360" y="184" fill="var(--purple-sub)">例：用户点了拒绝 · 策略拦下高风险动作</text>
+  <text class="m" x="360" y="204" fill="var(--fg)">作为观察回填，并写明「不要重复同一动作」</text>
+
+  <!-- ⑤ 结果过大 -->
+  <rect x="20" y="232" width="314" height="78" rx="6" fill="var(--green-bg)" stroke="var(--green-bd)" stroke-width="0.5"/>
+  <text class="h" x="34" y="252" fill="var(--green-fg)">⑤ 结果过大</text>
+  <text class="s" x="34" y="270" fill="var(--green-sub)">例：5MB 构建日志 · 整份文件 · 整页 HTML</text>
+  <text class="m" x="34" y="290" fill="var(--fg)">不回填原文：截断 + 存外部 + 指针 + 分页读</text>
+
+  <!-- ⑥ 部分成功 -->
+  <rect x="346" y="232" width="314" height="78" rx="6" fill="var(--blue-bg)" stroke="var(--blue-bd)" stroke-width="0.5"/>
+  <text class="h" x="360" y="252" fill="var(--blue-fg)">⑥ 部分成功</text>
+  <text class="s" x="360" y="270" fill="var(--blue-sub)">例：批量 10 条成功 8 条 · 写 3 个文件成功 1 个</text>
+  <text class="m" x="360" y="290" fill="var(--fg)">回填成功 / 失败清单（哪几条、为什么），别只回 error</text>
+
+  <!-- 底部硬规则 -->
+  <rect x="20" y="322" width="640" height="86" rx="8" fill="var(--neutral-bg)" stroke="var(--neutral-bd)" stroke-width="0.5"/>
+  <text class="h" x="32" y="342" fill="var(--fg)">三条硬规则（前两条决定回填质量，第三条决定安全）</text>
+  <text class="m" x="32" y="360" fill="var(--fg)">① 错误是数据，不是堆栈：写清「什么失败、为什么、下一步试什么」；堆栈进 trace，密钥不回填。</text>
+  <text class="m" x="32" y="378" fill="var(--fg)">② 重试次数与总时限由代码定：模型看到错误会再调一次，所以要在循环里设重试上限（Anthropic 文档原话）。</text>
+  <text class="m" x="32" y="396" fill="var(--fg)">③ 工具结果是不可信输入：网页 / 邮件 / 文件里藏的「指令」是间接注入（Anthropic 文档原话）——闸门拦能力，来源标注防意图。</text>
+</svg>

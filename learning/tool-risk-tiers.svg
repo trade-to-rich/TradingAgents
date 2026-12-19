@@ -1,0 +1,73 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="680" viewBox="0 0 680 356" role="img" aria-label="工具按风险分级：只读直答，可逆写加撤销与审计，不可逆写要 HITL 确认、幂等与二次校验">
+  <title>工具按风险分级：越不可逆，控制越重</title>
+  <desc>三列：只读工具直接执行只记审计；可逆写工具直接执行但要有写前快照或撤销开关、敏感变更二次确认、批量限流；不可逆写工具必须 HITL 确认（前端确认工具写意图 + 后端执行工具二次校验）、幂等键、审计、限额或双人复核。底部是三个项目已提供的对应机制与要补的能力。</desc>
+  <style>
+    :root {
+      --fg: #1f2328; --muted: #59636e;
+      --neutral-bg: #f6f8fa; --neutral-bd: #d0d7de;
+      --green-bg: #dafbe1; --green-bd: #4ac26b; --green-fg: #1a7f37; --green-sub: #116329;
+      --blue-bg: #ddf4ff; --blue-bd: #54aeff; --blue-fg: #0969da; --blue-sub: #0550ae;
+      --red-bg: #ffebe9; --red-bd: #ff8182; --red-fg: #cf222e; --red-sub: #a40e26;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --fg: #e6edf3; --muted: #9198a1;
+        --neutral-bg: #161b22; --neutral-bd: #30363d;
+        --green-bg: #12261a; --green-bd: #3fb950; --green-fg: #7ee787; --green-sub: #aff5b4;
+        --blue-bg: #0c2d6b; --blue-bd: #388bfd; --blue-fg: #79c0ff; --blue-sub: #a5d6ff;
+        --red-bg: #4d0f13; --red-bd: #f85149; --red-fg: #ff7b72; --red-sub: #ffa198;
+      }
+    }
+    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }
+    .ttl { font-size: 14px; font-weight: 600; }
+    .sub { font-size: 10px; font-weight: 400; }
+    .h { font-size: 10.5px; font-weight: 600; }
+    .m { font-size: 9.5px; font-weight: 400; }
+    .s { font-size: 8.5px; font-weight: 400; }
+    .tag { font-size: 9px; font-weight: 600; }
+  </style>
+
+  <text class="ttl" x="20" y="24" fill="var(--fg)">工具按风险分级：越不可逆，控制越重</text>
+  <text class="sub" x="20" y="42" fill="var(--muted)">面试必答：先把每个工具标成 只读 / 可逆写 / 不可逆写，再决定控制强度 —— 不是所有工具都要审批</text>
+
+  <!-- 只读 -->
+  <rect x="14" y="58" width="208" height="186" rx="8" fill="var(--green-bg)" stroke="var(--green-bd)" stroke-width="0.5"/>
+  <text class="h" x="26" y="80" fill="var(--green-fg)">只读</text>
+  <text class="s" x="26" y="96" fill="var(--green-sub)">查数据 · 搜文档 · 读文件 · 看行情</text>
+  <text class="m" x="26" y="122" fill="var(--green-fg)">控制：</text>
+  <text class="m" x="26" y="140" fill="var(--green-sub)">· 直接执行，不打扰用户</text>
+  <text class="m" x="26" y="158" fill="var(--green-sub)">· 记审计：谁、何时、看了什么</text>
+  <text class="m" x="26" y="176" fill="var(--green-sub)">· 限流与超时；结果可截断</text>
+  <text class="m" x="26" y="194" fill="var(--green-sub)">· 数据权限校验在数据层</text>
+  <text class="tag" x="26" y="228" fill="var(--green-fg)">控制强度：低</text>
+
+  <!-- 可逆写 -->
+  <rect x="236" y="58" width="208" height="186" rx="8" fill="var(--blue-bg)" stroke="var(--blue-bd)" stroke-width="0.5"/>
+  <text class="h" x="248" y="80" fill="var(--blue-fg)">可逆写</text>
+  <text class="s" x="248" y="96" fill="var(--blue-sub)">草稿 · 可撤销的状态变更 · 建工单</text>
+  <text class="m" x="248" y="122" fill="var(--blue-fg)">控制：</text>
+  <text class="m" x="248" y="140" fill="var(--blue-sub)">· 直接执行 + 写前快照 / 撤销开关</text>
+  <text class="m" x="248" y="158" fill="var(--blue-sub)">· 敏感变更二次确认</text>
+  <text class="m" x="248" y="176" fill="var(--blue-sub)">· 批量操作限流、可回滚</text>
+  <text class="m" x="248" y="194" fill="var(--blue-sub)">· 记审计，变更前后值可查</text>
+  <text class="tag" x="248" y="228" fill="var(--blue-fg)">控制强度：中</text>
+
+  <!-- 不可逆写 -->
+  <rect x="458" y="58" width="208" height="186" rx="8" fill="var(--red-bg)" stroke="var(--red-bd)" stroke-width="0.5"/>
+  <text class="h" x="470" y="80" fill="var(--red-fg)">不可逆写</text>
+  <text class="s" x="470" y="96" fill="var(--red-sub)">落库 · 支付 · 发消息 / 邮件 · 删数据</text>
+  <text class="m" x="470" y="122" fill="var(--red-fg)">控制：</text>
+  <text class="m" x="470" y="140" fill="var(--red-sub)">· HITL 确认：前端确认工具写意图</text>
+  <text class="m" x="470" y="156" fill="var(--red-sub)">　+ 后端执行工具服务端二次校验</text>
+  <text class="m" x="470" y="174" fill="var(--red-sub)">· 幂等键（重试 / 重跑不重复扣款）</text>
+  <text class="m" x="470" y="192" fill="var(--red-sub)">· 审计留痕；限额或双人复核</text>
+  <text class="tag" x="470" y="228" fill="var(--red-fg)">控制强度：高</text>
+
+  <!-- 底部：三项目映射 -->
+  <rect x="14" y="256" width="652" height="92" rx="8" fill="var(--neutral-bg)" stroke="var(--neutral-bd)" stroke-width="0.5"/>
+  <text class="m" x="26" y="276" fill="var(--fg)">三个项目各给了一半：</text>
+  <text class="s" x="26" y="294" fill="var(--muted)">OpenClaw：工具策略（allow/deny）→ Docker 沙箱 → 人工审批 → elevated 逃生舱；按 Agent / 子 Agent 逐层收紧。</text>
+  <text class="s" x="26" y="310" fill="var(--muted)">OpenHands：Action 的 ToolAnnotations（readOnlyHint 等）+ SecurityAnalyzer 低/中/高分级 + confirmation mode 暂停态。</text>
+  <text class="s" x="26" y="326" fill="var(--muted)">LangGraph：interrupt 给你「暂停等人」，但工具该不该审批、怎么分级，它完全不管你。</text>
+  <text class="s" x="26" y="342" fill="var(--fg)">你落地时要补的：工具注册时的副作用声明（readOnly / reversible）/ 服务端二次校验 / 幂等键 / 按租户限额。</text>
+</svg>

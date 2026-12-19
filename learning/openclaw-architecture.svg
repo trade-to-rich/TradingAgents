@@ -1,0 +1,131 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="680" viewBox="0 0 680 472" role="img" aria-label="OpenClaw 分层架构：多入口、单网关、Agent 执行、能力与边界、数据层">
+  <title>OpenClaw 的分层架构</title>
+  <desc>从上到下五层：渠道与自动化入口；Gateway 控制平面（鉴权、路由到 sessionKey、lane 队列、WS API）；Agent 执行平面；能力层（Tools、Skills、Providers）与边界（工具策略、沙箱、审批）；数据层（会话 JSONL 与工作区 Markdown）。所有入口收敛到同一条入站消息到路由再到会话的流水线。</desc>
+  <style>
+    :root {
+      --fg: #1f2328; --muted: #59636e;
+      --neutral-bg: #f6f8fa; --neutral-bd: #d0d7de;
+      --blue-bg: #ddf4ff; --blue-bd: #54aeff; --blue-fg: #0969da; --blue-sub: #0550ae;
+      --orange-bg: #fff1e5; --orange-bd: #fb8f44; --orange-fg: #bc4c00; --orange-sub: #953800;
+      --teal-bg: #d2f7f2; --teal-bd: #39c5cf; --teal-fg: #0f6b6b; --teal-sub: #07595a;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --fg: #e6edf3; --muted: #9198a1;
+        --neutral-bg: #161b22; --neutral-bd: #30363d;
+        --blue-bg: #0c2d6b; --blue-bd: #388bfd; --blue-fg: #79c0ff; --blue-sub: #a5d6ff;
+        --orange-bg: #3d1e00; --orange-bd: #f0883e; --orange-fg: #ffa657; --orange-sub: #ffd8a8;
+        --teal-bg: #0d3b39; --teal-bd: #2da6a6; --teal-fg: #7ee0d5; --teal-sub: #a5f3ea;
+      }
+    }
+    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }
+    .ttl { font-size: 14px; font-weight: 600; }
+    .sub { font-size: 10px; font-weight: 400; }
+    .lyr { font-size: 11px; font-weight: 600; }
+    .lyr2 { font-size: 9px; font-weight: 400; }
+    .h { font-size: 10.5px; font-weight: 600; }
+    .m { font-size: 9.5px; font-weight: 400; }
+    .s { font-size: 9px; font-weight: 400; }
+    .arr { fill: none; stroke: var(--muted); stroke-width: 1.4; marker-end: url(#ah); }
+  </style>
+  <defs>
+    <marker id="ah" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M2 1L8 5L2 9" fill="none" stroke="var(--muted)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+    </marker>
+  </defs>
+
+  <text class="ttl" x="20" y="24" fill="var(--fg)">OpenClaw：多入口 + 单内核，Gateway 是唯一数据源</text>
+  <text class="sub" x="20" y="42" fill="var(--muted)">所有入口都收敛到「入站消息 → 路由 → 会话」；同一 sessionKey 串行，跨 sessionKey 并行</text>
+
+  <!-- L1 入口层 -->
+  <rect x="16" y="58" width="648" height="58" rx="8" fill="var(--neutral-bg)" stroke="var(--neutral-bd)" stroke-width="0.5"/>
+  <text class="lyr" x="28" y="82" fill="var(--fg)">入口层</text>
+  <text class="lyr2" x="28" y="97" fill="var(--muted)">渠道 + 自动化</text>
+  <rect x="118" y="66" width="60" height="22" rx="5" fill="var(--blue-bg)" stroke="var(--blue-bd)" stroke-width="0.5"/>
+  <text class="s" x="148" y="81" text-anchor="middle" fill="var(--blue-fg)">Telegram</text>
+  <rect x="184" y="66" width="64" height="22" rx="5" fill="var(--blue-bg)" stroke="var(--blue-bd)" stroke-width="0.5"/>
+  <text class="s" x="216" y="81" text-anchor="middle" fill="var(--blue-fg)">WhatsApp</text>
+  <rect x="254" y="66" width="54" height="22" rx="5" fill="var(--blue-bg)" stroke="var(--blue-bd)" stroke-width="0.5"/>
+  <text class="s" x="281" y="81" text-anchor="middle" fill="var(--blue-fg)">Discord</text>
+  <rect x="314" y="66" width="44" height="22" rx="5" fill="var(--blue-bg)" stroke="var(--blue-bd)" stroke-width="0.5"/>
+  <text class="s" x="336" y="81" text-anchor="middle" fill="var(--blue-fg)">Slack</text>
+  <rect x="364" y="66" width="46" height="22" rx="5" fill="var(--blue-bg)" stroke="var(--blue-bd)" stroke-width="0.5"/>
+  <text class="s" x="387" y="81" text-anchor="middle" fill="var(--blue-fg)">Signal</text>
+  <rect x="416" y="66" width="62" height="22" rx="5" fill="var(--blue-bg)" stroke="var(--blue-bd)" stroke-width="0.5"/>
+  <text class="s" x="447" y="81" text-anchor="middle" fill="var(--blue-fg)">iMessage</text>
+  <rect x="484" y="66" width="58" height="22" rx="5" fill="var(--blue-bg)" stroke="var(--blue-bd)" stroke-width="0.5"/>
+  <text class="s" x="513" y="81" text-anchor="middle" fill="var(--blue-fg)">WebChat</text>
+  <rect x="548" y="66" width="36" height="22" rx="5" fill="var(--blue-bg)" stroke="var(--blue-bd)" stroke-width="0.5"/>
+  <text class="s" x="566" y="81" text-anchor="middle" fill="var(--blue-fg)">…</text>
+
+  <rect x="118" y="92" width="84" height="20" rx="5" fill="var(--orange-bg)" stroke="var(--orange-bd)" stroke-width="0.5"/>
+  <text class="s" x="160" y="106" text-anchor="middle" fill="var(--orange-fg)">HTTP Webhook</text>
+  <rect x="208" y="92" width="56" height="20" rx="5" fill="var(--orange-bg)" stroke="var(--orange-bd)" stroke-width="0.5"/>
+  <text class="s" x="236" y="106" text-anchor="middle" fill="var(--orange-fg)">Cron 定时</text>
+  <rect x="270" y="92" width="88" height="20" rx="5" fill="var(--orange-bg)" stroke="var(--orange-bd)" stroke-width="0.5"/>
+  <text class="s" x="314" y="106" text-anchor="middle" fill="var(--orange-fg)">Heartbeat 心跳</text>
+  <text class="s" x="370" y="106" fill="var(--muted)">去重防抖（默认 2000ms）→ 路由匹配 → 算 sessionKey</text>
+
+  <line class="arr" x1="340" y1="118" x2="340" y2="130"/>
+
+  <!-- L2 Gateway -->
+  <rect x="16" y="132" width="648" height="78" rx="8" fill="var(--blue-bg)" stroke="var(--blue-bd)" stroke-width="0.5"/>
+  <text class="lyr" x="28" y="164" fill="var(--blue-fg)">控制平面</text>
+  <text class="lyr2" x="28" y="180" fill="var(--blue-sub)">Gateway 守护进程</text>
+  <text class="s" x="28" y="195" fill="var(--blue-sub)">127.0.0.1:18789</text>
+  <rect x="116" y="146" width="128" height="50" rx="6" fill="var(--neutral-bg)" stroke="var(--blue-bd)" stroke-width="0.5"/>
+  <text class="h" x="126" y="166" fill="var(--blue-fg)">鉴权</text>
+  <text class="s" x="126" y="182" fill="var(--blue-sub)">token · 配对 · 远程边界</text>
+  <rect x="252" y="146" width="132" height="50" rx="6" fill="var(--neutral-bg)" stroke="var(--blue-bd)" stroke-width="0.5"/>
+  <text class="h" x="262" y="166" fill="var(--blue-fg)">路由 → sessionKey</text>
+  <text class="s" x="262" y="182" fill="var(--blue-sub)">peer → … → default agent</text>
+  <rect x="392" y="146" width="132" height="50" rx="6" fill="var(--neutral-bg)" stroke="var(--blue-bd)" stroke-width="0.5"/>
+  <text class="h" x="402" y="166" fill="var(--blue-fg)">lane / queue</text>
+  <text class="s" x="402" y="182" fill="var(--blue-sub)">同会话串行 · 跨会话并行</text>
+  <rect x="532" y="146" width="122" height="50" rx="6" fill="var(--neutral-bg)" stroke="var(--blue-bd)" stroke-width="0.5"/>
+  <text class="h" x="542" y="166" fill="var(--blue-fg)">WS API + 事件</text>
+  <text class="s" x="542" y="182" fill="var(--blue-sub)">agent · chat · heartbeat</text>
+
+  <line class="arr" x1="340" y1="210" x2="340" y2="222"/>
+
+  <!-- L3 Agent -->
+  <rect x="16" y="224" width="648" height="52" rx="8" fill="var(--teal-bg)" stroke="var(--teal-bd)" stroke-width="0.5"/>
+  <text class="lyr" x="28" y="246" fill="var(--teal-fg)">执行平面</text>
+  <text class="lyr2" x="28" y="261" fill="var(--teal-sub)">Agent run / attempt</text>
+  <rect x="116" y="236" width="538" height="30" rx="6" fill="var(--neutral-bg)" stroke="var(--teal-bd)" stroke-width="0.5"/>
+  <text class="m" x="385" y="255" text-anchor="middle" fill="var(--teal-fg)">agent loop：组装上下文 → 调模型 → 工具调用 → 观察回填 → 流式输出 → 纯文本收尾</text>
+
+  <line class="arr" x1="340" y1="276" x2="340" y2="290"/>
+
+  <!-- L4 能力层 + 边界 -->
+  <rect x="16" y="292" width="378" height="88" rx="8" fill="var(--neutral-bg)" stroke="var(--neutral-bd)" stroke-width="0.5"/>
+  <text class="lyr" x="28" y="313" fill="var(--fg)">能力层</text>
+  <text class="lyr2" x="28" y="327" fill="var(--muted)">Tools · Skills · 模型</text>
+  <rect x="116" y="304" width="264" height="26" rx="5" fill="var(--blue-bg)" stroke="var(--blue-bd)" stroke-width="0.5"/>
+  <text class="s" x="126" y="321" fill="var(--blue-fg)">Tools：exec · 浏览器 · web · 文件 …</text>
+  <rect x="116" y="336" width="126" height="30" rx="5" fill="var(--blue-bg)" stroke="var(--blue-bd)" stroke-width="0.5"/>
+  <text class="s" x="126" y="349" fill="var(--blue-fg)">Skills（SKILL.md）</text>
+  <text class="s" x="126" y="361" fill="var(--blue-sub)">一行索引 · 按需读全文</text>
+  <rect x="250" y="336" width="130" height="30" rx="5" fill="var(--blue-bg)" stroke="var(--blue-bd)" stroke-width="0.5"/>
+  <text class="s" x="260" y="349" fill="var(--blue-fg)">Providers</text>
+  <text class="s" x="260" y="361" fill="var(--blue-sub)">模型与回退</text>
+
+  <rect x="402" y="292" width="262" height="88" rx="8" fill="var(--orange-bg)" stroke="var(--orange-bd)" stroke-width="0.5"/>
+  <text class="lyr" x="414" y="313" fill="var(--orange-fg)">边界层</text>
+  <text class="lyr2" x="414" y="327" fill="var(--orange-sub)">三层闸门，逐层只能收紧</text>
+  <text class="m" x="414" y="347" fill="var(--orange-fg)">工具策略 → 沙箱（Docker）→ 审批</text>
+  <text class="s" x="414" y="364" fill="var(--orange-sub)">elevated 是显式逃生舱 · 六类信任边界</text>
+
+  <line class="arr" x1="340" y1="380" x2="340" y2="396"/>
+
+  <!-- L5 数据层 -->
+  <rect x="16" y="398" width="648" height="62" rx="8" fill="var(--neutral-bg)" stroke="var(--neutral-bd)" stroke-width="0.5"/>
+  <text class="lyr" x="28" y="424" fill="var(--fg)">数据层</text>
+  <text class="lyr2" x="28" y="439" fill="var(--muted)">唯一数据源</text>
+  <rect x="116" y="408" width="204" height="42" rx="5" fill="var(--blue-bg)" stroke="var(--blue-bd)" stroke-width="0.5"/>
+  <text class="s" x="126" y="424" fill="var(--blue-fg)">会话：sessions.json + &lt;id&gt;.jsonl</text>
+  <text class="s" x="126" y="439" fill="var(--blue-sub)">session 是工作历史，不是长期记忆</text>
+  <rect x="328" y="408" width="328" height="42" rx="5" fill="var(--blue-bg)" stroke="var(--blue-bd)" stroke-width="0.5"/>
+  <text class="s" x="338" y="424" fill="var(--blue-fg)">工作区 Markdown：MEMORY.md · memory/日期.md</text>
+  <text class="s" x="338" y="439" fill="var(--blue-sub)">SOUL.md 人格 · AGENTS.md 规则 · USER.md · HEARTBEAT.md</text>
+</svg>

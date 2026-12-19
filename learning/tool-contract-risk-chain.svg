@@ -1,0 +1,105 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="680" viewBox="0 0 680 316" role="img" aria-label="工具层的两条链：契约链与风险分级链">
+  <title>工具层的两条链：契约管「跑得对」，注解管「危不危险」</title>
+  <desc>上链：模型给的 JSON 工具调用 → Action（Pydantic 入参，校验不过直接报错回填）→ ToolExecutor 的 __call__ → Observation（Pydantic 出参）→ to_llm_content 回填给模型。下链：ToolAnnotations 四注解 → SecurityAnalyzer 对 readOnly=false 的动作打分 → 低直接执行、中记警告并执行、高阻断并置 WAITING_FOR_CONFIRMATION 等人批。底部：注解会写错、LLM 打分会被对抗样本骗，硬边界是沙箱、最小能力集合与默认确认。</desc>
+  <style>
+    :root {
+      --fg: #1f2328; --muted: #59636e;
+      --neutral-bg: #f6f8fa; --neutral-bd: #d0d7de;
+      --green-bg: #dafbe1; --green-bd: #4ac26b; --green-fg: #1a7f37; --green-sub: #116329;
+      --blue-bg: #ddf4ff; --blue-bd: #54aeff; --blue-fg: #0969da; --blue-sub: #0550ae;
+      --purple-bg: #fbefff; --purple-bd: #c297ff; --purple-fg: #8250df; --purple-sub: #6639ba;
+      --orange-bg: #fff1e5; --orange-bd: #fb8f44; --orange-fg: #bc4c00; --orange-sub: #953800;
+      --red-bg: #ffebe9; --red-bd: #ff8182; --red-fg: #cf222e; --red-sub: #a40e26;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --fg: #e6edf3; --muted: #9198a1;
+        --neutral-bg: #161b22; --neutral-bd: #30363d;
+        --green-bg: #12261a; --green-bd: #3fb950; --green-fg: #7ee787; --green-sub: #aff5b4;
+        --blue-bg: #0c2d6b; --blue-bd: #388bfd; --blue-fg: #79c0ff; --blue-sub: #a5d6ff;
+        --purple-bg: #2a1a4a; --purple-bd: #a371f7; --purple-fg: #d2a8ff; --purple-sub: #e2c5ff;
+        --orange-bg: #3d1e00; --orange-bd: #f0883e; --orange-fg: #ffa657; --orange-sub: #ffd8a8;
+        --red-bg: #4d0f13; --red-bd: #f85149; --red-fg: #ff7b72; --red-sub: #ffa198;
+      }
+    }
+    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }
+    .ttl { font-size: 14px; font-weight: 600; }
+    .sub { font-size: 10px; font-weight: 400; }
+    .h { font-size: 10.5px; font-weight: 600; }
+    .m { font-size: 9.5px; font-weight: 400; }
+    .s { font-size: 8.5px; font-weight: 400; }
+    .lane { font-size: 9px; font-weight: 600; }
+  </style>
+
+  <text class="ttl" x="20" y="24" fill="var(--fg)">工具层的两条链：契约管「跑得对」，注解管「危不危险」</text>
+  <text class="sub" x="20" y="42" fill="var(--muted)">工具杂没关系：每个工具自带入出参 schema（插头规格）+ 四注解（电器铭牌），循环只认契约与风险级别</text>
+
+  <!-- 上链：契约 -->
+  <text class="lane" x="20" y="64" fill="var(--blue-fg)">契约链：一次工具调用长什么样</text>
+
+  <rect x="20" y="72" width="112" height="46" rx="6" fill="var(--neutral-bg)" stroke="var(--neutral-bd)" stroke-width="0.5"/>
+  <text class="s" x="28" y="91" fill="var(--fg)">模型输出</text>
+  <text class="s" x="28" y="105" fill="var(--muted)">tool_call JSON 参数</text>
+  <polygon points="142,95 134,90 134,100" fill="var(--muted)"/>
+  <line x1="132" y1="95" x2="142" y2="95" stroke="var(--muted)" stroke-width="1"/>
+
+  <rect x="144" y="72" width="136" height="46" rx="6" fill="var(--blue-bg)" stroke="var(--blue-bd)" stroke-width="0.8"/>
+  <text class="s" x="152" y="91" fill="var(--blue-fg)">Action（Pydantic 入参）</text>
+  <text class="s" x="152" y="105" fill="var(--blue-sub)">类型 / 必填 / 枚举校验</text>
+  <polygon points="290,95 282,90 282,100" fill="var(--muted)"/>
+  <line x1="280" y1="95" x2="290" y2="95" stroke="var(--muted)" stroke-width="1"/>
+
+  <rect x="292" y="72" width="100" height="46" rx="6" fill="var(--neutral-bg)" stroke="var(--neutral-bd)" stroke-width="0.5"/>
+  <text class="s" x="300" y="91" fill="var(--fg)">ToolExecutor</text>
+  <text class="s" x="300" y="105" fill="var(--muted)">__call__(action)</text>
+  <polygon points="402,95 394,90 394,100" fill="var(--muted)"/>
+  <line x1="392" y1="95" x2="402" y2="95" stroke="var(--muted)" stroke-width="1"/>
+
+  <rect x="404" y="72" width="116" height="46" rx="6" fill="var(--green-bg)" stroke="var(--green-bd)" stroke-width="0.8"/>
+  <text class="s" x="412" y="91" fill="var(--green-fg)">Observation（出参）</text>
+  <text class="s" x="412" y="105" fill="var(--green-sub)">Pydantic 出参模型</text>
+  <polygon points="530,95 522,90 522,100" fill="var(--muted)"/>
+  <line x1="520" y1="95" x2="530" y2="95" stroke="var(--muted)" stroke-width="1"/>
+
+  <rect x="532" y="72" width="128" height="46" rx="6" fill="var(--green-bg)" stroke="var(--green-bd)" stroke-width="0.8"/>
+  <text class="s" x="540" y="91" fill="var(--green-fg)">to_llm_content()</text>
+  <text class="s" x="540" y="105" fill="var(--green-sub)">给模型看什么由它定</text>
+
+  <text class="s" x="144" y="134" fill="var(--red-fg)">校验不过 → 直接报错回填给模型，轮不到执行（模型改参重试）</text>
+
+  <!-- 下链：分级 -->
+  <text class="lane" x="20" y="160" fill="var(--purple-fg)">风险链：注解 → 打分 → 三级处理</text>
+
+  <rect x="20" y="168" width="216" height="56" rx="6" fill="var(--purple-bg)" stroke="var(--purple-bd)" stroke-width="0.8"/>
+  <text class="s" x="28" y="186" fill="var(--purple-fg)">ToolAnnotations（MCP 四注解，hint）</text>
+  <text class="s" x="28" y="200" fill="var(--purple-sub)">readOnly · destructive · idempotent · openWorld</text>
+  <text class="s" x="28" y="214" fill="var(--purple-sub)">例：读文件只读；bash 非只读、可破坏</text>
+  <polygon points="244,196 236,191 236,201" fill="var(--muted)"/>
+  <line x1="236" y1="196" x2="244" y2="196" stroke="var(--muted)" stroke-width="1"/>
+
+  <rect x="246" y="168" width="164" height="56" rx="6" fill="var(--neutral-bg)" stroke="var(--neutral-bd)" stroke-width="0.5"/>
+  <text class="s" x="254" y="186" fill="var(--fg)">SecurityAnalyzer</text>
+  <text class="s" x="254" y="200" fill="var(--muted)">对 readOnly=false 的动作</text>
+  <text class="s" x="254" y="214" fill="var(--muted)">打分：低 / 中 / 高</text>
+
+  <!-- 三条分支线 -->
+  <line x1="410" y1="196" x2="440" y2="196" stroke="var(--muted)" stroke-width="1"/>
+  <line x1="440" y1="182" x2="440" y2="228" stroke="var(--muted)" stroke-width="1"/>
+  <line x1="440" y1="182" x2="452" y2="182" stroke="var(--green-bd)" stroke-width="1"/>
+  <polygon points="456,182 448,178 448,186" fill="var(--green-bd)"/>
+  <line x1="440" y1="204" x2="452" y2="204" stroke="var(--orange-bd)" stroke-width="1"/>
+  <polygon points="456,204 448,200 448,208" fill="var(--orange-bd)"/>
+  <line x1="440" y1="228" x2="452" y2="228" stroke="var(--red-bd)" stroke-width="1"/>
+  <polygon points="456,228 448,224 448,232" fill="var(--red-bd)"/>
+
+  <rect x="458" y="172" width="202" height="20" rx="4" fill="var(--green-bg)" stroke="var(--green-bd)" stroke-width="0.5"/>
+  <text class="s" x="466" y="186" fill="var(--green-fg)">低 → 直接执行</text>
+  <rect x="458" y="194" width="202" height="20" rx="4" fill="var(--orange-bg)" stroke="var(--orange-bd)" stroke-width="0.5"/>
+  <text class="s" x="466" y="208" fill="var(--orange-fg)">中 → 记警告并执行</text>
+  <rect x="458" y="216" width="202" height="22" rx="4" fill="var(--red-bg)" stroke="var(--red-bd)" stroke-width="0.5"/>
+  <text class="s" x="466" y="231" fill="var(--red-fg)">高 → 阻断，置 WAITING_FOR_CONFIRMATION</text>
+
+  <rect x="20" y="246" width="640" height="54" rx="8" fill="var(--neutral-bg)" stroke="var(--neutral-bd)" stroke-width="0.5"/>
+  <text class="m" x="32" y="266" fill="var(--fg)">为什么要两条链：校验不过在前面拦住（跑得对）；危险的在中途分级（不跑坏）——两者都不靠模型自觉。</text>
+  <text class="s" x="32" y="284" fill="var(--red-sub)">两个坑：注解只是 hint，作者把「写」标成「读」就失真；LLM 打分会被对抗样本骗 → 硬边界仍是沙箱 + 最小能力集合 + 默认确认。</text>
+</svg>

@@ -1,0 +1,96 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="680" viewBox="0 0 680 308" role="img" aria-label="LangGraph interrupt 与 resume 的真实语义：恢复时节点从头重跑">
+  <title>LangGraph interrupt 与 resume 的真实语义</title>
+  <desc>第一行：前置节点到 interrupt() 暂停，checkpoint 落盘，等待用户或进程重启，再用 Command(resume='yes') 续跑。第二行：恢复时同一节点从函数开头重新执行，这次 interrupt() 直接返回 resume 值，然后跑完剩余代码。因此 interrupt 之前的副作用必须幂等。</desc>
+  <style>
+    :root {
+      --fg: #1f2328; --muted: #59636e;
+      --neutral-bg: #f6f8fa; --neutral-bd: #d0d7de;
+      --blue-bg: #ddf4ff; --blue-bd: #54aeff; --blue-fg: #0969da; --blue-sub: #0550ae;
+      --green-bg: #dafbe1; --green-bd: #4ac26b; --green-fg: #1a7f37; --green-sub: #116329;
+      --orange-bg: #fff1e5; --orange-bd: #fb8f44; --orange-fg: #bc4c00; --orange-sub: #953800;
+      --red-bg: #ffebe9; --red-bd: #ff8182; --red-fg: #cf222e; --red-sub: #a40e26;
+      --teal-bg: #d2f7f2; --teal-bd: #39c5cf; --teal-fg: #0f6b6b; --teal-sub: #07595a;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --fg: #e6edf3; --muted: #9198a1;
+        --neutral-bg: #161b22; --neutral-bd: #30363d;
+        --blue-bg: #0c2d6b; --blue-bd: #388bfd; --blue-fg: #79c0ff; --blue-sub: #a5d6ff;
+        --green-bg: #12261a; --green-bd: #3fb950; --green-fg: #7ee787; --green-sub: #aff5b4;
+        --orange-bg: #3d1e00; --orange-bd: #f0883e; --orange-fg: #ffa657; --orange-sub: #ffd8a8;
+        --red-bg: #4d0f13; --red-bd: #f85149; --red-fg: #ff7b72; --red-sub: #ffa198;
+        --teal-bg: #0d3b39; --teal-bd: #2da6a6; --teal-fg: #7ee0d5; --teal-sub: #a5f3ea;
+      }
+    }
+    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }
+    .ttl { font-size: 14px; font-weight: 600; }
+    .sub { font-size: 10px; font-weight: 400; }
+    .h { font-size: 10px; font-weight: 600; }
+    .m { font-size: 9px; font-weight: 400; }
+    .s { font-size: 8.5px; font-weight: 400; }
+    .arr { fill: none; stroke: var(--muted); stroke-width: 1.3; marker-end: url(#ah); }
+  </style>
+  <defs>
+    <marker id="ah" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M2 1L8 5L2 9" fill="none" stroke="var(--muted)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+    </marker>
+    <marker id="aho" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M2 1L8 5L2 9" fill="none" stroke="var(--orange-fg)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+    </marker>
+  </defs>
+
+  <text class="ttl" x="20" y="24" fill="var(--fg)">interrupt 的真实语义：恢复时节点从头重跑一遍</text>
+  <text class="sub" x="20" y="42" fill="var(--muted)">暂停状态存在 checkpoint 里；resume 值从 interrupt() 的返回值出来，而不是从暂停的那一行接着跑</text>
+
+  <!-- 第一行 -->
+  <rect x="14" y="82" width="76" height="38" rx="6" fill="var(--neutral-bg)" stroke="var(--neutral-bd)" stroke-width="0.5"/>
+  <text class="h" x="52" y="105" text-anchor="middle" fill="var(--fg)">前置节点</text>
+
+  <rect x="100" y="68" width="126" height="52" rx="6" fill="var(--orange-bg)" stroke="var(--orange-bd)" stroke-width="0.5"/>
+  <text class="h" x="163" y="89" text-anchor="middle" fill="var(--orange-fg)">调 interrupt()</text>
+  <text class="s" x="163" y="105" text-anchor="middle" fill="var(--orange-sub)">抛出暂停，等回答</text>
+
+  <rect x="236" y="82" width="98" height="38" rx="6" fill="var(--teal-bg)" stroke="var(--teal-bd)" stroke-width="0.5"/>
+  <text class="h" x="285" y="98" text-anchor="middle" fill="var(--teal-fg)">checkpoint</text>
+  <text class="s" x="285" y="112" text-anchor="middle" fill="var(--teal-sub)">落盘，可跨进程</text>
+
+  <rect x="344" y="82" width="104" height="38" rx="6" fill="var(--neutral-bg)" stroke="var(--neutral-bd)" stroke-width="0.5"/>
+  <text class="h" x="396" y="98" text-anchor="middle" fill="var(--fg)">等用户回答</text>
+  <text class="s" x="396" y="112" text-anchor="middle" fill="var(--muted)">或进程重启</text>
+
+  <rect x="458" y="82" width="140" height="38" rx="6" fill="var(--blue-bg)" stroke="var(--blue-bd)" stroke-width="0.5"/>
+  <text class="m" x="528" y="98" text-anchor="middle" fill="var(--blue-fg)">Command(resume="yes")</text>
+  <text class="s" x="528" y="112" text-anchor="middle" fill="var(--blue-sub)">同一 thread_id 再 invoke</text>
+
+  <line class="arr" x1="90" y1="101" x2="98" y2="101"/>
+  <line class="arr" x1="226" y1="101" x2="234" y2="101"/>
+  <line class="arr" x1="334" y1="101" x2="342" y2="101"/>
+  <line class="arr" x1="448" y1="101" x2="456" y2="101"/>
+
+  <!-- 恢复路径虚线 -->
+  <path d="M528 120 C 528 148, 320 138, 176 164" fill="none" stroke="var(--orange-fg)" stroke-width="1.4" stroke-dasharray="4 3" marker-end="url(#aho)"/>
+  <text class="s" x="300" y="146" fill="var(--orange-fg)">resume 后走这条路</text>
+
+  <!-- 第二行 -->
+  <rect x="100" y="166" width="140" height="42" rx="6" fill="var(--orange-bg)" stroke="var(--orange-bd)" stroke-width="0.5"/>
+  <text class="h" x="170" y="184" text-anchor="middle" fill="var(--orange-fg)">同一节点从头重跑</text>
+  <text class="s" x="170" y="199" text-anchor="middle" fill="var(--orange-sub)">前置代码会再跑一遍</text>
+
+  <rect x="262" y="166" width="196" height="42" rx="6" fill="var(--orange-bg)" stroke="var(--orange-bd)" stroke-width="0.5"/>
+  <text class="h" x="360" y="184" text-anchor="middle" fill="var(--orange-fg)">这次 interrupt() 直接返回 "yes"</text>
+  <text class="s" x="360" y="199" text-anchor="middle" fill="var(--orange-sub)">不暂停；返回值就是 resume 传进来的值</text>
+
+  <rect x="480" y="166" width="124" height="42" rx="6" fill="var(--green-bg)" stroke="var(--green-bd)" stroke-width="0.5"/>
+  <text class="h" x="542" y="184" text-anchor="middle" fill="var(--green-fg)">跑完剩余代码</text>
+  <text class="s" x="542" y="199" text-anchor="middle" fill="var(--green-sub)">→ END</text>
+
+  <line class="arr" x1="240" y1="187" x2="260" y2="187"/>
+  <line class="arr" x1="458" y1="187" x2="478" y2="187"/>
+
+  <text class="s" x="100" y="226" fill="var(--red-fg)">↑ 红色路径上的副作用（写库、发请求）会执行第二次 —— 这就是幂等要求的来源</text>
+
+  <!-- 警告条 -->
+  <rect x="14" y="240" width="652" height="54" rx="8" fill="var(--red-bg)" stroke="var(--red-bd)" stroke-width="0.5"/>
+  <text class="m" x="26" y="259" fill="var(--red-fg)">所以：interrupt 之前的副作用必须幂等（幂等键 / upsert / 先读后写）。</text>
+  <text class="m" x="26" y="278" fill="var(--red-sub)">invoke(dict) 是新输入从 START 重开；Command(resume=…) 才是续跑；时间旅行用历史 snapshot.config 回放。</text>
+</svg>

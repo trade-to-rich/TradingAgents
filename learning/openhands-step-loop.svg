@@ -1,0 +1,89 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="680" viewBox="0 0 680 252" role="img" aria-label="OpenHands Agent.step 的六个动作与四个提前 return 分支">
+  <title>Agent.step()：一步六个动作，四个提前 return</title>
+  <desc>一步依次是：先看有没有待确认动作、压缩检查、调 LLM、解析响应、确认检查、执行工具并产出 ObservationEvent。其中压缩返回 Condensation、LLM 超窗、纯文本响应、高风险需要确认，都会写入事件或状态后提前 return。</desc>
+  <style>
+    :root {
+      --fg: #1f2328; --muted: #59636e;
+      --neutral-bg: #f6f8fa; --neutral-bd: #d0d7de;
+      --green-bg: #dafbe1; --green-bd: #4ac26b; --green-fg: #1a7f37; --green-sub: #116329;
+      --orange-bg: #fff1e5; --orange-bd: #fb8f44; --orange-fg: #bc4c00; --orange-sub: #953800;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --fg: #e6edf3; --muted: #9198a1;
+        --neutral-bg: #161b22; --neutral-bd: #30363d;
+        --green-bg: #12261a; --green-bd: #3fb950; --green-fg: #7ee787; --green-sub: #aff5b4;
+        --orange-bg: #3d1e00; --orange-bd: #f0883e; --orange-fg: #ffa657; --orange-sub: #ffd8a8;
+      }
+    }
+    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }
+    .ttl { font-size: 14px; font-weight: 600; }
+    .sub { font-size: 10px; font-weight: 400; }
+    .bh { font-size: 10px; font-weight: 600; }
+    .bm { font-size: 8.5px; font-weight: 400; }
+    .n1 { font-size: 8.5px; font-weight: 600; }
+    .n2 { font-size: 8px; font-weight: 400; }
+  </style>
+
+  <text class="ttl" x="20" y="24" fill="var(--fg)">Agent.step()：一步六个动作，四个提前 return</text>
+  <text class="sub" x="20" y="42" fill="var(--muted)">单步是原子的：要么产出事件推进，要么把控制权交回 —— 压缩、超窗、等确认都要先写进日志 / 状态</text>
+
+  <!-- 步骤框 -->
+  <rect x="14" y="62" width="98" height="58" rx="7" fill="var(--green-bg)" stroke="var(--green-bd)" stroke-width="0.5"/>
+  <text class="bh" x="63" y="84" text-anchor="middle" fill="var(--green-fg)">① 待确认动作</text>
+  <text class="bm" x="63" y="102" text-anchor="middle" fill="var(--green-sub)">有 pending 先执行</text>
+
+  <rect x="124" y="62" width="98" height="58" rx="7" fill="var(--green-bg)" stroke="var(--green-bd)" stroke-width="0.5"/>
+  <text class="bh" x="173" y="84" text-anchor="middle" fill="var(--green-fg)">② 压缩检查</text>
+  <text class="bm" x="173" y="102" text-anchor="middle" fill="var(--green-sub)">condenser.condense</text>
+
+  <rect x="234" y="62" width="98" height="58" rx="7" fill="var(--green-bg)" stroke="var(--green-bd)" stroke-width="0.5"/>
+  <text class="bh" x="283" y="84" text-anchor="middle" fill="var(--green-fg)">③ 调 LLM</text>
+  <text class="bm" x="283" y="102" text-anchor="middle" fill="var(--green-sub)">事件视图 → messages</text>
+
+  <rect x="344" y="62" width="98" height="58" rx="7" fill="var(--green-bg)" stroke="var(--green-bd)" stroke-width="0.5"/>
+  <text class="bh" x="393" y="84" text-anchor="middle" fill="var(--green-fg)">④ 解析响应</text>
+  <text class="bm" x="393" y="102" text-anchor="middle" fill="var(--green-sub)">工具调用 / 纯文本</text>
+
+  <rect x="454" y="62" width="98" height="58" rx="7" fill="var(--green-bg)" stroke="var(--green-bd)" stroke-width="0.5"/>
+  <text class="bh" x="503" y="84" text-anchor="middle" fill="var(--green-fg)">⑤ 确认检查</text>
+  <text class="bm" x="503" y="102" text-anchor="middle" fill="var(--green-sub)">要不要问用户</text>
+
+  <rect x="564" y="62" width="98" height="58" rx="7" fill="var(--green-bg)" stroke="var(--green-bd)" stroke-width="0.5"/>
+  <text class="bh" x="613" y="84" text-anchor="middle" fill="var(--green-fg)">⑥ 执行工具</text>
+  <text class="bm" x="613" y="102" text-anchor="middle" fill="var(--green-sub)">→ Observation</text>
+
+  <!-- 框间箭头 -->
+  <line x1="113" y1="91" x2="122" y2="91" stroke="var(--muted)" stroke-width="1.2"/>
+  <line x1="223" y1="91" x2="232" y2="91" stroke="var(--muted)" stroke-width="1.2"/>
+  <line x1="333" y1="91" x2="342" y2="91" stroke="var(--muted)" stroke-width="1.2"/>
+  <line x1="443" y1="91" x2="452" y2="91" stroke="var(--muted)" stroke-width="1.2"/>
+  <line x1="553" y1="91" x2="562" y2="91" stroke="var(--muted)" stroke-width="1.2"/>
+
+  <!-- 六条注记 -->
+  <text class="n1" x="63" y="140" text-anchor="middle" fill="var(--muted)">有 pending：</text>
+  <text class="n2" x="63" y="153" text-anchor="middle" fill="var(--muted)">执行完就 return</text>
+
+  <text class="n1" x="173" y="140" text-anchor="middle" fill="var(--orange-fg)">返回 Condensation：</text>
+  <text class="n2" x="173" y="153" text-anchor="middle" fill="var(--orange-sub)">写事件后 return</text>
+  <text class="n2" x="173" y="165" text-anchor="middle" fill="var(--orange-sub)">下一步再压</text>
+
+  <text class="n1" x="283" y="140" text-anchor="middle" fill="var(--orange-fg)">超窗：</text>
+  <text class="n2" x="283" y="153" text-anchor="middle" fill="var(--orange-sub)">写 CondensationRequest</text>
+  <text class="n2" x="283" y="165" text-anchor="middle" fill="var(--orange-sub)">然后 return</text>
+
+  <text class="n1" x="393" y="140" text-anchor="middle" fill="var(--orange-fg)">纯文本：</text>
+  <text class="n2" x="393" y="153" text-anchor="middle" fill="var(--orange-sub)">写 MessageEvent</text>
+  <text class="n2" x="393" y="165" text-anchor="middle" fill="var(--orange-sub)">本轮结束</text>
+
+  <text class="n1" x="503" y="140" text-anchor="middle" fill="var(--orange-fg)">高风险：</text>
+  <text class="n2" x="503" y="153" text-anchor="middle" fill="var(--orange-sub)">置 WAITING_FOR_</text>
+  <text class="n2" x="503" y="165" text-anchor="middle" fill="var(--orange-sub)">CONFIRMATION 并 return</text>
+
+  <text class="n1" x="613" y="140" text-anchor="middle" fill="var(--muted)">写 ObservationEvent</text>
+  <text class="n2" x="613" y="153" text-anchor="middle" fill="var(--muted)">进入下一步</text>
+
+  <!-- 底部说明 -->
+  <rect x="14" y="192" width="648" height="42" rx="8" fill="var(--neutral-bg)" stroke="var(--neutral-bd)" stroke-width="0.5"/>
+  <text class="sub" x="338" y="217" text-anchor="middle" fill="var(--fg)">压缩、超窗、等确认都不是后台小动作：先变成事件或状态落进日志，下一步从新的视图继续</text>
+</svg>

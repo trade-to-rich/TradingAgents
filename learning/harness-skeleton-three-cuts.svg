@@ -1,0 +1,112 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="680" viewBox="0 0 680 392" role="img" aria-label="同一副 Agent 骨架，三个项目各自加厚了一段">
+  <title>同一副 Agent 骨架，三个项目各自加厚了一段</title>
+  <desc>五行能力（入口与会话、执行循环、状态与记忆、工具与权限、编排与恢复）乘三列项目（OpenClaw、OpenHands、LangGraph）的对照：彩色格表示该项目把这段做得最厚，浅灰格表示有但不厚，灰格表示基本不负责。</desc>
+  <style>
+    :root {
+      --fg: #1f2328; --muted: #59636e;
+      --neutral-bg: #f6f8fa; --neutral-bd: #d0d7de;
+      --blue-bg: #ddf4ff; --blue-bd: #54aeff; --blue-fg: #0969da; --blue-sub: #0550ae;
+      --green-bg: #dafbe1; --green-bd: #4ac26b; --green-fg: #1a7f37; --green-sub: #116329;
+      --purple-bg: #fbefff; --purple-bd: #c297ff; --purple-fg: #8250df; --purple-sub: #6639ba;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --fg: #e6edf3; --muted: #9198a1;
+        --neutral-bg: #161b22; --neutral-bd: #30363d;
+        --blue-bg: #0c2d6b; --blue-bd: #388bfd; --blue-fg: #79c0ff; --blue-sub: #a5d6ff;
+        --green-bg: #12261a; --green-bd: #3fb950; --green-fg: #7ee787; --green-sub: #aff5b4;
+        --purple-bg: #2a1a4a; --purple-bd: #a371f7; --purple-fg: #d2a8ff; --purple-sub: #e2c5ff;
+      }
+    }
+    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }
+    .ttl { font-size: 14px; font-weight: 600; }
+    .sub { font-size: 10px; font-weight: 400; }
+    .hd { font-size: 11px; font-weight: 600; }
+    .row { font-size: 11px; font-weight: 600; }
+    .c1 { font-size: 10px; font-weight: 600; }
+    .c2 { font-size: 9px; font-weight: 400; }
+    .dim { fill: var(--muted); }
+  </style>
+
+  <text class="ttl" x="20" y="24" fill="var(--fg)">同一副 Agent 骨架，三个项目各自加厚了一段</text>
+  <text class="sub" x="20" y="42" fill="var(--muted)">行 = 骨架的五段能力；列 = 三个项目；彩色 = 这段做得最厚，浅灰 = 有但不厚，灰 = 基本不负责</text>
+
+  <!-- 表头 -->
+  <text class="hd" x="79" y="70" text-anchor="middle" fill="var(--muted)">骨架能力</text>
+  <rect x="148" y="54" width="172" height="26" rx="5" fill="var(--blue-bg)" stroke="var(--blue-bd)" stroke-width="0.5"/>
+  <text class="hd" x="234" y="71" text-anchor="middle" fill="var(--blue-fg)">OpenClaw · 常驻助手</text>
+  <rect x="326" y="54" width="172" height="26" rx="5" fill="var(--green-bg)" stroke="var(--green-bd)" stroke-width="0.5"/>
+  <text class="hd" x="412" y="71" text-anchor="middle" fill="var(--green-fg)">OpenHands · 编码 Agent</text>
+  <rect x="504" y="54" width="168" height="26" rx="5" fill="var(--purple-bg)" stroke="var(--purple-bd)" stroke-width="0.5"/>
+  <text class="hd" x="588" y="71" text-anchor="middle" fill="var(--purple-fg)">LangGraph · 编排框架</text>
+
+  <!-- 第 1 行 入口与会话 -->
+  <rect x="16" y="86" width="126" height="54" rx="6" fill="var(--neutral-bg)" stroke="var(--neutral-bd)" stroke-width="0.5"/>
+  <text class="row" x="26" y="108" fill="var(--fg)">① 入口与会话</text>
+  <text class="c2" x="26" y="124" fill="var(--muted)">消息 / 事件怎么进来</text>
+  <rect x="148" y="86" width="172" height="54" rx="6" fill="var(--blue-bg)" stroke="var(--blue-bd)" stroke-width="0.5"/>
+  <text class="c1" x="158" y="108" fill="var(--blue-fg)">Gateway 多渠道</text>
+  <text class="c2" x="158" y="125" fill="var(--blue-sub)">sessionKey · lane 队列</text>
+  <rect x="326" y="86" width="172" height="54" rx="6" fill="var(--neutral-bg)" stroke="var(--neutral-bd)" stroke-width="0.5"/>
+  <text class="c1" x="336" y="108" fill="var(--fg)">Local / Remote</text>
+  <text class="c2" x="336" y="125" fill="var(--muted)">换 workspace 选部署</text>
+  <rect x="504" y="86" width="168" height="54" rx="6" fill="var(--neutral-bg)" stroke="var(--neutral-bd)" stroke-width="0.5" stroke-dasharray="3 3"/>
+  <text class="c1" x="514" y="108" fill="var(--muted)">—</text>
+  <text class="c2" x="514" y="125" fill="var(--muted)">thread_id 由调用方传</text>
+
+  <!-- 第 2 行 执行循环 -->
+  <rect x="16" y="145" width="126" height="54" rx="6" fill="var(--neutral-bg)" stroke="var(--neutral-bd)" stroke-width="0.5"/>
+  <text class="row" x="26" y="167" fill="var(--fg)">② 执行循环</text>
+  <text class="c2" x="26" y="183" fill="var(--muted)">模型 ↔ 工具怎么转</text>
+  <rect x="148" y="145" width="172" height="54" rx="6" fill="var(--neutral-bg)" stroke="var(--neutral-bd)" stroke-width="0.5"/>
+  <text class="c1" x="158" y="167" fill="var(--fg)">run / attempt 循环</text>
+  <text class="c2" x="158" y="184" fill="var(--muted)">流式输出 · 上下文组装</text>
+  <rect x="326" y="145" width="172" height="54" rx="6" fill="var(--green-bg)" stroke="var(--green-bd)" stroke-width="0.5"/>
+  <text class="c1" x="336" y="167" fill="var(--green-fg)">无状态 Agent.step()</text>
+  <text class="c2" x="336" y="184" fill="var(--green-sub)">每步只读 / 产出事件</text>
+  <rect x="504" y="145" width="168" height="54" rx="6" fill="var(--neutral-bg)" stroke="var(--neutral-bd)" stroke-width="0.5"/>
+  <text class="c1" x="514" y="167" fill="var(--fg)">图节点 = 执行单元</text>
+  <text class="c2" x="514" y="184" fill="var(--muted)">超步推进 · 并行成组</text>
+
+  <!-- 第 3 行 状态 / 记忆 -->
+  <rect x="16" y="204" width="126" height="54" rx="6" fill="var(--neutral-bg)" stroke="var(--neutral-bd)" stroke-width="0.5"/>
+  <text class="row" x="26" y="226" fill="var(--fg)">③ 状态 / 记忆</text>
+  <text class="c2" x="26" y="242" fill="var(--muted)">状态放哪、怎么回来</text>
+  <rect x="148" y="204" width="172" height="54" rx="6" fill="var(--blue-bg)" stroke="var(--blue-bd)" stroke-width="0.5"/>
+  <text class="c1" x="158" y="226" fill="var(--blue-fg)">Markdown 记忆</text>
+  <text class="c2" x="158" y="243" fill="var(--blue-sub)">会话 JSONL · 记忆分家</text>
+  <rect x="326" y="204" width="172" height="54" rx="6" fill="var(--green-bg)" stroke="var(--green-bd)" stroke-width="0.5"/>
+  <text class="c1" x="336" y="226" fill="var(--green-fg)">EventLog 唯一真相</text>
+  <text class="c2" x="336" y="243" fill="var(--green-sub)">Condenser 折叠留痕</text>
+  <rect x="504" y="204" width="168" height="54" rx="6" fill="var(--purple-bg)" stroke="var(--purple-bd)" stroke-width="0.5"/>
+  <text class="c1" x="514" y="226" fill="var(--purple-fg)">channels + reducer</text>
+  <text class="c2" x="514" y="243" fill="var(--purple-sub)">checkpointer 快照</text>
+
+  <!-- 第 4 行 工具 / 权限 -->
+  <rect x="16" y="263" width="126" height="54" rx="6" fill="var(--neutral-bg)" stroke="var(--neutral-bd)" stroke-width="0.5"/>
+  <text class="row" x="26" y="285" fill="var(--fg)">④ 工具 / 权限</text>
+  <text class="c2" x="26" y="301" fill="var(--muted)">动作怎么被约束</text>
+  <rect x="148" y="263" width="172" height="54" rx="6" fill="var(--blue-bg)" stroke="var(--blue-bd)" stroke-width="0.5"/>
+  <text class="c1" x="158" y="285" fill="var(--blue-fg)">策略 → 沙箱 → 审批</text>
+  <text class="c2" x="158" y="302" fill="var(--blue-sub)">三层只收紧 · 六类信任边界</text>
+  <rect x="326" y="263" width="172" height="54" rx="6" fill="var(--green-bg)" stroke="var(--green-bd)" stroke-width="0.5"/>
+  <text class="c1" x="336" y="285" fill="var(--green-fg)">Action → Observation</text>
+  <text class="c2" x="336" y="302" fill="var(--green-sub)">风险分级 + 确认态</text>
+  <rect x="504" y="263" width="168" height="54" rx="6" fill="var(--neutral-bg)" stroke="var(--neutral-bd)" stroke-width="0.5" stroke-dasharray="3 3"/>
+  <text class="c1" x="514" y="285" fill="var(--muted)">—</text>
+  <text class="c2" x="514" y="302" fill="var(--muted)">节点与工具自行负责</text>
+
+  <!-- 第 5 行 编排 / 恢复 -->
+  <rect x="16" y="322" width="126" height="54" rx="6" fill="var(--neutral-bg)" stroke="var(--neutral-bd)" stroke-width="0.5"/>
+  <text class="row" x="26" y="344" fill="var(--fg)">⑤ 编排 / 恢复</text>
+  <text class="c2" x="26" y="360" fill="var(--muted)">多步 / 多角色怎么排</text>
+  <rect x="148" y="322" width="172" height="54" rx="6" fill="var(--neutral-bg)" stroke="var(--neutral-bd)" stroke-width="0.5"/>
+  <text class="c1" x="158" y="344" fill="var(--fg)">主动检查 / 定时任务</text>
+  <text class="c2" x="158" y="361" fill="var(--muted)">自动化 job · 无图编排</text>
+  <rect x="326" y="322" width="172" height="54" rx="6" fill="var(--neutral-bg)" stroke="var(--neutral-bd)" stroke-width="0.5"/>
+  <text class="c1" x="336" y="344" fill="var(--fg)">事件重放恢复</text>
+  <text class="c2" x="336" y="361" fill="var(--muted)">TaskToolSet 委派子 Agent</text>
+  <rect x="504" y="322" width="168" height="54" rx="6" fill="var(--purple-bg)" stroke="var(--purple-bd)" stroke-width="0.5"/>
+  <text class="c1" x="514" y="344" fill="var(--purple-fg)">状态图 · interrupt</text>
+  <text class="c2" x="514" y="361" fill="var(--purple-sub)">Send 扇出 · 时间旅行</text>
+</svg>

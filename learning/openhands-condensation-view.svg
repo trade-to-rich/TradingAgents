@@ -1,0 +1,96 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="680" viewBox="0 0 680 388" role="img" aria-label="压缩改的是给模型看的视图，不是日志：左边日志一条不删，右边视图只保留头几条、摘要和尾部原文">
+  <title>压缩改的是「这一叠纸」，不是「档案柜」</title>
+  <desc>左列是 EventLog：编号 1 到 8 的事件、省略号、200、201 CondensationRequest、202 Condensation；其中 5 到 8 与中间若干被标为遗忘（虚线红框）。中间是 View.from_events() 现算。右列是给模型的视图：头 4 条原样、一段摘要（读过 auth.py、改了 3 处、pytest 挂 2 条）、尾部 151 到 200 原样保留。底部说明忘掉发生在视图层、模型读到的是摘要明文不是指针。</desc>
+  <style>
+    :root {
+      --fg: #1f2328; --muted: #59636e;
+      --neutral-bg: #f6f8fa; --neutral-bd: #d0d7de;
+      --green-bg: #dafbe1; --green-bd: #4ac26b; --green-fg: #1a7f37; --green-sub: #116329;
+      --blue-bg: #ddf4ff; --blue-bd: #54aeff; --blue-fg: #0969da; --blue-sub: #0550ae;
+      --purple-bg: #fbefff; --purple-bd: #c297ff; --purple-fg: #8250df; --purple-sub: #6639ba;
+      --red-bg: #ffebe9; --red-bd: #ff8182; --red-fg: #cf222e; --red-sub: #a40e26;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --fg: #e6edf3; --muted: #9198a1;
+        --neutral-bg: #161b22; --neutral-bd: #30363d;
+        --green-bg: #12261a; --green-bd: #3fb950; --green-fg: #7ee787; --green-sub: #aff5b4;
+        --blue-bg: #0c2d6b; --blue-bd: #388bfd; --blue-fg: #79c0ff; --blue-sub: #a5d6ff;
+        --purple-bg: #2a1a4a; --purple-bd: #a371f7; --purple-fg: #d2a8ff; --purple-sub: #e2c5ff;
+        --red-bg: #4d0f13; --red-bd: #f85149; --red-fg: #ff7b72; --red-sub: #ffa198;
+      }
+    }
+    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }
+    .ttl { font-size: 14px; font-weight: 600; }
+    .sub { font-size: 10px; font-weight: 400; }
+    .h { font-size: 10.5px; font-weight: 600; }
+    .m { font-size: 9.5px; font-weight: 400; }
+    .s { font-size: 8.5px; font-weight: 400; }
+  </style>
+
+  <text class="ttl" x="20" y="24" fill="var(--fg)">压缩改的是「这一叠纸」，不是「档案柜」</text>
+  <text class="sub" x="20" y="42" fill="var(--muted)">日志只增不改、一条没删；给模型的视图每轮由 View.from_events() 现算：头 4 条 + 摘要 + 尾部原文</text>
+
+  <text class="h" x="20" y="64" fill="var(--fg)">日志 EventLog（档案柜）</text>
+  <text class="s" x="196" y="64" fill="var(--muted)">#1–#202 全在</text>
+
+  <rect x="20" y="70" width="180" height="18" rx="3" fill="var(--green-bg)" stroke="var(--green-bd)" stroke-width="0.5"/>
+  <text class="s" x="28" y="83" fill="var(--green-fg)">#1 MessageEvent 用户：修登录 bug</text>
+  <rect x="20" y="92" width="180" height="18" rx="3" fill="var(--green-bg)" stroke="var(--green-bd)" stroke-width="0.5"/>
+  <text class="s" x="28" y="105" fill="var(--green-fg)">#2 ActionEvent read_file</text>
+  <rect x="20" y="114" width="180" height="18" rx="3" fill="var(--green-bg)" stroke="var(--green-bd)" stroke-width="0.5"/>
+  <text class="s" x="28" y="127" fill="var(--green-fg)">#3 ObservationEvent 文件内容</text>
+  <rect x="20" y="136" width="180" height="18" rx="3" fill="var(--green-bg)" stroke="var(--green-bd)" stroke-width="0.5"/>
+  <text class="s" x="28" y="149" fill="var(--green-fg)">#4 ActionEvent run pytest</text>
+  <rect x="20" y="158" width="180" height="18" rx="3" fill="var(--neutral-bg)" stroke="var(--red-bd)" stroke-width="0.5" stroke-dasharray="3 2"/>
+  <text class="s" x="28" y="171" fill="var(--red-fg)">#5 ObservationEvent 2 failed</text>
+  <rect x="20" y="180" width="180" height="18" rx="3" fill="var(--neutral-bg)" stroke="var(--red-bd)" stroke-width="0.5" stroke-dasharray="3 2"/>
+  <text class="s" x="28" y="193" fill="var(--red-fg)">#6 ActionEvent edit_file</text>
+  <rect x="20" y="202" width="180" height="18" rx="3" fill="var(--neutral-bg)" stroke="var(--red-bd)" stroke-width="0.5" stroke-dasharray="3 2"/>
+  <text class="s" x="28" y="215" fill="var(--red-fg)">#7 ObservationEvent ok</text>
+  <rect x="20" y="224" width="180" height="18" rx="3" fill="var(--neutral-bg)" stroke="var(--red-bd)" stroke-width="0.5" stroke-dasharray="3 2"/>
+  <text class="s" x="28" y="237" fill="var(--red-fg)">… #8 … #150（被折叠的探索）</text>
+  <rect x="20" y="246" width="180" height="18" rx="3" fill="var(--green-bg)" stroke="var(--green-bd)" stroke-width="0.5"/>
+  <text class="s" x="28" y="259" fill="var(--green-fg)">#151 … #200 尾部原文保留</text>
+  <rect x="20" y="268" width="180" height="18" rx="3" fill="var(--purple-bg)" stroke="var(--purple-bd)" stroke-width="0.5"/>
+  <text class="s" x="28" y="281" fill="var(--purple-fg)">#201 CondensationRequest</text>
+  <rect x="20" y="290" width="180" height="22" rx="3" fill="var(--red-bg)" stroke="var(--red-bd)" stroke-width="0.8"/>
+  <text class="s" x="28" y="305" fill="var(--red-fg)">#202 Condensation{forgotten #5–#150}</text>
+
+  <!-- 中间转换 -->
+  <text class="s" x="216" y="168" fill="var(--muted)">View</text>
+  <text class="s" x="216" y="180" fill="var(--muted)">.from_</text>
+  <text class="s" x="216" y="192" fill="var(--muted)">events()</text>
+  <polygon points="300,178 288,172 288,184" fill="var(--muted)"/>
+  <line x1="244" y1="178" x2="288" y2="178" stroke="var(--muted)" stroke-width="1"/>
+  <text class="s" x="216" y="214" fill="var(--muted)">虚线红框</text>
+  <text class="s" x="216" y="226" fill="var(--muted)">= 不进视图</text>
+
+  <!-- 右侧视图 -->
+  <text class="h" x="310" y="64" fill="var(--fg)">给模型的视图（这一叠纸，≈60 条）</text>
+  <rect x="310" y="70" width="330" height="18" rx="3" fill="var(--green-bg)" stroke="var(--green-bd)" stroke-width="0.5"/>
+  <text class="s" x="318" y="83" fill="var(--green-fg)">#1 MessageEvent：修登录 bug（头，原文）</text>
+  <rect x="310" y="92" width="330" height="18" rx="3" fill="var(--green-bg)" stroke="var(--green-bd)" stroke-width="0.5"/>
+  <text class="s" x="318" y="105" fill="var(--green-fg)">#2 ActionEvent：read_file(auth.py)（头，原文）</text>
+  <rect x="310" y="114" width="330" height="18" rx="3" fill="var(--green-bg)" stroke="var(--green-bd)" stroke-width="0.5"/>
+  <text class="s" x="318" y="127" fill="var(--green-fg)">#3 ObservationEvent：文件内容…（头，原文）</text>
+  <rect x="310" y="136" width="330" height="18" rx="3" fill="var(--green-bg)" stroke="var(--green-bd)" stroke-width="0.5"/>
+  <text class="s" x="318" y="149" fill="var(--green-fg)">#4 ActionEvent：run(pytest)（头，原文；keep_first=4）</text>
+
+  <rect x="310" y="160" width="330" height="52" rx="5" fill="var(--purple-bg)" stroke="var(--purple-bd)" stroke-width="0.8"/>
+  <text class="s" x="318" y="178" fill="var(--purple-fg)">摘要（#202 的 summary，明文，不是指针）：</text>
+  <text class="s" x="318" y="192" fill="var(--purple-sub)">已读 auth.py 120–180 行，login() 没校验 session；</text>
+  <text class="s" x="318" y="205" fill="var(--purple-sub)">已改 2 处；pytest 2 条失败：test_expired、test_missing</text>
+
+  <rect x="310" y="218" width="330" height="18" rx="3" fill="var(--green-bg)" stroke="var(--green-bd)" stroke-width="0.5"/>
+  <text class="s" x="318" y="231" fill="var(--green-fg)">#151 … #199（原样保留，尾部原文）</text>
+  <rect x="310" y="240" width="330" height="18" rx="3" fill="var(--green-bg)" stroke="var(--green-bd)" stroke-width="0.5"/>
+  <text class="s" x="318" y="253" fill="var(--green-fg)">#200 MessageEvent（Agent）：「修好了…」</text>
+
+  <text class="s" x="310" y="280" fill="var(--muted)">模型这轮只读这一列；它看不到左边日志的编号，也看不到 #5–#150 的内容</text>
+
+  <rect x="20" y="318" width="640" height="58" rx="8" fill="var(--neutral-bg)" stroke="var(--neutral-bd)" stroke-width="0.5"/>
+  <text class="m" x="32" y="338" fill="var(--fg)">所以：① 「忘掉」发生在视图层（按 forgotten_event_ids 过滤），存储层一条没删；</text>
+  <text class="m" x="32" y="354" fill="var(--fg)">　　　② 模型读到的是摘要明文，不是指针；/ ③ 事后能还原「当时模型看到的是哪一叠纸」。</text>
+  <text class="s" x="32" y="368" fill="var(--muted)">代价：日志越写越长（要配快照、冷热分层、TTL）；每步都要按这条规则重算视图（读放大）。</text>
+</svg>

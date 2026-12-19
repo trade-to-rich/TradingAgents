@@ -1,0 +1,70 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="680" viewBox="0 0 680 300" role="img" aria-label="同一个问题面试官会往下压四层：是什么、为什么、什么时候坏、翻十倍与重做">
+  <title>面试深挖的四层台阶</title>
+  <desc>四层台阶从低到高：L1 是什么（机制），L2 为什么（取舍与被否方案），L3 什么时候坏（边界、失败、对抗），L4 翻十倍与重做（规模推演、演进）。前两层证明读过，后两层才证明做过架构。</desc>
+  <style>
+    :root {
+      --fg: #1f2328; --muted: #59636e;
+      --neutral-bg: #f6f8fa; --neutral-bd: #d0d7de;
+      --blue-bg: #ddf4ff; --blue-bd: #54aeff; --blue-fg: #0969da; --blue-sub: #0550ae;
+      --orange-bg: #fff1e5; --orange-bd: #fb8f44; --orange-fg: #bc4c00; --orange-sub: #953800;
+      --purple-bg: #fbefff; --purple-bd: #c297ff; --purple-fg: #8250df; --purple-sub: #6639ba;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --fg: #e6edf3; --muted: #9198a1;
+        --neutral-bg: #161b22; --neutral-bd: #30363d;
+        --blue-bg: #0c2d6b; --blue-bd: #388bfd; --blue-fg: #79c0ff; --blue-sub: #a5d6ff;
+        --orange-bg: #3d1e00; --orange-bd: #f0883e; --orange-fg: #ffa657; --orange-sub: #ffd8a8;
+        --purple-bg: #2a1a4a; --purple-bd: #a371f7; --purple-fg: #d2a8ff; --purple-sub: #e2c5ff;
+      }
+    }
+    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }
+    .ttl { font-size: 14px; font-weight: 600; }
+    .sub { font-size: 10px; font-weight: 400; }
+    .lv { font-size: 9.5px; font-weight: 600; }
+    .h { font-size: 11px; font-weight: 600; }
+    .m { font-size: 9px; font-weight: 400; }
+    .s { font-size: 8.5px; font-weight: 400; }
+  </style>
+
+  <text class="ttl" x="20" y="24" fill="var(--fg)">同一个问题，面试官会往下压四层</text>
+  <text class="sub" x="20" y="42" fill="var(--muted)">前两层证明「读过」，后两层才证明「做过架构」——第七章起补的就是 L3 / L4</text>
+
+  <!-- L1 -->
+  <rect x="18" y="196" width="150" height="74" rx="8" fill="var(--neutral-bg)" stroke="var(--neutral-bd)" stroke-width="0.5"/>
+  <text class="lv" x="30" y="214" fill="var(--muted)">L1 · 是什么</text>
+  <text class="h" x="30" y="232" fill="var(--fg)">机制说清</text>
+  <text class="m" x="30" y="250" fill="var(--muted)">「它怎么做的？」</text>
+  <text class="s" x="30" y="263" fill="var(--muted)">本册第三～五章</text>
+
+  <!-- L2 -->
+  <rect x="186" y="150" width="150" height="74" rx="8" fill="var(--blue-bg)" stroke="var(--blue-bd)" stroke-width="0.5"/>
+  <text class="lv" x="198" y="168" fill="var(--blue-fg)">L2 · 为什么</text>
+  <text class="h" x="198" y="186" fill="var(--blue-fg)">取舍与被否方案</text>
+  <text class="m" x="198" y="204" fill="var(--blue-sub)">「为什么不用 X？」</text>
+  <text class="s" x="198" y="217" fill="var(--blue-sub)">本册各章「取舍」节</text>
+
+  <!-- L3 -->
+  <rect x="354" y="104" width="150" height="74" rx="8" fill="var(--orange-bg)" stroke="var(--orange-bd)" stroke-width="0.5"/>
+  <text class="lv" x="366" y="122" fill="var(--orange-fg)">L3 · 什么时候坏</text>
+  <text class="h" x="366" y="140" fill="var(--orange-fg)">边界 · 失败 · 对抗</text>
+  <text class="m" x="366" y="158" fill="var(--orange-sub)">「什么输入/配置让它失效？」</text>
+  <text class="s" x="366" y="171" fill="var(--orange-sub)">本册第七、八章</text>
+
+  <!-- L4 -->
+  <rect x="522" y="58" width="142" height="74" rx="8" fill="var(--purple-bg)" stroke="var(--purple-bd)" stroke-width="0.5"/>
+  <text class="lv" x="534" y="76" fill="var(--purple-fg)">L4 · 翻十倍 / 重做</text>
+  <text class="h" x="534" y="94" fill="var(--purple-fg)">规模推演 · 演进</text>
+  <text class="m" x="534" y="112" fill="var(--purple-sub)">「1000 会话会怎样？</text>
+  <text class="m" x="534" y="124" fill="var(--purple-sub)">重做你改哪？」</text>
+  <text class="s" x="534" y="137" fill="var(--purple-sub)">第九、十章</text>
+
+  <!-- 阶梯线 -->
+  <line x1="18" y1="276" x2="664" y2="276" stroke="var(--muted)" stroke-width="1"/>
+  <line x1="60" y1="270" x2="60" y2="282" stroke="var(--muted)" stroke-width="1"/>
+  <line x1="228" y1="270" x2="228" y2="282" stroke="var(--muted)" stroke-width="1"/>
+  <line x1="396" y1="270" x2="396" y2="282" stroke="var(--muted)" stroke-width="1"/>
+  <line x1="564" y1="270" x2="564" y2="282" stroke="var(--muted)" stroke-width="1"/>
+
+  <text class="s" x="18" y="294" fill="var(--muted)">能被追问到 L3 还答得稳，是高级开发；能主动把话题带到 L3/L4，才是架构师候选人。</text>
+</svg>

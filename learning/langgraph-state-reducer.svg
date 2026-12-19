@@ -1,0 +1,73 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="680" viewBox="0 0 680 268" role="img" aria-label="LangGraph 的 state 合并：每个 key 是一个 channel，由 reducer 决定并行写入如何合并">
+  <title>LangGraph 的状态合并：channel + reducer</title>
+  <desc>当前 State 有 messages、count、scratch 三个 channel。并行节点 B 和 C 分别返回部分更新；messages 用 add_messages 追加，count 用默认的后写覆盖，scratch 用 Overwrite 直接替换。合并后的结果是 messages=[m0,m1,m2]、count=3、scratch 被替换。</desc>
+  <style>
+    :root {
+      --fg: #1f2328; --muted: #59636e;
+      --neutral-bg: #f6f8fa; --neutral-bd: #d0d7de;
+      --purple-bg: #fbefff; --purple-bd: #c297ff; --purple-fg: #8250df; --purple-sub: #6639ba;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --fg: #e6edf3; --muted: #9198a1;
+        --neutral-bg: #161b22; --neutral-bd: #30363d;
+        --purple-bg: #2a1a4a; --purple-bd: #a371f7; --purple-fg: #d2a8ff; --purple-sub: #e2c5ff;
+      }
+    }
+    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }
+    .ttl { font-size: 14px; font-weight: 600; }
+    .sub { font-size: 10px; font-weight: 400; }
+    .h { font-size: 10.5px; font-weight: 600; }
+    .m { font-size: 9.5px; font-weight: 400; }
+    .s { font-size: 9px; font-weight: 400; }
+    .arr { fill: none; stroke: var(--muted); stroke-width: 1.4; marker-end: url(#ah); }
+  </style>
+  <defs>
+    <marker id="ah" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M2 1L8 5L2 9" fill="none" stroke="var(--muted)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+    </marker>
+  </defs>
+
+  <text class="ttl" x="20" y="24" fill="var(--fg)">state 的每个 key 是一个 channel，合并规则由 reducer 决定</text>
+  <text class="sub" x="20" y="42" fill="var(--muted)">节点只返回「部分更新」；reducer(left = 当前值, right = 节点更新) 决定怎么合并进去</text>
+
+  <!-- 当前 State -->
+  <rect x="14" y="62" width="232" height="134" rx="8" fill="var(--neutral-bg)" stroke="var(--neutral-bd)" stroke-width="0.5"/>
+  <text class="h" x="26" y="82" fill="var(--fg)">当前 State</text>
+  <rect x="24" y="92" width="212" height="26" rx="4" fill="var(--neutral-bg)" stroke="var(--neutral-bd)" stroke-width="0.5"/>
+  <text class="m" x="34" y="109" fill="var(--fg)">messages = [m0]</text>
+  <rect x="24" y="124" width="212" height="26" rx="4" fill="var(--neutral-bg)" stroke="var(--neutral-bd)" stroke-width="0.5"/>
+  <text class="m" x="34" y="141" fill="var(--fg)">count = 1</text>
+  <rect x="24" y="156" width="212" height="26" rx="4" fill="var(--neutral-bg)" stroke="var(--neutral-bd)" stroke-width="0.5"/>
+  <text class="m" x="34" y="173" fill="var(--fg)">scratch = "old"</text>
+
+  <!-- 并行节点返回 -->
+  <rect x="276" y="62" width="180" height="42" rx="6" fill="var(--purple-bg)" stroke="var(--purple-bd)" stroke-width="0.5"/>
+  <text class="m" x="286" y="79" fill="var(--purple-fg)">节点 B 返回部分更新：</text>
+  <text class="s" x="286" y="95" fill="var(--purple-sub)">{ messages:[m1], count:5 }</text>
+
+  <rect x="276" y="118" width="180" height="42" rx="6" fill="var(--purple-bg)" stroke="var(--purple-bd)" stroke-width="0.5"/>
+  <text class="m" x="286" y="135" fill="var(--purple-fg)">节点 C 返回部分更新：</text>
+  <text class="s" x="286" y="151" fill="var(--purple-sub)">{ messages:[m2], count:3 }</text>
+
+  <text class="s" x="276" y="180" fill="var(--muted)">left = 当前 State 的值</text>
+  <text class="s" x="276" y="193" fill="var(--muted)">right = 节点返回的部分更新</text>
+
+  <!-- 合并后 -->
+  <rect x="492" y="62" width="174" height="134" rx="8" fill="var(--purple-bg)" stroke="var(--purple-bd)" stroke-width="0.5"/>
+  <text class="h" x="504" y="82" fill="var(--purple-fg)">合并后（next State）</text>
+  <rect x="502" y="92" width="154" height="26" rx="4" fill="var(--neutral-bg)" stroke="var(--neutral-bd)" stroke-width="0.5"/>
+  <text class="m" x="512" y="109" fill="var(--fg)">messages = [m0,m1,m2]</text>
+  <rect x="502" y="124" width="154" height="26" rx="4" fill="var(--neutral-bg)" stroke="var(--neutral-bd)" stroke-width="0.5"/>
+  <text class="m" x="512" y="141" fill="var(--fg)">count = 3（看谁最后写）</text>
+  <rect x="502" y="156" width="154" height="26" rx="4" fill="var(--neutral-bg)" stroke="var(--neutral-bd)" stroke-width="0.5"/>
+  <text class="m" x="512" y="173" fill="var(--fg)">scratch 被 Overwrite 替换</text>
+
+  <path class="arr" d="M456 82 Q 476 96 490 112"/>
+  <path class="arr" d="M456 140 Q 476 128 490 120"/>
+
+  <!-- 底部说明 -->
+  <rect x="14" y="212" width="652" height="44" rx="8" fill="var(--neutral-bg)" stroke="var(--neutral-bd)" stroke-width="0.5"/>
+  <text class="s" x="26" y="230" fill="var(--fg)">messages：用 add_messages（追加 + 按 id 原地更新，HITL 改消息要用它，纯 operator.add 改不了旧消息）</text>
+  <text class="s" x="26" y="247" fill="var(--muted)">count：默认 reducer 后写覆盖，并行顺序不定要慎用 · scratch：Overwrite 绕过 reducer 直接替换 / 清空</text>
+</svg>

@@ -1,0 +1,103 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="680" viewBox="0 0 680 396" role="img" aria-label="把单机 OpenClaw 改成多实例：会话存储、队列与租约外置，按 sessionKey 粘性分片">
+  <title>把单机 OpenClaw 改成多实例：先动哪三样</title>
+  <desc>渠道连接层可水平扩展；按 hash(sessionKey) 粘性路由到固定 shard；每个 Gateway shard 内保持单会话串行；会话存储、队列与锁、沙箱池三样外置共享。语义不变：同一 sessionKey 永远落在同一 shard，仍串行。</desc>
+  <style>
+    :root {
+      --fg: #1f2328; --muted: #59636e;
+      --neutral-bg: #f6f8fa; --neutral-bd: #d0d7de;
+      --blue-bg: #ddf4ff; --blue-bd: #54aeff; --blue-fg: #0969da; --blue-sub: #0550ae;
+      --teal-bg: #d2f7f2; --teal-bd: #39c5cf; --teal-fg: #0f6b6b; --teal-sub: #07595a;
+      --orange-bg: #fff1e5; --orange-bd: #fb8f44; --orange-fg: #bc4c00; --orange-sub: #953800;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --fg: #e6edf3; --muted: #9198a1;
+        --neutral-bg: #161b22; --neutral-bd: #30363d;
+        --blue-bg: #0c2d6b; --blue-bd: #388bfd; --blue-fg: #79c0ff; --blue-sub: #a5d6ff;
+        --teal-bg: #0d3b39; --teal-bd: #2da6a6; --teal-fg: #7ee0d5; --teal-sub: #a5f3ea;
+        --orange-bg: #3d1e00; --orange-bd: #f0883e; --orange-fg: #ffa657; --orange-sub: #ffd8a8;
+      }
+    }
+    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }
+    .ttl { font-size: 14px; font-weight: 600; }
+    .sub { font-size: 10px; font-weight: 400; }
+    .h { font-size: 10.5px; font-weight: 600; }
+    .m { font-size: 9.5px; font-weight: 400; }
+    .s { font-size: 8.5px; font-weight: 400; }
+    .arr { fill: none; stroke: var(--muted); stroke-width: 1.4; marker-end: url(#ah); }
+  </style>
+  <defs>
+    <marker id="ah" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M2 1L8 5L2 9" fill="none" stroke="var(--muted)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+    </marker>
+  </defs>
+
+  <text class="ttl" x="20" y="24" fill="var(--fg)">把单机 OpenClaw 改成多实例：先动哪三样</text>
+  <text class="sub" x="20" y="42" fill="var(--muted)">会话状态外置 · 按 sessionKey 粘性分片 · 队列与租约外置；渠道连接与调度分离，Agent 循环原样不动</text>
+
+  <!-- 渠道连接层 -->
+  <rect x="14" y="58" width="652" height="42" rx="8" fill="var(--neutral-bg)" stroke="var(--neutral-bd)" stroke-width="0.5"/>
+  <text class="h" x="28" y="76" fill="var(--fg)">渠道连接层（可多副本）</text>
+  <text class="s" x="28" y="90" fill="var(--muted)">只负责收 / 发，不持有会话</text>
+  <rect x="236" y="68" width="58" height="22" rx="4" fill="var(--blue-bg)" stroke="var(--blue-bd)" stroke-width="0.5"/>
+  <text class="s" x="265" y="83" text-anchor="middle" fill="var(--blue-fg)">Telegram</text>
+  <rect x="300" y="68" width="58" height="22" rx="4" fill="var(--blue-bg)" stroke="var(--blue-bd)" stroke-width="0.5"/>
+  <text class="s" x="329" y="83" text-anchor="middle" fill="var(--blue-fg)">WebChat</text>
+  <rect x="364" y="68" width="58" height="22" rx="4" fill="var(--blue-bg)" stroke="var(--blue-bd)" stroke-width="0.5"/>
+  <text class="s" x="393" y="83" text-anchor="middle" fill="var(--blue-fg)">Webhook</text>
+  <rect x="428" y="68" width="58" height="22" rx="4" fill="var(--orange-bg)" stroke="var(--orange-bd)" stroke-width="0.5"/>
+  <text class="s" x="457" y="83" text-anchor="middle" fill="var(--orange-fg)">Cron</text>
+  <rect x="492" y="68" width="70" height="22" rx="4" fill="var(--orange-bg)" stroke="var(--orange-bd)" stroke-width="0.5"/>
+  <text class="s" x="527" y="83" text-anchor="middle" fill="var(--orange-fg)">Heartbeat</text>
+
+  <line class="arr" x1="340" y1="100" x2="340" y2="112"/>
+
+  <!-- 粘性路由 -->
+  <rect x="14" y="114" width="652" height="34" rx="8" fill="var(--blue-bg)" stroke="var(--blue-bd)" stroke-width="0.5"/>
+  <text class="m" x="340" y="136" text-anchor="middle" fill="var(--blue-fg)">粘性路由：shard = hash(sessionKey) % N → 同一个 key 永远进同一个 shard</text>
+
+  <line class="arr" x1="110" y1="148" x2="110" y2="164"/>
+  <line class="arr" x1="340" y1="148" x2="340" y2="164"/>
+  <line class="arr" x1="570" y1="148" x2="570" y2="164"/>
+
+  <!-- 三个 shard -->
+  <rect x="22" y="166" width="196" height="74" rx="8" fill="var(--neutral-bg)" stroke="var(--neutral-bd)" stroke-width="0.5"/>
+  <text class="h" x="34" y="186" fill="var(--fg)">Gateway shard 1</text>
+  <text class="m" x="34" y="204" fill="var(--muted)">管一部分 sessionKey</text>
+  <text class="s" x="34" y="220" fill="var(--muted)">lane：同会话串行 · 跨会话并行</text>
+  <text class="s" x="34" y="233" fill="var(--muted)">Agent loop + 三层闸门原样保留</text>
+
+  <rect x="242" y="166" width="196" height="74" rx="8" fill="var(--neutral-bg)" stroke="var(--neutral-bd)" stroke-width="0.5"/>
+  <text class="h" x="254" y="186" fill="var(--fg)">Gateway shard 2</text>
+  <text class="m" x="254" y="204" fill="var(--muted)">管一部分 sessionKey</text>
+  <text class="s" x="254" y="220" fill="var(--muted)">lane：同会话串行 · 跨会话并行</text>
+  <text class="s" x="254" y="233" fill="var(--muted)">可独立发布、独立重启</text>
+
+  <rect x="462" y="166" width="196" height="74" rx="8" fill="var(--neutral-bg)" stroke="var(--neutral-bd)" stroke-width="0.5"/>
+  <text class="h" x="474" y="186" fill="var(--fg)">Gateway shard N</text>
+  <text class="m" x="474" y="204" fill="var(--muted)">管剩余 sessionKey</text>
+  <text class="s" x="474" y="220" fill="var(--muted)">新增机器 = 扩 shard，不是复制状态</text>
+  <text class="s" x="474" y="233" fill="var(--muted)">扩缩容需要迁移分片与租约</text>
+
+  <line class="arr" x1="120" y1="240" x2="120" y2="262"/>
+  <line class="arr" x1="340" y1="240" x2="340" y2="262"/>
+  <line class="arr" x1="560" y1="240" x2="560" y2="262"/>
+
+  <!-- 共享层 -->
+  <rect x="14" y="264" width="652" height="96" rx="8" fill="var(--teal-bg)" stroke="var(--teal-bd)" stroke-width="0.5"/>
+  <text class="h" x="28" y="284" fill="var(--teal-fg)">共享层（外置的三样）</text>
+  <rect x="24" y="292" width="202" height="58" rx="6" fill="var(--neutral-bg)" stroke="var(--teal-bd)" stroke-width="0.5"/>
+  <text class="m" x="34" y="310" fill="var(--teal-fg)">① 会话存储</text>
+  <text class="s" x="34" y="325" fill="var(--teal-sub)">sessions + JSONL → DB / 对象存储</text>
+  <text class="s" x="34" y="339" fill="var(--teal-sub)">每 sessionKey 单写者租约（lease）</text>
+  <rect x="234" y="292" width="202" height="58" rx="6" fill="var(--neutral-bg)" stroke="var(--teal-bd)" stroke-width="0.5"/>
+  <text class="m" x="244" y="310" fill="var(--teal-fg)">② 队列与锁</text>
+  <text class="s" x="244" y="325" fill="var(--teal-sub)">同 key 单租约；跨 key 并行</text>
+  <text class="s" x="244" y="339" fill="var(--teal-sub)">shard 挂了，租约过期后被接管</text>
+  <rect x="444" y="292" width="212" height="58" rx="6" fill="var(--neutral-bg)" stroke="var(--teal-bd)" stroke-width="0.5"/>
+  <text class="m" x="454" y="310" fill="var(--teal-fg)">③ 沙箱池</text>
+  <text class="s" x="454" y="325" fill="var(--teal-sub)">Docker 容器池 / 按需创建</text>
+  <text class="s" x="454" y="339" fill="var(--teal-sub)">隔离级别不变：mode × scope</text>
+
+  <text class="s" x="14" y="380" fill="var(--muted)">不变的是语义：同一 sessionKey 只落一个 shard → 仍然串行；变的只是「会话、队列、沙箱」从进程内与本地文件搬到共享层。</text>
+</svg>

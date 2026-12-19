@@ -1,0 +1,69 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="680" viewBox="0 0 680 248" role="img" aria-label="一条因果链怎么读：需求、功能要求与硬约束、设计、违反后果，以 OpenClaw 随时从任意渠道找到它为例">
+  <title>一条因果链怎么读：需求 → 功能要求 + 硬约束 → 设计 → 后果</title>
+  <desc>横向三步：需求「随时从任意渠道找到它」；中间格把功能要求（接多个渠道）与硬约束（会话、记忆、权限只有一份）叠在一起；右边是设计「单内核 Gateway」。下方红条写违反硬约束的后果：每渠道各一个 bot，跨平台失忆、权限审计无法统一。</desc>
+  <style>
+    :root {
+      --fg: #1f2328; --muted: #59636e;
+      --neutral-bg: #f6f8fa; --neutral-bd: #d0d7de;
+      --green-bg: #dafbe1; --green-bd: #4ac26b; --green-fg: #1a7f37; --green-sub: #116329;
+      --blue-bg: #ddf4ff; --blue-bd: #54aeff; --blue-fg: #0969da; --blue-sub: #0550ae;
+      --orange-bg: #fff1e5; --orange-bd: #fb8f44; --orange-fg: #bc4c00; --orange-sub: #953800;
+      --red-bg: #ffebe9; --red-bd: #ff8182; --red-fg: #cf222e; --red-sub: #a40e26;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --fg: #e6edf3; --muted: #9198a1;
+        --neutral-bg: #161b22; --neutral-bd: #30363d;
+        --green-bg: #12261a; --green-bd: #3fb950; --green-fg: #7ee787; --green-sub: #aff5b4;
+        --blue-bg: #0c2d6b; --blue-bd: #388bfd; --blue-fg: #79c0ff; --blue-sub: #a5d6ff;
+        --orange-bg: #3d1e00; --orange-bd: #f0883e; --orange-fg: #ffa657; --orange-sub: #ffd8a8;
+        --red-bg: #4d0f13; --red-bd: #f85149; --red-fg: #ff7b72; --red-sub: #ffa198;
+      }
+    }
+    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }
+    .ttl { font-size: 14px; font-weight: 600; }
+    .sub { font-size: 10px; font-weight: 400; }
+    .h { font-size: 10.5px; font-weight: 600; }
+    .m { font-size: 9.5px; font-weight: 400; }
+    .s { font-size: 8.5px; font-weight: 400; }
+    .stg { font-size: 9px; font-weight: 600; }
+  </style>
+
+  <text class="ttl" x="20" y="24" fill="var(--fg)">一条因果链怎么读：需求 → 功能要求 + 硬约束 → 设计 → 后果</text>
+  <text class="sub" x="20" y="42" fill="var(--muted)">例：OpenClaw 1.3 表第 1 行。设计不是拍脑袋，是夹在「要做什么」和「不能违反什么」之间被逼出来的</text>
+
+  <text class="stg" x="20" y="64" fill="var(--muted)">① 需求（要什么）</text>
+  <text class="stg" x="200" y="64" fill="var(--muted)">② 功能要求 + 硬约束（夹缝）</text>
+  <text class="stg" x="450" y="64" fill="var(--muted)">③ 设计（怎么做）</text>
+
+  <rect x="20" y="72" width="150" height="88" rx="8" fill="var(--blue-bg)" stroke="var(--blue-bd)" stroke-width="0.5"/>
+  <text class="h" x="95" y="104" fill="var(--blue-fg)" text-anchor="middle">随时从任意渠道</text>
+  <text class="h" x="95" y="118" fill="var(--blue-fg)" text-anchor="middle">找到它</text>
+  <text class="s" x="95" y="140" fill="var(--blue-sub)" text-anchor="middle">用户 / 场景层面</text>
+
+  <rect x="200" y="72" width="220" height="88" rx="8" fill="var(--neutral-bg)" stroke="var(--neutral-bd)" stroke-width="0.5"/>
+  <rect x="208" y="80" width="204" height="34" rx="5" fill="var(--orange-bg)" stroke="var(--orange-bd)" stroke-width="0.5"/>
+  <text class="s" x="216" y="94" fill="var(--orange-fg)">功能要求：接多个渠道</text>
+  <text class="s" x="216" y="106" fill="var(--orange-sub)">Telegram / Slack / 微信 / Webhook…</text>
+  <rect x="208" y="118" width="204" height="34" rx="5" fill="var(--red-bg)" stroke="var(--red-bd)" stroke-width="0.5"/>
+  <text class="s" x="216" y="132" fill="var(--red-fg)">硬约束：会话·记忆·权限只有一份</text>
+  <text class="s" x="216" y="144" fill="var(--red-sub)">不能每个渠道各存一份</text>
+
+  <rect x="450" y="72" width="210" height="88" rx="8" fill="var(--green-bg)" stroke="var(--green-bd)" stroke-width="0.5"/>
+  <text class="h" x="465" y="100" fill="var(--green-fg)">单内核 Gateway</text>
+  <text class="m" x="465" y="118" fill="var(--green-sub)">入站 → 路由 → 会话</text>
+  <text class="s" x="465" y="136" fill="var(--green-sub)">所有渠道共用一份状态与审计</text>
+
+  <polygon points="182,116 170,110 170,122" fill="var(--muted)"/>
+  <line x1="168" y1="116" x2="174" y2="116" stroke="var(--muted)" stroke-width="1"/>
+  <polygon points="432,116 420,110 420,122" fill="var(--muted)"/>
+  <line x1="418" y1="116" x2="424" y2="116" stroke="var(--muted)" stroke-width="1"/>
+
+  <line x1="310" y1="160" x2="310" y2="180" stroke="var(--red-bd)" stroke-width="1" stroke-dasharray="3 2"/>
+  <polygon points="310,184 305,176 315,176" fill="var(--red-bd)"/>
+  <text class="s" x="318" y="176" fill="var(--red-fg)">违反硬约束的后果</text>
+
+  <rect x="20" y="186" width="640" height="46" rx="8" fill="var(--red-bg)" stroke="var(--red-bd)" stroke-width="0.5"/>
+  <text class="m" x="32" y="206" fill="var(--fg)">不这么做：每个渠道各起一个 bot、各存各的历史 → 同一个人跨平台就失忆；权限与审计也没法统一管。</text>
+  <text class="s" x="32" y="222" fill="var(--red-sub)">读完这张图，再看 1.3 三张表的四栏：想考你的是「为什么非这样不可」，不是背设计名字。</text>
+</svg>

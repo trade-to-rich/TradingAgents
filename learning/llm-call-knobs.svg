@@ -1,0 +1,85 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="680" viewBox="0 0 680 392" role="img" aria-label="一次模型调用的前缀布局与缓存：tools、system、索引、历史按顺序组成前缀，缓存断点之后只追加则命中，压缩改写历史则整段失效">
+  <title>模型调用的前缀布局：缓存命中区、追加区与压缩带来的重写</title>
+  <desc>上方横条是上下文前缀：tools、system、记忆/技能索引、历史 messages 依次排列，最后是本轮新输入，断点在历史与新输入之间。下方两栏对比：正常一轮只追加尾部，前缀按 0.1 倍读、新尾部按 1.25 倍写；压缩之后旧消息换成摘要，断点之后的缓存整段失效，改写段要按 1.25 倍重写。</desc>
+  <style>
+    :root {
+      --fg: #1f2328; --muted: #59636e;
+      --neutral-bg: #f6f8fa; --neutral-bd: #d0d7de;
+      --green-bg: #dafbe1; --green-bd: #4ac26b; --green-fg: #1a7f37; --green-sub: #116329;
+      --blue-bg: #ddf4ff; --blue-bd: #54aeff; --blue-fg: #0969da; --blue-sub: #0550ae;
+      --purple-bg: #fbefff; --purple-bd: #c297ff; --purple-fg: #8250df; --purple-sub: #6639ba;
+      --orange-bg: #fff1e5; --orange-bd: #fb8f44; --orange-fg: #bc4c00; --orange-sub: #953800;
+      --red-bg: #ffebe9; --red-bd: #ff8182; --red-fg: #cf222e; --red-sub: #a40e26;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --fg: #e6edf3; --muted: #9198a1;
+        --neutral-bg: #161b22; --neutral-bd: #30363d;
+        --green-bg: #12261a; --green-bd: #3fb950; --green-fg: #7ee787; --green-sub: #aff5b4;
+        --blue-bg: #0c2d6b; --blue-bd: #388bfd; --blue-fg: #79c0ff; --blue-sub: #a5d6ff;
+        --purple-bg: #2a1a4a; --purple-bd: #a371f7; --purple-fg: #d2a8ff; --purple-sub: #e2c5ff;
+        --orange-bg: #3d1e00; --orange-bd: #f0883e; --orange-fg: #ffa657; --orange-sub: #ffd8a8;
+        --red-bg: #4d0f13; --red-bd: #f85149; --red-fg: #ff7b72; --red-sub: #ffa198;
+      }
+    }
+    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }
+    .ttl { font-size: 14px; font-weight: 600; }
+    .sub { font-size: 10px; font-weight: 400; }
+    .h { font-size: 10.5px; font-weight: 600; }
+    .m { font-size: 9.5px; font-weight: 400; }
+    .s { font-size: 8.5px; font-weight: 400; }
+  </style>
+
+  <text class="ttl" x="20" y="24" fill="var(--fg)">模型调用的前缀布局：命中区、追加区、被压缩改写的段</text>
+  <text class="sub" x="20" y="42" fill="var(--muted)">系统提示、工具、压缩、缓存不是四件事：它们共用同一条前缀，改哪儿决定哪段缓存作废</text>
+
+  <!-- 前缀结构条 -->
+  <text class="s" x="600" y="57" fill="var(--red-fg)" text-anchor="middle">缓存断点</text>
+  <line x1="600" y1="62" x2="600" y2="114" stroke="var(--red-bd)" stroke-width="1" stroke-dasharray="3 2"/>
+
+  <rect x="20" y="68" width="110" height="42" rx="4" fill="var(--blue-bg)" stroke="var(--blue-bd)" stroke-width="0.5"/>
+  <text class="h" x="75" y="86" fill="var(--blue-fg)" text-anchor="middle">tools</text>
+  <text class="s" x="75" y="100" fill="var(--blue-sub)" text-anchor="middle">全量带，计入 token</text>
+
+  <rect x="132" y="68" width="148" height="42" rx="4" fill="var(--purple-bg)" stroke="var(--purple-bd)" stroke-width="0.5"/>
+  <text class="h" x="206" y="86" fill="var(--purple-fg)" text-anchor="middle">system</text>
+  <text class="s" x="206" y="100" fill="var(--purple-sub)" text-anchor="middle">别放时间戳 / 会话 id</text>
+
+  <rect x="282" y="68" width="126" height="42" rx="4" fill="var(--orange-bg)" stroke="var(--orange-bd)" stroke-width="0.5"/>
+  <text class="h" x="345" y="86" fill="var(--orange-fg)" text-anchor="middle">记忆 · 技能索引</text>
+  <text class="s" x="345" y="100" fill="var(--orange-sub)" text-anchor="middle">一行/条，按需读全文</text>
+
+  <rect x="410" y="68" width="190" height="42" rx="4" fill="var(--green-bg)" stroke="var(--green-bd)" stroke-width="0.5"/>
+  <text class="h" x="505" y="86" fill="var(--green-fg)" text-anchor="middle">历史 messages（已缓存）</text>
+  <text class="s" x="505" y="100" fill="var(--green-sub)" text-anchor="middle">占大头，命中时 0.1×</text>
+
+  <rect x="602" y="68" width="58" height="42" rx="4" fill="var(--neutral-bg)" stroke="var(--neutral-bd)" stroke-width="0.5" stroke-dasharray="3 2"/>
+  <text class="h" x="631" y="86" fill="var(--fg)" text-anchor="middle">新输入</text>
+  <text class="s" x="631" y="100" fill="var(--muted)" text-anchor="middle">1×</text>
+
+  <text class="m" x="20" y="128" fill="var(--fg)">前缀顺序固定：tools → system → messages。改 tools，整条作废；改 system，system 之后作废；只追加 messages，前缀仍命中。</text>
+  <text class="s" x="20" y="143" fill="var(--muted)">断点最多 4 个 · 最小可缓存 512–4096 token（视模型）· TTL 默认 5 分钟（命中续期）/ 可选 1 小时 · 读 0.1× · 写 1.25×（5 分钟）/ 2×（1 小时）</text>
+
+  <!-- 正常一轮 -->
+  <rect x="20" y="154" width="640" height="96" rx="8" fill="var(--green-bg)" stroke="var(--green-bd)" stroke-width="0.5"/>
+  <text class="h" x="32" y="174" fill="var(--green-fg)">① 正常的一轮：只往尾部追加 → 前缀不变，命中缓存</text>
+  <rect x="32" y="184" width="438" height="30" rx="4" fill="var(--neutral-bg)" stroke="var(--green-bd)" stroke-width="0.5"/>
+  <text class="m" x="251" y="203" fill="var(--green-fg)" text-anchor="middle">前缀：命中缓存 · 读 0.1×</text>
+  <rect x="470" y="184" width="130" height="30" rx="4" fill="var(--neutral-bg)" stroke="var(--orange-bd)" stroke-width="0.5"/>
+  <text class="m" x="535" y="203" fill="var(--orange-fg)" text-anchor="middle">尾部新增 · 写 1.25×</text>
+  <text class="m" x="32" y="230" fill="var(--fg)">算账（推演）：前缀 10k + 尾部 1k → 10k×0.1 + 1k×1.25 + 1k×1.0 ≈ 3.25k 等效 token；完全不用缓存是 11k。</text>
+  <text class="s" x="32" y="244" fill="var(--green-sub)">多轮对话的省钱主力：前缀只读不写，尾部每轮写一次，下一轮它就成了可复用的前缀</text>
+
+  <!-- 压缩之后 -->
+  <rect x="20" y="260" width="640" height="122" rx="8" fill="var(--red-bg)" stroke="var(--red-bd)" stroke-width="0.5"/>
+  <text class="h" x="32" y="280" fill="var(--red-fg)">② 压缩之后：旧消息被换成摘要 → 断点之后的缓存整段失效</text>
+  <rect x="32" y="290" width="248" height="30" rx="4" fill="var(--neutral-bg)" stroke="var(--blue-bd)" stroke-width="0.5"/>
+  <text class="m" x="156" y="309" fill="var(--blue-fg)" text-anchor="middle">tools · system · 索引（未变）</text>
+  <rect x="280" y="290" width="240" height="30" rx="4" fill="var(--neutral-bg)" stroke="var(--red-bd)" stroke-width="0.5"/>
+  <text class="m" x="400" y="309" fill="var(--red-fg)" text-anchor="middle">历史 → 摘要：整段重写 1.25×</text>
+  <rect x="520" y="290" width="100" height="30" rx="4" fill="var(--neutral-bg)" stroke="var(--orange-bd)" stroke-width="0.5"/>
+  <text class="m" x="570" y="309" fill="var(--orange-fg)" text-anchor="middle">后续 1×</text>
+  <text class="m" x="32" y="338" fill="var(--fg)">压缩省的是「以后每轮少读」，代价是「这一轮把改写的段按 1.25× 重写一遍」：压完还要跑 ≥2 轮就摊回来，压完就结束等于白付。</text>
+  <text class="m" x="32" y="354" fill="var(--fg)">所以 OpenClaw 的「空闲摘要」（会话够长、缓存还热时提前压）不是顺手做的：它把压缩挪到「后面还有轮次」的位置。</text>
+  <text class="s" x="32" y="370" fill="var(--red-sub)">另一个坑：一轮里新增 ≥20 个块，20 个块的回看窗口可能找不到断点 → 同样 miss；system 里放时间戳 / 会话 id 会让每一轮都 miss。</text>
+</svg>
