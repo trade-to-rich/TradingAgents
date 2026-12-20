@@ -124,6 +124,94 @@ for step in range(max_steps):                  # 硬上限：防死循环的最�
 <li>第 8–12 行：<strong>边界</strong>。工具不是调了就执行，中间要过权限、沙箱、审批；被拒也要作为观察回填。</li>
 </ul>
 <p>循环本身一百行就够，生产系统的大部分代码都花在补这四个接口上。后面三家的差别，就是它们把哪几个接口做厚了。</p>
+<p><strong>面试视角：真让你手写一个最小循环，评分点在哪</strong></p>
+<p>面试官看的是<strong>循环的每一行在真实环境里会怎么坏</strong>，并不看 <code>while</code> 写得对不对。新手版通常是：</p>
+<pre><code class="language-python">while True:
+    resp = llm(messages, tools)
+    if not resp.tool_calls: break
+    for c in resp.tool_calls: messages.append(execute(c))
+</code></pre>
+<p>这段能跑 demo，但被问「模型一直调工具怎么办」「工具报错呢」「同时调两个工具呢」就露馅。及格版是在它上面补四样东西：</p>
+<pre><code class="language-python">messages = [{&quot;role&quot;: &quot;user&quot;, &quot;content&quot;: user_input}]
+for step in range(MAX_STEPS):                       # ① 硬上限
+    ctx = trim_to_budget(messages, BUDGET)          # ② 每轮重新装上下文
+    resp = llm(ctx, tools=tool_schemas)             #    模型调用可重试 / 降级
+    messages.append(resp.message)                   # ③ 先回填 assistant 消息（终结也写进历史）
+    if not resp.tool_calls:                         # ④ 自然终止
+        return resp.text
+    for call in resp.tool_calls:                    # ⑤ 并行调用必须逐个回填
+        try:
+            args = json.loads(call.arguments)       # ⑥ 参数坏了是观察，不是异常
+            out = run_tool(call.name, args)         #    工具层做权限 / 沙箱
+            content = truncate(out)                 #    大结果截断或外置指针
+        except Exception as e:
+            content = f&quot;ERROR: {type(e).__name__}: {e}&quot;
+        messages.append({&quot;role&quot;: &quot;tool&quot;, &quot;tool_call_id&quot;: call.id, &quot;content&quot;: content})
+raise MaxStepsExceeded(step)                        # 超上限显式失败，不静默
+</code></pre>
+<p>注意 ③④ 的顺序：<strong>先把 assistant 消息写进 state，再判断是否终止</strong>。这样终止分支留下的历史也是完整的（最后一条是助手回复），落盘或下一轮不会丢；而且「写状态」只有一条路径。顺序反过来也能跑，但终止那次回复就不在 messages 里了。协议上唯一硬要求是：assistant 的 <code>tool_calls</code> 消息必须排在对应 <code>tool</code> 结果之前。</p>
+<table>
+<thead>
+<tr>
+<th>档</th>
+<th>评分点</th>
+<th>面试官怎么问出来</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>必答</td>
+<td><strong>终止双保险</strong>：模型无 <code>tool_calls</code> 是正常停；<code>MAX_STEPS</code> 是代码兜底——不能把「该不该继续」全交给模型</td>
+<td>「模型死循环怎么办」</td>
+</tr>
+<tr>
+<td>必答</td>
+<td><strong>回填要成对</strong>：assistant 的 <code>tool_calls</code> 消息必须先追加，每个 call 对应一条 <code>tool</code> 消息且带 <code>tool_call_id</code>（少一条下一轮 API 直接报错）</td>
+<td>「多个工具结果怎么放回上下文」</td>
+</tr>
+<tr>
+<td>必答</td>
+<td><strong>出错是观察不是崩溃</strong>：JSON 解析失败、schema 不对、超时、抛异常，统一转成错误文本回给模型，让它重试或换路</td>
+<td>「工具挂了怎么办」</td>
+</tr>
+<tr>
+<td>必答</td>
+<td><strong>状态是显式列表</strong>：messages 是数据结构，不是拼 prompt 字符串；每轮只传模型该看的，不是把历史永远全塞</td>
+<td>「上下文爆了怎么办」</td>
+</tr>
+<tr>
+<td>加分</td>
+<td>大结果截断 / 外置 + 指针；token 计数与预算；每步 trace；权限 / 审批在工具层；工具结果当不可信输入</td>
+<td>—</td>
+</tr>
+<tr>
+<td>直接扣分</td>
+<td><code>while True</code> 无上限；只回填结果不回填 assistant 调用；丢 <code>tool_call_id</code>；工具异常直接 raise；控制流写进 system prompt；没有任何日志</td>
+<td>—</td>
+</tr>
+</tbody></table>
+<p><strong>六个追问，提前备好</strong>：</p>
+<ol>
+<li><strong>一次调了两个工具，一个失败一个成功？</strong> → 两条都回（按 <code>tool_call_id</code> 对应，不能只回失败那条）：协议上 assistant 的每个 <code>tool_use</code> 都必须在紧接着的 <code>tool_result</code> 里得到应答，少一条 API 直接报错；语义上成功那条也要回，否则模型不知道它成了、下一轮可能重复调它，非幂等动作（发消息、扣款）会做两次。回完之后模型看到「一个成、一个败」，它自己决定只重试失败的那个——<strong>「只重试一个」是模型的决策，「两条都回」是协议与正确性的要求，不是一回事</strong>。失败那条写错误文本（Anthropic 是 <code>tool_result</code> 带 <code>is_error: true</code>）。</li>
+<li><strong>工具输出 5MB 怎么办？</strong> → <strong>截断由代码在回填前做</strong>（<code>truncate(out)</code> / 工具层），模型从头到尾没看到那 5MB：保留头尾各 N 字符，全文落盘/库，回填给「存在哪 + 共多少行 + 怎么查」的指针 + 摘要；或让工具支持分页/过滤。5MB 约上百万 token，直接进上下文会超窗或烧钱，所以这一步只能是确定性代码，不是模型自觉少看。</li>
+<li><strong>怎么防死循环烧钱？</strong> → <code>MAX_STEPS</code> + 单次 token 预算 + 步内超时 + 重复调用检测（同工具同参数连续 N 次）。</li>
+<li><strong>怎么测这个循环？</strong> → 脚本化假模型（按序列返回固定 tool_calls / 文本）注入，断言：上限会触发、错误被回填、消息成对完整。</li>
+<li><strong>流式参数怎么拼？</strong> → 流式响应里，工具调用的参数不是一次给全，而是<strong>被切成若干片、随 SSE 分片一段段到达</strong>；每个分片带着 <code>index</code> 说明它属于第几个工具调用。做法是按 <code>index</code> 攒：<code>id</code> / <code>name</code> 首次出现时记下，<code>arguments</code> 字符串逐片拼接；直到收到 <code>finish_reason=tool_calls</code>（Anthropic 是 <code>content_block_stop</code>）才算拼完，这时才 <code>json.loads</code> 并执行。中途任何一片都是残缺 JSON（如 <code>{&quot;ci</code>），提前解析必然失败；多个并行调用同时流回时不分 <code>index</code> 会把参数拼串。</li>
+</ol>
+<pre><code class="language-python">calls = {}                                    # index -&gt; {id, name, args}
+async for chunk in llm_stream(ctx, tools=tool_schemas):
+    for d in chunk.tool_call_deltas:          # 每个分片带 index
+        c = calls.setdefault(d.index, {&quot;id&quot;: None, &quot;name&quot;: &quot;&quot;, &quot;args&quot;: &quot;&quot;})
+        if d.id:    c[&quot;id&quot;] = d.id
+        if d.name:  c[&quot;name&quot;] += d.name       # 名字也可能分片
+        if d.arguments: c[&quot;args&quot;] += d.arguments
+    if chunk.finish_reason: break             # tool_calls → 全部拼完
+for c in calls.values():
+    args = json.loads(c[&quot;args&quot;])              # 拼完才解析、才执行
+</code></pre>
+<ol start="6">
+<li><strong>为什么不把「最多调 5 次工具」写进 prompt？</strong> → 模型可能不遵守；硬上限必须是代码里的数字。</li>
+</ol>
+<p>一句话：<strong>面试要的最小循环 = 状态、上限、上下文、错误回填，两两不缺</strong>；能主动说出「什么情况会坏、我在哪兜底」，就比只写出 demo 的人高一档。</p>
 <h3 id="sec-4">1.2 骨架的五个部位：循环伸出去的五个接口</h3>
 <p>1.1 的代码是一个「单步视角」：四个接口都在一步之内。把视野拉到整个会话与流程，循环实际伸出去的是<strong>五个接口（五个部位）</strong>——生产系统的代码全堆在这五段上：</p>
 <table>
@@ -193,6 +281,35 @@ for step in range(max_steps):                  # 硬上限：防死循环的最�
 <li><strong>合成一个会怎样</strong>：分支、并行汇合、人工暂停、断点续跑全写进 while，每加一种流程就多一层 if；跨任务、跨角色的恢复也做不了。所以流程一复杂，编排会被<strong>抽出去变成数据</strong>（图 / 状态机）——这就是 ⑤ 独立存在的原因。</li>
 </ul>
 <p>一句话：<strong>② 回答「这一个活怎么一步步做完」，⑤ 回答「多个步骤 / 角色 / 任务怎么排、停了怎么接上」</strong>；③ 是两者共用的账本，④ 是两者都要过的闸。</p>
+<p><strong>⑤ 为什么叫「编排与恢复」，这两件事是一回事吗？</strong> 不是。编排回答「流程怎么走」，恢复回答「走了一半断了怎么办」；把它们并成一格，是因为它们共用同一条边界：</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>编排</th>
+<th>恢复</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>问题</td>
+<td>下一步谁跑、分支走哪、并行怎么汇、人插在哪、委派给谁</td>
+<td>进度存在哪、崩了从哪起、等人回来怎么接、重跑会不会重复副作用</td>
+</tr>
+<tr>
+<td>粒度靠什么定义</td>
+<td>节点 / 边 / 超步</td>
+<td><strong>同一个</strong>节点 / 超步边界（编排切出边界，恢复把边界当存档点）</td>
+</tr>
+<tr>
+<td>没有对方会怎样</td>
+<td>没有恢复的编排：一个脚本式流程也能跑，只是断了从头来</td>
+<td>没有编排的恢复：只剩 ③ 的日志/快照（OpenHands 就是「单循环 + 每步落盘」，没有图也能恢复）</td>
+</tr>
+</tbody></table>
+<ul>
+<li><strong>为什么放同一格</strong>：在 LangGraph 这类系统里，两者是同一套执行模型的产物——Pregel 超步既是并行调度的同步点，也是 checkpoint 的落盘点；<code>interrupt</code> 既是编排原语（流程暂停），也离不开恢复（<code>Command(resume)</code> 从 checkpoint 继续）。<strong>编排定义「在哪断」，恢复定义「从哪起」。</strong></li>
+<li><strong>什么时候可以分开看</strong>：OpenHands 没有图，恢复靠每条事件追加（③ 的账本）；LangGraph 有图，恢复靠超步 checkpoint。读一家时，先看它有没有真正的「编排」（图 / 委派），再把恢复归到对应的落盘单位上——单循环的恢复单位是 step，图编排的恢复单位是超步。</li>
+</ul>
 <p><strong>① 入口与会话，也算一个部位？—— 对话「分开」不是白送的</strong></p>
 <p>在「一个进程只跑一次对话」的程序里，会话天然分开，请求对象就是边界——所以 ① 肉眼看是空的。可一旦系统是<strong>常驻的、多入口的、同时跑很多对话的</strong>，「对话分开」就从默认事实变成了一件要专门去实现的事。这段要回答四个问题：</p>
 <table>
@@ -453,7 +570,7 @@ for step in range(max_steps):                  # 硬上限：防死循环的最�
 <tr>
 <td>T4 长期记得</td>
 <td>跨会话的长期记忆 + 检索</td>
-<td>上下文窗口有上限；压缩是有损的；会话会被重置（<code>/new</code>、每日 04:00）</td>
+<td>上下文窗口有上限；压缩是有损的；会话会被重置（<code>/new</code>；开了 daily / idle 策略时也会）</td>
 </tr>
 <tr>
 <td>T5 多人多会话</td>
@@ -623,6 +740,59 @@ for step in range(max_steps):                  # 硬上限：防死循环的最�
 <li><strong>可回滚可审计</strong>：写前门禁、JSONL 账本留前后快照、失败回滚；技能生命周期只归档不删除；<code>curator_backup</code>。</li>
 </ul>
 <p><strong>为什么不能照抄成「每轮都复盘」</strong>：成本翻倍（每轮多一次 LLM 调用）、延迟、还会因反复改记忆而污染上下文；所以 Hermes 用<strong>计数器 + 阈值</strong>来摊薄。也不能「只存在内存里」：状态落到 <code>~/.hermes</code> 的 SQLite + Markdown 文件，进程重启仍在。它的代价也在这：阈值设太高会漏（用户一句话就改的偏好没进记忆），设太低会频繁复盘烧钱——这是一个需要拿「记忆命中率 / 复盘成本」来调的经验参数。</p>
+<p><strong>⑨ 存储与记忆分层：Hermes 是三层，不是两层（2026-12 仓库文档口径）</strong></p>
+<p>别把「2 个记忆文件」当成「2 层记忆」。按层数：Hermes 有 <strong>3 层记忆</strong>（对应 OpenClaw 四层里的前三层），<strong>没有</strong> OpenClaw 的 Prospective（事件条件触发的 standing intents）：</p>
+<table>
+<thead>
+<tr>
+<th>层</th>
+<th>Hermes 载体（位置）</th>
+<th>关键点</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>① 指令 / 人格层（人写）</td>
+<td><code>~/.hermes/SOUL.md</code>（始终加载，system prompt slot #1）；项目级 <code>.hermes.md</code> → <code>AGENTS.md</code> → <code>CLAUDE.md</code> → <code>.cursorrules</code>（<strong>每会话只取一个</strong>，优先级从高到低，从 cwd 向上发现到 git root）；<code>~/.hermes/config.yaml</code>（上限、<code>write_approval</code>、工具开关）</td>
+<td><strong>规则与人格不在 MEMORY.md / USER.md 里</strong>——这两个文件是 agent 自己写的记忆，不承担治理</td>
+</tr>
+<tr>
+<td>② Curated 记忆层</td>
+<td><code>~/.hermes/memories/MEMORY.md</code>（2200 字符）、<code>USER.md</code>（1375 字符）</td>
+<td>agent 用 <code>memory</code> 工具写；<strong>超限拒写</strong>，由 agent 自己删改；<strong>会话启动时冻结快照</strong>注入，<code>/new</code> 或压缩才重建（保 prefix cache）；可开 <code>write_approval</code> 闸门</td>
+</tr>
+<tr>
+<td>③ Episodic（会话 + 检索）</td>
+<td><code>~/.hermes/state.db</code>（SQLite，WAL）：<code>sessions</code>、<code>messages</code>（全文，含 tool_calls）、<code>messages_fts</code>、<code>messages_fts_trigram</code></td>
+<td>一个库装下会话与索引；<code>session_search</code> 纯 FTS5（含 trigram，中文可搜，约 20ms、零 LLM）；<strong>没有 OpenClaw 那种每日日记 markdown</strong></td>
+</tr>
+<tr>
+<td>④ Prospective</td>
+<td><strong>无</strong></td>
+<td>没有 standing intents 表；定时 / 主动靠 cron 与 nudge（复盘、写技能）</td>
+</tr>
+</tbody></table>
+<p><strong>存储的两个细节</strong>：</p>
+<ul>
+<li><strong>压缩是「代际归档」，不是删</strong>：in-place compaction 把旧行标 <code>active=0, compacted=1</code>、把保留上下文写成新的 <code>active=1</code> 行（generation 计数只增）；原行仍在库里，只是默认读 <code>active=1</code>。</li>
+<li><strong>保留期可配</strong>：<code>sessions.auto_archive</code> 空闲归档是开关；清理入口 <code>maintenance.prune_sessions(older_than_days=…)</code>（文档示例 90 天）。会话全文与 <code>MEMORY.md</code> / <code>USER.md</code> 仍是两条线。</li>
+</ul>
+<p><strong>与 OpenClaw 四层一比</strong>：Instructions 有三处对应（SOUL / 项目上下文 / config），Curated 同思路（硬上限 vs 预算截断），Episodic 用「SQLite + FTS5」替代「日记文件 + transcripts」，<strong>少的是 Prospective</strong>。再加 <code>SKILL.md</code> 技能（可算 procedural 记忆）和可选外部 memory provider（Honcho / mem0，与内置并存不替代）。</p>
+<p><strong>除了 Prospective，两家在记忆存储上还有四处不一样</strong>（骨架相同 ≠ 设计相同）：</p>
+<ul>
+<li><strong>容量治理</strong>：OpenClaw 无硬字符上限，靠引导文件预算、注入副本截断；Hermes <strong>硬上限 2200 / 1375 字符、超了拒写</strong>，逼 agent 当场删改。</li>
+<li><strong>Episodic 形态与检索</strong>：OpenClaw 有每日日记 markdown + transcripts，<code>memory_search</code> 混合检索（向量 + BM25 + 30 天半衰期 + importance + MMR）配 provenance 来源标记；Hermes 没有日记，只有 <code>state.db</code> 会话全文 + FTS5（trigram），无向量、无衰减、无来源列。</li>
+<li><strong>注入策略</strong>：OpenClaw 启动 bootstrap 注入 + 语义命中（≥0.65）的触发式注入 + 项目记忆块；Hermes 会话启动<strong>冻结快照</strong>，中途写进记忆的本次会话看不到，要 <code>/new</code> 或压缩才重建（为保 prefix cache）。</li>
+<li><strong>写入时机与压缩</strong>：OpenClaw 在压缩前自动 memory flush 写日记、checkpoint 9 标题原地更新、原文全留；Hermes 靠 <code>memory</code> 工具 + 后台复盘 nudge + <code>write_approval</code> 闸门，压缩是 in-place 代际（<code>active=0/1</code>）。另：OpenClaw 有 project 注解与 provenance 防投毒；Hermes 靠 per-profile <code>HERMES_HOME</code> 隔离 + 可选外部 provider。</li>
+</ul>
+<p><strong>⑩ 定时任务（cron）不靠记忆层，自己就是一套子系统（2026-12 仓库文档口径）</strong></p>
+<p>「没有事件流 / standing intents 那一层」不等于没有定时任务——Hermes 的 cron 是独立子系统：</p>
+<ul>
+<li><strong>存储</strong>：<code>~/.hermes/cron/jobs.json</code>，原子写（写临时文件再 rename）。每条 job：<code>id</code>、<code>name</code>、<code>prompt</code>、<code>schedule</code>（相对延迟 / interval / 5 段 cron 表达式 / ISO 时间戳）、<code>skills</code>、<code>deliver</code>（回原聊天 / 本地文件 / 平台目标）、<code>repeat</code>、<code>state</code>（scheduled / running / paused / completed）、<code>next_run_at</code>、<code>last_run_at</code>、<code>last_status</code>、<code>model</code>…；另有 per-job <code>timezone</code> 与 <code>grace_minutes</code>，以及一个小 <code>notepad</code> 游标（上次处理到哪，16 KiB/值）。</li>
+<li><strong>调度</strong>：gateway 里一个后台线程<strong>每 60 秒 tick</strong>（<code>cron/scheduler.py</code>）：拿文件锁（防重叠）→ 读全部 jobs → 筛出 <code>next_run &lt;= now &amp;&amp; state == scheduled</code> → 置 running → 跑 → 交付 → 算下一次 <code>next_run</code> → 写回。<code>cron.provider</code> 可换外部调度（如 scale-to-zero 的 chronos），缺失则回退内置。重启间隙有「missed-occurrence」补跑规则。</li>
+<li><strong>执行</strong>：每个 job 在<strong>全新、无历史的 AIAgent session</strong> 里跑（但持久记忆 <code>MEMORY.md</code> / <code>USER.md</code> 照常加载）；附带技能按序注入；提示词必须自包含（cron 任务不能反问用户）；cron 工具集被禁用（递归护栏，防任务里再建任务）；输出<strong>不镜像</strong>进主聊天历史。</li>
+<li><strong>出口</strong>：<code>cronjob_manage</code> 一个工具管 create / list / update / pause / resume / run / remove；脚本可 no-agent 模式跑（零 LLM）；webhook 路由可带 <code>cron_job</code> 实现<strong>外部事件触发</strong>（不是时间触发）。产物保留最近 50 个（<code>cron.output_retention</code>）。</li>
+</ul>
+<p>对照 OpenClaw：它的 Prospective 层（standing intents）是「<strong>事件条件</strong>触发的记忆」——每条入站消息过规则 prefilter，命中就注入（每轮 ≤3 条）；定时靠另一套 automation jobs / cron。Hermes 没有「意图表」，但时间触发和事件触发（webhook）都走自己的 cron 子系统。<strong>两家的定时任务都不依赖记忆层，记忆层只是让任务跑的时候能读到长期事实。</strong></p>
 <h3 id="sec-11">2.5 OpenHands：定位是「把编码任务干完的软件工程 Agent SDK」</h3>
 <p><strong>① 定位</strong>：SDK 的官方定位是「a unified, type-safe framework for building and deploying AI agents — from local experiments to full production systems, focused on <strong>statelessness</strong>, <strong>composability</strong>, and clear boundaries between research and deployment」；OpenHands 应用本身就是软件工程 Agent（读代码、改代码、跑测试）。四个 Python 包：<code>openhands.sdk</code> 核心、<code>openhands.tools</code> 工具、<code>openhands.workspace</code> 工作区、<code>openhands.agent_server</code> 远程服务。</p>
 <p><strong>② 它要完成的主要任务</strong>：</p>
@@ -826,7 +996,7 @@ for step in range(max_steps):                  # 硬上限：防死循环的最�
 </tr>
 <tr>
 <td>任务时长与状态</td>
-<td>会话形态：轮次、压缩、每日重置；长任务不是甜点</td>
+<td>会话形态：轮次、压缩、可选每日/空闲重置；长任务不是甜点</td>
 <td>几百步长任务：事件日志 / 检查点、压缩留头尾、大结果外置</td>
 <td>「几小时的活」在状态恢复与压缩策略上差一个量级</td>
 </tr>
@@ -987,58 +1157,84 @@ for step in range(max_steps):                  # 硬上限：防死循环的最�
 <li><strong>路由</strong>：按 peer 精确 → parent peer（线程 / 回复链）→ guild + roles → guild → team → account → channel → default agent 的顺序找到归属 agent。</li>
 <li><strong>算 sessionKey</strong>：格式是 <code>agent:{agentId}:{channel}:{accountId}:{peerKind}:{peerId}</code>；私聊默认折叠进主会话 <code>agent:&lt;agentId&gt;:&lt;mainKey&gt;</code>。</li>
 <li><strong>排队</strong>：同一个 sessionKey 串行（lane / queue），不同 sessionKey 可以并行；一次 run 可能拆成多个 attempt（重试 / 回退）。</li>
-<li><strong>组装上下文</strong>：工作区引导文件 + 系统提示 + 会话历史；调模型前会修剪旧的工具结果，但不改写 JSONL。</li>
+<li><strong>组装上下文</strong>：工作区引导文件 + 系统提示 + 会话历史；调模型前会修剪旧的工具结果（pruning 只改发给模型的这一轮，<strong>不改写存档</strong>）。</li>
 <li><strong>循环</strong>：模型 ↔ 工具（每次工具调用都过三层闸门），直到产出纯文本。</li>
-<li><strong>出站与落盘</strong>：按渠道限制分块 / 格式化回复；本轮内容追加进 <code>&lt;SessionId&gt;.jsonl</code>。</li>
+<li><strong>出站与落盘</strong>：按渠道限制分块 / 格式化回复；本轮内容<strong>追加</strong>进会话存档（2026-12 默认 SQLite <code>~/.openclaw/agents/&lt;agentId&gt;/agent/openclaw-agent.sqlite</code>；旧版是 <code>&lt;SessionId&gt;.jsonl</code>，归档在 <code>sessions/</code> 下以压缩档保存）。</li>
 </ol>
 <h3 id="sec-19">3.3 会话：sessionKey 是并发的分桶键</h3>
 <ul>
 <li><strong>串行的单位是会话，不是全局</strong>：同一个 key 必须串行，否则上下文会交错；不同 key 互不共享历史，可以并行。</li>
 <li><strong>私聊怎么分组</strong>由 <code>session.dmScope</code> 决定：<code>main</code>（默认，所有私聊共享主会话）/ <code>per-peer</code> / <code>per-channel-peer</code> / <code>per-account-channel-peer</code>。<code>identityLinks</code> 把不同渠道的同一个人映射到规范身份，让同一人在多个平台共享会话。</li>
-<li><strong>生命周期</strong>：默认每日 Gateway 本地时间 04:00 重置；可选 <code>idleMinutes</code> 滑窗，先到期者生效；<code>/new</code>、<code>/reset</code> 立即开新会话。</li>
+<li><strong>生命周期</strong>：<strong>默认不自动重置</strong>（<code>session.reset.mode: &quot;none&quot;</code>）；可 opt-in <code>daily</code>（默认本地 4 点，<code>atHour: 4</code>）或 <code>idle</code>（<code>idleMinutes</code>），先到期者生效；<code>/new</code>、<code>/reset</code> 立即开新会话（旧会话不改写、不删）。</li>
+<li><strong>会话流水是什么样</strong>：用户消息、assistant 回复（含 tool calls）、工具结果<strong>原文追加</strong>写入，编辑或删除消息不会改写已有行；登录、配对、敏感 <code>/config set</code> 在写入前脱敏；相同的输入 key 重试不会重复追加 user 消息。</li>
+<li><strong>压缩不是删流水</strong>：全对话仍留在会话存档里；压缩只把<strong>模型看到的</strong>旧消息换成 9 标题 checkpoint（上次的 checkpoint 原地更新），最近 <code>keepRecentTokens</code>（默认 20,000 token）保持原文；原文可用 <code>sessions_search</code> / <code>sessions_history</code> 搜回。对比 pruning：只对发给模型的旧工具结果做内存裁剪，不落盘、不改存档。</li>
+<li><strong>过期清理</strong>：<code>session.maintenance</code> 默认 <code>pruneAfter: &quot;30d&quot;</code>、<code>maxEntries: 5000</code>——<strong>太久没动的会话会被清</strong>；<code>MEMORY.md</code> / <code>USER.md</code> / <code>memory/*.md</code> 这些记忆文件不在此清理范围。</li>
 <li><strong>底线</strong>：session 是「工作交互历史」，长期记忆是工作区的 Markdown 文件——两者刻意分开。</li>
 </ul>
 <p>为什么这样设计：把「哪些消息互相影响」变成一个纯函数般的 key 计算，路由、存储、并发、重置都能按 key 各管各的，不需要全局协调。</p>
 <h3 id="sec-20">3.4 记忆：文件即真相，压缩前先落盘</h3>
+<p>官方文档（Memory Core，2026-12）把记忆分<strong>四层</strong>——<strong>文件是真相，SQLite 只是索引与元数据</strong>：</p>
 <table>
 <thead>
 <tr>
-<th>文件</th>
+<th>层</th>
+<th>载体</th>
 <th>是什么</th>
 <th>谁写</th>
 <th>何时进上下文</th>
 </tr>
 </thead>
 <tbody><tr>
-<td><code>USER.md</code></td>
-<td>用户模型：稳定偏好、沟通风格、关系、在做的项目（写成祈使句）</td>
-<td>模型 + 人</td>
-<td>会话启动时加载，单独小预算</td>
+<td><strong>Instructions</strong></td>
+<td><code>AGENTS.md</code> 等工作区指令文件（另有人格类 <code>SOUL.md</code>）</td>
+<td>规则、人格（最高信任，不算事实记忆）</td>
+<td>仅人</td>
+<td>始终注入</td>
 </tr>
 <tr>
-<td><code>MEMORY.md</code></td>
-<td>长期记忆：持久的非画像事实、决定、短摘要（不是流水账）</td>
-<td>模型主动写、memory flush、人工整理</td>
-<td>会话启动时加载；超出引导文件预算时磁盘保留、注入副本截断</td>
+<td><strong>Curated core</strong></td>
+<td><code>MEMORY.md</code>、<code>USER.md</code></td>
+<td>精选事实：长期决定 / 偏好、用户模型（祈使句）</td>
+<td>模型主动写、memory flush、人</td>
+<td>会话启动时加载，受引导文件预算限制；<code>USER.md</code> 单独小预算</td>
 </tr>
 <tr>
-<td><code>memory/YYYY-MM-DD.md</code></td>
-<td>每日笔记：过程、观察、会话摘要（工作层）</td>
-<td>模型 + 自动 flush</td>
-<td>不每轮注入；按需检索</td>
+<td><strong>Episodic</strong></td>
+<td><code>memory/YYYY-MM-DD.md</code>、<strong>session transcripts</strong>（会话存档：默认 SQLite <code>openclaw-agent.sqlite</code>，旧版/归档 <code>sessions/*.jsonl</code> 压缩档）</td>
+<td>过程、观察、会话摘要、全部原始对话</td>
+<td>模型 + 自动 flush + transcript capture</td>
+<td><strong>不自动注入</strong>；只能 <code>memory_search</code> 或 escalation 子 agent 按需检索（<code>/new</code>、<code>/reset</code> 时加载今天和昨天的日记）</td>
 </tr>
 <tr>
-<td><code>SOUL.md</code> / <code>AGENTS.md</code> 等</td>
-<td>人格、规则</td>
-<td>人</td>
-<td>按配置注入</td>
+<td><strong>Prospective</strong></td>
+<td>事件型：<strong>standing intents</strong>（每 agent 一张 SQLite 表，<code>intent</code> 工具写）；时间型：<strong>cron jobs</strong></td>
+<td>「下次发版提醒我看 changelog」「周五提醒我」</td>
+<td>模型（用户说出时）</td>
+<td>每个入站消息过一遍规则 prefilter，命中即作为隐藏上下文注入（每轮 ≤3 条）；cron 到点触发</td>
 </tr>
 </tbody></table>
 <ul>
-<li><strong>自动 memory flush</strong>（默认开，<code>agents.defaults.compaction.memoryFlush.enabled</code>）：在「距压缩阈值还差 <code>softThresholdTokens</code>（默认 4000）」时触发一轮静默对话，提醒模型把持久笔记写进当日笔记。这轮用<strong>私有对话副本</strong>，后续用户轮次看不到它；写入只追加到当日笔记，回放旧段落会被拒；工作区只读时跳过。</li>
-<li><strong>检索</strong>：<code>memory_search</code> 两路并行——向量（语义）与关键词（ID、错误串、配置键，SQLite 用 BM25），合并后按权重加权；再乘时效衰减（日记 30 天半衰期，<code>MEMORY.md</code> / <code>USER.md</code> 不过期）和重要度，MMR 去重。<code>memory_get</code> 按行读原文。</li>
-<li><strong>为什么先落盘再压缩</strong>：压缩是有损的，落盘是无损的。把「写记忆」固定在压缩前这个时机，比指望模型自己记得写可靠得多。</li>
-<li><strong>代价</strong>：Markdown 不是事务存储，并发写靠单写者兜底；记忆越大注入越容易被截断，所以官方要求 <code>MEMORY.md</code> 只放「精选摘要」，细节留在日记里。</li>
+<li><p><strong>SQLite 不存记忆正文</strong>，只存检索索引与元数据：provenance（<code>owner</code> / <code>agent</code> / <code>untrusted</code> / <code>system</code>）、session kind、时间戳、importance（1–10）、trigger 词、project key——这些列模型改不了；记忆正文永远是 Markdown。</p>
+</li>
+<li><p><strong>四种「种」容易叫混，按层记就不混</strong>：指令层（人写规矩）、curated（长期事实，进上下文）、episodic（流水与日记，按需检索——<strong>会话流水属于这一层</strong>）、prospective（到期或命中才出现）。</p>
+</li>
+<li><p>所以「只有会话和长期记忆」不准确：<strong>会话流水是 episodic 的一种</strong>；长期记忆是 curated 层两份文件；此外还有指令层、前瞻层、SQLite 索引。</p>
+</li>
+<li><p><strong>自动 memory flush</strong>（默认开，<code>agents.defaults.compaction.memoryFlush.enabled</code>）：在「距压缩阈值还差 <code>softThresholdTokens</code>（默认 4000）」时触发一轮静默对话，提醒模型把持久笔记写进当日笔记。这轮用<strong>私有对话副本</strong>，后续用户轮次看不到它；写入只追加到当日笔记，回放旧段落会被拒；工作区只读时跳过。</p>
+</li>
+<li><p><strong>检索</strong>：<code>memory_search</code> 两路并行——向量（语义）与关键词（ID、错误串、配置键，SQLite 用 BM25），合并后按权重加权；再乘时效衰减（日记 30 天半衰期，<code>MEMORY.md</code> / <code>USER.md</code> 不过期）和重要度，MMR 去重。<code>memory_get</code> 按行读原文。</p>
+</li>
+<li><p><strong>为什么先落盘再压缩</strong>：压缩是有损的，落盘是无损的。把「写记忆」固定在压缩前这个时机，比指望模型自己记得写可靠得多。</p>
+</li>
+<li><p><strong>代价</strong>：Markdown 不是事务存储，并发写靠单写者兜底；记忆越大注入越容易被截断，所以官方要求 <code>MEMORY.md</code> 只放「精选摘要」，细节留在日记里。</p>
+</li>
+</ul>
+<p><strong>Prospective（前瞻记忆）到底是什么——条件触发式便签</strong></p>
+<p>例：你说「下次发版的时候提醒我把 changelog 也更新了」。它不是长期事实（不该常驻 <code>MEMORY.md</code>），也不是定时任务（不知道哪天下次发版）——于是 agent 用 <code>intent</code> 工具往 SQLite 的 standing intents 表写一条：<code>keywords: [&quot;发版&quot;, &quot;release&quot;, &quot;上线&quot;]</code>（可选触发向量）+ 作用域（渠道 / 发送者）+ 过期时间 + 最多触发次数（fire budget 默认 3）+ 冷却（默认 24 小时）+ 状态（pending → armed → fired → done / cancelled / expired）。</p>
+<ul>
+<li><strong>怎么触发</strong>：每条入站消息先过<strong>规则 prefilter</strong>（词法 + 向量，<strong>不调模型</strong>），得分 ≥ 0.65 就把它作为一小段隐藏上下文注入（每轮 ≤ 3 条）→ 模型看到「用户说过发版时要提醒」便主动开口；次数用完或过期即失效。</li>
+<li><strong>为什么单独一层</strong>：事实记忆每次启动都注入（会一直占上下文，还可能在不相关对话里冒出来）；情景记忆要模型主动搜（不知道何时该搜）；cron 到点触发（跟你在聊什么无关）。前瞻记忆是「<strong>存着不占上下文，命中才注入</strong>」。</li>
+<li><strong>对照 Hermes</strong>：没有这一层——同类需求靠 <code>session_search</code> 翻旧会话、或挂 cron，不会「听到发版两个字就想起这条承诺」。</li>
 </ul>
 <h3 id="sec-21">3.5 压缩：结构化 checkpoint，不丢原文</h3>
 <ul>
@@ -1346,7 +1542,7 @@ for step in range(max_steps):                  # 硬上限：防死循环的最�
 <td>否</td>
 </tr>
 <tr>
-<td>会话历史 messages（如 OpenClaw 的 JSONL）</td>
+<td>会话历史 messages（如 OpenClaw 的会话存档）</td>
 <td>消息数组，按轮追加</td>
 <td>模型</td>
 <td>这轮对话没了</td>
@@ -1781,7 +1977,7 @@ graph.invoke(
 </tr>
 <tr>
 <td>状态在哪</td>
-<td>会话 JSONL + Markdown 记忆</td>
+<td>会话存档（默认 SQLite，旧版 JSONL）+ Markdown 记忆</td>
 <td>EventLog + ConversationState</td>
 <td>State channels + checkpoint</td>
 </tr>
@@ -1793,7 +1989,7 @@ graph.invoke(
 </tr>
 <tr>
 <td>落盘粒度</td>
-<td>消息追加进会话 JSONL；压缩前 flush 记忆</td>
+<td>消息追加进会话存档；压缩前 flush 记忆</td>
 <td>每条事件追加</td>
 <td>每个超步边界</td>
 </tr>
@@ -2697,7 +2893,6 @@ graph.invoke(
 </tr>
 </tbody></table>
 <p>注意口径：第七～十章与第十三章里标「推演」「判断」的段落属于架构推理（规模估算、失效分析、多实例改造方案），不是三个开源项目的官方实现承诺。面试时也要这样区分说——「官方做了 A；B 是我判断要补的」，这是加分项而不是减分项。</p>
-
 </article></main>
 <script>
 const search = document.getElementById('search');
