@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="680" viewBox="0 0 680 344" role="img" aria-label="Hermes 与 OpenClaw 检索对象对照：Hermes 记忆整份注入只检索会话，OpenClaw 记忆按需混合检索、会话另走一条线">
+  <title>检索对象为什么不同：记忆小就注入，记忆大才检索</title>
+  <desc>Hermes：常驻记忆是 MEMORY.md 和 USER.md 两份 md，有容量上限、每轮整份注入、不建索引；没有可检索记忆；会话检索走 state.db 的 messages，用 session_search 的 FTS5 单路。OpenClaw：常驻 2 份 md 按预算注入；日记与导入的 md 走 memory_search 三路混合检索；会话存档走独立的 sessions_search，sessionMemory 为可选。</desc>
+  <style>
+    :root {
+      --fg: #1f2328; --muted: #59636e;
+      --neutral-bg: #f6f8fa; --neutral-bd: #d0d7de; --neutral-fg: #57606a; --neutral-sub: #6e7781;
+      --blue-bg: #ddf4ff; --blue-bd: #54aeff; --blue-fg: #0969da; --blue-sub: #0550ae;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --fg: #e6edf3; --muted: #9198a1;
+        --neutral-bg: #161b22; --neutral-bd: #30363d; --neutral-fg: #c9d1d9; --neutral-sub: #9198a1;
+        --blue-bg: #0c2d6b; --blue-bd: #388bfd; --blue-fg: #79c0ff; --blue-sub: #a5d6ff;
+      }
+    }
+    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }
+    .ttl { font-size: 14px; font-weight: 600; }
+    .sub { font-size: 10px; font-weight: 400; }
+    .h { font-size: 11px; font-weight: 600; }
+    .s { font-size: 9px; font-weight: 400; }
+  </style>
+
+  <text class="ttl" x="16" y="22" fill="var(--fg)">检索对象为什么不同：记忆小就整份给，记忆大才去检索</text>
+  <text class="sub" x="16" y="40" fill="var(--muted)">Hermes 只有会话可检索；OpenClaw 记忆和会话各有一条检索线</text>
+
+  <text class="h" x="185" y="56" fill="var(--neutral-fg)" text-anchor="middle">Hermes</text>
+  <text class="h" x="495" y="56" fill="var(--blue-fg)" text-anchor="middle">OpenClaw</text>
+
+  <rect x="40" y="64" width="290" height="58" rx="8" fill="var(--neutral-bg)" stroke="var(--neutral-bd)" stroke-width="1"/>
+  <text class="h" x="60" y="82" fill="var(--neutral-fg)">① 常驻：2 份 md，不检索</text>
+  <text class="s" x="60" y="100" fill="var(--neutral-sub)">上限 2200 / 1375 字符，超限拒写 → 每轮整份注入</text>
+
+  <rect x="350" y="64" width="290" height="58" rx="8" fill="var(--blue-bg)" stroke="var(--blue-bd)" stroke-width="1"/>
+  <text class="h" x="370" y="82" fill="var(--blue-fg)">① 常驻：2 份 md，按预算注入</text>
+  <text class="s" x="370" y="100" fill="var(--blue-sub)">有预算限制；细节挪去日记，不占常驻位置</text>
+
+  <rect x="40" y="132" width="290" height="58" rx="8" fill="var(--neutral-bg)" stroke="var(--neutral-bd)" stroke-width="1"/>
+  <text class="h" x="60" y="150" fill="var(--neutral-fg)">② 可检索记忆：没有</text>
+  <text class="s" x="60" y="168" fill="var(--neutral-sub)">不存可增长笔记 → 没有记忆检索这一路</text>
+
+  <rect x="350" y="132" width="290" height="58" rx="8" fill="var(--blue-bg)" stroke="var(--blue-bd)" stroke-width="1"/>
+  <text class="h" x="370" y="150" fill="var(--blue-fg)">② 可检索记忆：日记 + 导入</text>
+  <text class="s" x="370" y="168" fill="var(--blue-sub)">memory_search 三路混合检索，按需调</text>
+
+  <rect x="40" y="200" width="290" height="58" rx="8" fill="var(--neutral-bg)" stroke="var(--neutral-bd)" stroke-width="1"/>
+  <text class="h" x="60" y="218" fill="var(--neutral-fg)">③ 会话：所有会话一条线</text>
+  <text class="s" x="60" y="236" fill="var(--neutral-sub)">state.db → session_search（FTS5 单路）</text>
+
+  <rect x="350" y="200" width="290" height="58" rx="8" fill="var(--blue-bg)" stroke="var(--blue-bd)" stroke-width="1"/>
+  <text class="h" x="370" y="218" fill="var(--blue-fg)">③ 会话：独立工具一条线</text>
+  <text class="s" x="370" y="236" fill="var(--blue-sub)">sessions_search；sessionMemory 为 opt-in</text>
+
+  <rect x="14" y="274" width="652" height="24" rx="6" fill="var(--neutral-bg)" stroke="var(--neutral-bd)" stroke-width="0.8"/>
+  <text class="s" x="24" y="290" fill="var(--fg)">能整份塞进 prompt 的东西不需要检索；要检索的都是塞不进 prompt、才外置到文件或库里的</text>
+</svg>

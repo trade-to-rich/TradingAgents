@@ -1,0 +1,67 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="680" viewBox="0 0 680 386" role="img" aria-label="Hermes 技能没有数量硬上限，靠单条大小、索引预算、条件激活、生命周期四层软约束">
+  <title>技能有没有数量上限：没有硬数字，靠四层软约束</title>
+  <desc>单条大小限制：name 不超过 64 字符、新建 description 不超过 60 字符、兼容上限 1024、正文不超过 10 万字符。索引预算：每个技能一行进系统提示，description 按 index_desc_limit 截断，250 个技能约 6000 token 固定开销。条件激活与按类别压行。curator 生命周期：只动 agent 创建的技能，14 天未用转 stale、30 天转 archived 可恢复，永不硬删。人工可由用户手写、从 Hub 安装、挂外部目录或从 OpenClaw 导入。</desc>
+  <style>
+    :root {
+      --fg: #1f2328; --muted: #59636e;
+      --neutral-bg: #f6f8fa; --neutral-bd: #d0d7de;
+      --green-bg: #dafbe1; --green-bd: #4ac26b; --green-fg: #1a7f37; --green-sub: #116329;
+      --blue-bg: #ddf4ff; --blue-bd: #54aeff; --blue-fg: #0969da; --blue-sub: #0550ae;
+      --purple-bg: #fbefff; --purple-bd: #c297ff; --purple-fg: #8250df; --purple-sub: #6639ba;
+      --orange-bg: #fff1e5; --orange-bd: #fb8f44; --orange-fg: #bc4c00; --orange-sub: #953800;
+      --red-bg: #ffebe9; --red-bd: #ff8182; --red-fg: #cf222e; --red-sub: #a40e26;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --fg: #e6edf3; --muted: #9198a1;
+        --neutral-bg: #161b22; --neutral-bd: #30363d;
+        --green-bg: #12261a; --green-bd: #3fb950; --green-fg: #7ee787; --green-sub: #aff5b4;
+        --blue-bg: #0c2d6b; --blue-bd: #388bfd; --blue-fg: #79c0ff; --blue-sub: #a5d6ff;
+        --purple-bg: #2a1a4a; --purple-bd: #a371f7; --purple-fg: #d2a8ff; --purple-sub: #e2c5ff;
+        --orange-bg: #3d1e00; --orange-bd: #f0883e; --orange-fg: #ffa657; --orange-sub: #ffd8a8;
+        --red-bg: #4d0f13; --red-bd: #f85149; --red-fg: #ff7b72; --red-sub: #ffa198;
+      }
+    }
+    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }
+    .ttl { font-size: 14px; font-weight: 600; }
+    .sub { font-size: 10px; font-weight: 400; }
+    .h { font-size: 11px; font-weight: 600; }
+    .b { font-size: 10px; font-weight: 400; }
+    .s { font-size: 9px; font-weight: 400; }
+    .n { font-size: 9px; font-weight: 600; }
+  </style>
+
+  <text class="ttl" x="16" y="22" fill="var(--fg)">技能有没有数量上限：没有硬数字，靠四层软约束</text>
+  <text class="sub" x="16" y="40" fill="var(--muted)">记忆是硬上限（超了拒写）；技能是软上限——单条大小、索引预算、条件激活、生命周期</text>
+
+  <rect x="12" y="54" width="118" height="52" rx="8" fill="var(--blue-bg)" stroke="var(--blue-bd)" stroke-width="1"/>
+  <text class="h" x="26" y="84" fill="var(--blue-fg)">① 单条大小</text>
+  <rect x="136" y="54" width="532" height="52" rx="8" fill="var(--neutral-bg)" stroke="var(--blue-bd)" stroke-width="0.8"/>
+  <text class="b" x="150" y="74" fill="var(--fg)">name ≤ 64 字符；新建 description ≤ 60（兼容上限 1024）；正文 ≤ 100,000 字符（≈36k token）</text>
+  <text class="s" x="150" y="94" fill="var(--muted)">超了直接拒写；改已有技能时 description 可先放宽留旧，新建不给开口子——避免砍掉路由信号</text>
+
+  <rect x="12" y="114" width="118" height="52" rx="8" fill="var(--blue-bg)" stroke="var(--blue-bd)" stroke-width="1"/>
+  <text class="h" x="26" y="144" fill="var(--blue-fg)">② 索引预算</text>
+  <rect x="136" y="114" width="532" height="52" rx="8" fill="var(--neutral-bg)" stroke="var(--blue-bd)" stroke-width="0.8"/>
+  <text class="b" x="150" y="134" fill="var(--fg)">每个技能一行（name + description）进系统提示；超出按 index_desc_limit 截断（60–1024，默认 60）</text>
+  <text class="s" x="150" y="154" fill="var(--muted)">实测索引约 3KB；250+ 技能 ≈ 6k token 固定开销（issue #22620）→ 加技能、放宽描述都要算账</text>
+
+  <rect x="12" y="174" width="118" height="52" rx="8" fill="var(--green-bg)" stroke="var(--green-bd)" stroke-width="1"/>
+  <text class="h" x="26" y="204" fill="var(--green-fg)">③ 条件激活</text>
+  <rect x="136" y="174" width="532" height="52" rx="8" fill="var(--neutral-bg)" stroke="var(--green-bd)" stroke-width="0.8"/>
+  <text class="b" x="150" y="194" fill="var(--fg)">platforms / requires_toolsets / fallback_for_* ：不适用就不进索引、不出现在斜杠命令里</text>
+  <text class="s" x="150" y="214" fill="var(--muted)">列表过大时按类别压行（compact_categories，新版本原生）——先压不活跃类别，需要时再展开</text>
+
+  <rect x="12" y="234" width="118" height="52" rx="8" fill="var(--purple-bg)" stroke="var(--purple-bd)" stroke-width="1"/>
+  <text class="h" x="26" y="264" fill="var(--purple-fg)">④ 生命周期</text>
+  <rect x="136" y="234" width="532" height="52" rx="8" fill="var(--neutral-bg)" stroke="var(--purple-bd)" stroke-width="0.8"/>
+  <text class="b" x="150" y="254" fill="var(--fg)">curator 只动 agent-created：14 天没人看 → stale；30 天 → archived（移进 .archive，可 restore）</text>
+  <text class="s" x="150" y="274" fill="var(--muted)">pinned 跳过全部自动流转；合并 opt-in 默认关；永不硬删；用户手写的技能不归它管</text>
+
+  <rect x="12" y="298" width="656" height="26" rx="6" fill="var(--orange-bg)" stroke="var(--orange-bd)" stroke-width="0.8"/>
+  <text class="s" x="24" y="315" fill="var(--orange-fg)">对照记忆：MEMORY.md 2200 / USER.md 1375 字符，超了直接拒写——记忆是硬上限；技能没有数量硬上限</text>
+
+  <rect x="12" y="330" width="656" height="44" rx="6" fill="var(--neutral-bg)" stroke="var(--neutral-bd)" stroke-width="0.8"/>
+  <text class="b" x="24" y="349" fill="var(--fg)">人工加技能：手写 ~/.hermes/skills/&lt;category&gt;/&lt;name&gt;/SKILL.md；hermes skills install 从官方 / GitHub / ClawHub / URL 装</text>
+  <text class="s" x="24" y="366" fill="var(--muted)">也可 skills.external_dirs 挂共享目录、hermes import-agent openclaw 导入 OpenClaw 技能；装的技能与 agent 写的同处一个索引</text>
+</svg>

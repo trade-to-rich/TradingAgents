@@ -1,0 +1,79 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="680" viewBox="0 0 680 262" role="img" aria-label="每步验证与最后才验证的对比">
+  <title>同样 12 步修改，错误何时被发现</title>
+  <desc>上一行只在最后验证，第三步的错误混在后面九步里；下一行每步都验证，第三步当场被测出。</desc>
+  <style>
+    :root {
+      --fg: #1f2328; --muted: #59636e;
+      --neutral-bg: #f6f8fa; --neutral-bd: #d0d7de;
+      --blue-bg: #ddf4ff; --blue-bd: #54aeff; --blue-fg: #0969da;
+      --red-bg: #ffebe9; --red-bd: #ff8182; --red-fg: #cf222e;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --fg: #e6edf3; --muted: #9198a1;
+        --neutral-bg: #161b22; --neutral-bd: #30363d;
+        --blue-bg: #0c2d6b; --blue-bd: #388bfd; --blue-fg: #79c0ff;
+        --red-bg: #490202; --red-bd: #f85149; --red-fg: #ffa198;
+      }
+    }
+    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }
+    .ttl { font-size: 14px; font-weight: 600; fill: var(--fg); }
+    .sub { font-size: 11px; fill: var(--muted); }
+    .lbl { font-size: 12px; font-weight: 600; fill: var(--fg); }
+    .t { font-size: 12px; fill: var(--fg); }
+    .tb { font-size: 12px; fill: var(--blue-fg); }
+    .tbh { font-size: 12px; font-weight: 600; fill: var(--blue-fg); }
+    .tr { font-size: 12px; fill: var(--red-fg); }
+    .trh { font-size: 12px; font-weight: 600; fill: var(--red-fg); }
+    .nb { fill: var(--neutral-bg); stroke: var(--neutral-bd); stroke-width: 1; }
+    .nd { fill: var(--neutral-bg); stroke: var(--neutral-bd); stroke-width: 1; stroke-dasharray: 3 3; }
+    .bb { fill: var(--blue-bg); stroke: var(--blue-bd); stroke-width: 1; }
+    .rb { fill: var(--red-bg); stroke: var(--red-bd); stroke-width: 1; }
+    .ln { stroke: var(--muted); stroke-width: 1.5; fill: none; }
+    .mk { fill: none; stroke: var(--muted); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+  </style>
+  <defs><marker id="ah" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M2 1L8 5L2 9" fill="none" class="mk"/></marker></defs>
+  <text class="ttl" x="20" y="24">同样 12 步修改，第 3 步改错了，什么时候会发现？</text>
+  <text class="sub" x="20" y="42">编码 agent 的「正确」靠小步修改 + 每步验证，不靠某个保证机制</text>
+  <text class="lbl" x="20" y="94">只在最后验证</text>
+  <rect class="nb" x="130" y="74" width="28" height="28" rx="4"/><text class="t" x="144" y="93" text-anchor="middle">1</text>
+  <rect class="nb" x="166" y="74" width="28" height="28" rx="4"/><text class="t" x="180" y="93" text-anchor="middle">2</text>
+  <rect class="rb" x="202" y="74" width="28" height="28" rx="4"/><text class="trh" x="216" y="93" text-anchor="middle">3</text>
+  <rect class="nb" x="238" y="74" width="28" height="28" rx="4"/><text class="t" x="252" y="93" text-anchor="middle">4</text>
+  <rect class="nb" x="274" y="74" width="28" height="28" rx="4"/><text class="t" x="288" y="93" text-anchor="middle">5</text>
+  <rect class="nb" x="310" y="74" width="28" height="28" rx="4"/><text class="t" x="324" y="93" text-anchor="middle">6</text>
+  <rect class="nb" x="346" y="74" width="28" height="28" rx="4"/><text class="t" x="360" y="93" text-anchor="middle">7</text>
+  <rect class="nb" x="382" y="74" width="28" height="28" rx="4"/><text class="t" x="396" y="93" text-anchor="middle">8</text>
+  <rect class="nb" x="418" y="74" width="28" height="28" rx="4"/><text class="t" x="432" y="93" text-anchor="middle">9</text>
+  <rect class="nb" x="454" y="74" width="28" height="28" rx="4"/><text class="t" x="468" y="93" text-anchor="middle">10</text>
+  <rect class="nb" x="490" y="74" width="28" height="28" rx="4"/><text class="t" x="504" y="93" text-anchor="middle">11</text>
+  <rect class="nb" x="526" y="74" width="28" height="28" rx="4"/><text class="t" x="540" y="93" text-anchor="middle">12</text>
+  <rect class="bb" x="574" y="72" width="86" height="32" rx="6"/><text class="tbh" x="617" y="92" text-anchor="middle">最后跑测试</text>
+  <text class="sub" x="130" y="128">到第 12 步才亮红灯，错误已被后面 9 步盖在下面，很难定位</text>
+  <text class="lbl" x="20" y="194">每步都验证</text>
+  <rect class="nb" x="130" y="174" width="28" height="28" rx="4"/><text class="t" x="144" y="193" text-anchor="middle">1</text>
+  <rect class="nb" x="166" y="174" width="28" height="28" rx="4"/><text class="t" x="180" y="193" text-anchor="middle">2</text>
+  <rect class="rb" x="202" y="174" width="28" height="28" rx="4"/><text class="trh" x="216" y="193" text-anchor="middle">3</text>
+  <rect class="nb" x="238" y="174" width="28" height="28" rx="4"/><text class="t" x="252" y="193" text-anchor="middle">4</text>
+  <rect class="nb" x="274" y="174" width="28" height="28" rx="4"/><text class="t" x="288" y="193" text-anchor="middle">5</text>
+  <rect class="nb" x="310" y="174" width="28" height="28" rx="4"/><text class="t" x="324" y="193" text-anchor="middle">6</text>
+  <rect class="nb" x="346" y="174" width="28" height="28" rx="4"/><text class="t" x="360" y="193" text-anchor="middle">7</text>
+  <rect class="nb" x="382" y="174" width="28" height="28" rx="4"/><text class="t" x="396" y="193" text-anchor="middle">8</text>
+  <rect class="nb" x="418" y="174" width="28" height="28" rx="4"/><text class="t" x="432" y="193" text-anchor="middle">9</text>
+  <rect class="nb" x="454" y="174" width="28" height="28" rx="4"/><text class="t" x="468" y="193" text-anchor="middle">10</text>
+  <rect class="nb" x="490" y="174" width="28" height="28" rx="4"/><text class="t" x="504" y="193" text-anchor="middle">11</text>
+  <rect class="nb" x="526" y="174" width="28" height="28" rx="4"/><text class="t" x="540" y="193" text-anchor="middle">12</text>
+  <circle cx="144" cy="216" r="5" class="bb"/>
+  <circle cx="180" cy="216" r="5" class="bb"/>
+  <circle cx="216" cy="216" r="5" class="bb"/>
+  <circle cx="252" cy="216" r="5" class="bb"/>
+  <circle cx="288" cy="216" r="5" class="bb"/>
+  <circle cx="324" cy="216" r="5" class="bb"/>
+  <circle cx="360" cy="216" r="5" class="bb"/>
+  <circle cx="396" cy="216" r="5" class="bb"/>
+  <circle cx="432" cy="216" r="5" class="bb"/>
+  <circle cx="468" cy="216" r="5" class="bb"/>
+  <circle cx="504" cy="216" r="5" class="bb"/>
+  <circle cx="540" cy="216" r="5" class="bb"/>
+  <text class="sub" x="130" y="246">圆点 = 每改一步就跑一次测试；第 3 步一改完就亮红灯，当场回头修，不会叠到后面</text>
+</svg>

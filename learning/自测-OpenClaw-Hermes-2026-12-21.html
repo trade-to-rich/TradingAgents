@@ -1,0 +1,1483 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>自测：OpenClaw · Hermes 机制（2026-12-21 上午）</title>
+<style>
+  :root {
+    --bg:#ffffff; --fg:#1f2328; --muted:#59636e; --card:#f6f8fa; --bd:#d0d7de;
+    --accent:#0969da; --accent-bg:#ddf4ff; --code-bg:#eff1f3; --code-fg:#0550ae;
+    --ok-bg:#dafbe1; --ok-bd:#4ac26b; --ok-fg:#116329;
+    --hm:#8250df; --hm-bg:#f3eefc;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg:#0d1117; --fg:#e6edf3; --muted:#9198a1; --card:#161b22; --bd:#30363d;
+      --accent:#79c0ff; --accent-bg:#0c2d6b; --code-bg:#1f2630; --code-fg:#a5d6ff;
+      --ok-bg:#12261a; --ok-bd:#3fb950; --ok-fg:#7ee787;
+      --hm:#d2a8ff; --hm-bg:#2c1e42;
+    }
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--fg); line-height:1.7;
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif; }
+  .wrap { max-width:860px; margin:0 auto; padding:32px 20px 64px; }
+  header { margin-bottom:20px; }
+  h1 { font-size:22px; font-weight:600; margin:0 0 6px; }
+  h1 .sub { font-size:13px; font-weight:400; color:var(--muted); margin-left:8px; }
+  .tip { font-size:13px; color:var(--muted); margin:0 0 14px; }
+  .bar { display:flex; justify-content:flex-end; }
+  #toggleAll { font:inherit; font-size:13px; padding:6px 14px; border-radius:8px; cursor:pointer;
+    border:1px solid var(--bd); background:var(--card); color:var(--fg); }
+  #toggleAll:hover { border-color:var(--accent); color:var(--accent); }
+  h2 { font-size:15px; font-weight:600; margin:26px 0 10px; padding-bottom:6px; border-bottom:1px solid var(--bd); }
+  .qa { padding:12px 14px; border:1px solid var(--bd); border-radius:10px; margin-bottom:10px; background:var(--card); }
+  .q { display:flex; gap:10px; align-items:flex-start; font-size:14px; }
+  .num { flex:none; min-width:24px; height:24px; border-radius:12px; background:var(--accent-bg);
+    color:var(--accent); font-size:12px; font-weight:600; display:flex; align-items:center; justify-content:center; margin-top:1px; }
+  .who { flex:none; min-width:76px; text-align:center; font-size:11px; font-weight:600; line-height:18px; padding:0 7px; margin-top:3px;
+    border-radius:9px; white-space:nowrap; border:1px solid transparent; }
+  .who-oc { color:var(--accent); background:var(--accent-bg); }
+  .who-hm { color:var(--hm); background:var(--hm-bg); }
+  .who-both { color:var(--muted); background:var(--bg); border-color:var(--bd); }
+  .who-other { color:var(--muted); background:var(--bg); border-color:var(--bd); font-style:italic; }
+  .qt { flex:1; }
+  details { margin-top:8px; margin-left:34px; }
+  summary { display:inline-flex; align-items:center; gap:6px; cursor:pointer; list-style:none;
+    font-size:13px; padding:3px 12px; border-radius:999px; border:1px solid var(--bd); background:var(--bg); color:var(--muted); }
+  summary::-webkit-details-marker { display:none; }
+  summary:hover { border-color:var(--accent); color:var(--accent); }
+  summary::before { content:"＋"; font-size:12px; }
+  details[open] summary::before { content:"－"; }
+  details[open] summary { border-color:var(--ok-bd); background:var(--ok-bg); color:var(--ok-fg); }
+  .lbl-close { display:none; }
+  details[open] .lbl-open { display:none; }
+  details[open] .lbl-close { display:inline; }
+  .ans { margin-top:8px; padding:10px 14px; border-left:3px solid var(--ok-bd); border-radius:0 8px 8px 0;
+    background:var(--ok-bg); font-size:13.5px; }
+  .ans p { margin:0 0 6px; }
+  .ref { font-size:12px; color:var(--muted); }
+  code { font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; font-size:0.92em;
+    background:var(--code-bg); color:var(--code-fg); padding:1px 5px; border-radius:4px; }
+  .ans table { width:100%; border-collapse:collapse; margin:6px 0 8px; font-size:13px; }
+  .ans pre { margin:6px 0 8px; padding:8px 10px; border:1px solid var(--bd); border-radius:6px;
+    background:var(--bg); overflow-x:auto; font-size:12px; line-height:1.55; }
+  .ans pre code { background:none; color:var(--fg); padding:0; font-size:inherit; white-space:pre; }
+  .ans th, .ans td { border:1px solid var(--bd); padding:5px 9px; text-align:left; vertical-align:top; line-height:1.6; }
+  .ans thead th { background:var(--card); font-weight:600; color:var(--muted); font-size:12px; white-space:nowrap; }
+  .ans tbody th { background:var(--card); font-weight:600; white-space:nowrap; }
+  .ans td code { white-space:nowrap; }
+  .ans ul { margin:4px 0 6px; padding-left:18px; }
+  .ans li { margin:3px 0; line-height:1.6; }
+  .ans ul li::marker { color:var(--ok-fg); }
+  .ans p + ul, .ans ul + p { margin-top:4px; }
+  .toc { display:flex; flex-wrap:wrap; gap:8px; margin:10px 0 4px; }
+  .toc a { font-size:12.5px; text-decoration:none; color:var(--muted); border:1px solid var(--bd);
+    background:var(--bg); padding:3px 10px; border-radius:999px; }
+  .toc a:hover { color:var(--accent); border-color:var(--accent); }
+  .subgrp { margin:16px 0 8px; font-size:12px; font-weight:600; color:var(--muted); letter-spacing:.02em; }
+  @media print { details { display:block; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>自测：OpenClaw · Hermes 机制 <span class="sub">2026-12-21 上午 · 93 题 · 按家标注</span></h1>
+    <p class="tip">先口述作答，再点「显示答案」。带数字的答不出来就算没记住。<br>题号后的标签标明这题问的是谁：<span class="who who-oc">OpenClaw</span> <span class="who who-hm">Hermes</span> <span class="who who-both">两家对比</span> <span class="who who-other">通用</span></p>
+    <nav class="toc"><a href="#s1">① 入口与会话：渠道、路由、会话生命周期</a><a href="#s2">② 执行循环：一步之内怎么做完、在哪停</a><a href="#s3">③ 状态与记忆：存哪、何时落盘、记什么</a><a href="#s4">④ 工具与权限：能调什么、在哪跑、谁点头</a><a href="#s5">⑤ 编排与恢复：多步怎么排、崩了从哪续</a><a href="#s6">附录：语言、体量与生态（对照用）</a></nav>
+    <div class="bar"><button id="toggleAll" type="button">全部展开</button></div>
+  </header>
+  <main>
+    <section>
+      <h2 id="s1">① 入口与会话：渠道、路由、会话生命周期（7 题）</h2>
+      <article class="qa">
+        <div class="q"><span class="num">1</span><span class="who-oc">OpenClaw</span><span class="qt">OpenClaw 的 Gateway 到底是什么？为什么说它就是 agent 进程本身、而不是额外的网关？没有它会导致什么问题？</span></div>
+        <details>
+          <summary><span class="lbl-open">显示答案</span><span class="lbl-close">收起</span></summary>
+          <div class="ans">
+          <ul>
+<li><strong>Gateway = 那个长期运行的 agent 进程本身</strong>（单内核）：所有渠道入口 → 路由 → 算 sessionKey → 会话，唯一状态所有者</li>
+<li><strong>没有它会怎样</strong>：每个渠道各起一套 bot、各存各的（同一个人跨平台失忆，权限与审计没法统一）</li>
+<li><strong>渠道 adapter</strong> 只做格式规范化</li>
+</ul>
+          <span class="ref">详见 3.2</span></div>
+        </details>
+      </article>
+      <article class="qa">
+        <div class="q"><span class="num">2</span><span class="who-oc">OpenClaw</span><span class="qt">OpenClaw 多渠道路由怎么定会话？<code>sessionKey</code> 形状是什么？<code>dmScope</code> 默认值和含义？</span></div>
+        <details>
+          <summary><span class="lbl-open">显示答案</span><span class="lbl-close">收起</span></summary>
+          <div class="ans">
+          <ul>
+<li><strong>sessionKey</strong>：<code>agent:&lt;agentId&gt;:&lt;rest&gt;</code></li>
+<li><strong>dmScope</strong>：默认 <code>main</code>（所有 DM 折叠为 <code>agent:&lt;agentId&gt;:main</code>），另有 per-peer / per-channel-peer / per-account-channel-peer</li>
+<li><strong>路由与身份</strong>：<code>bindings</code> 按 <code>(channel, accountId, peer)</code> 选 agent；<code>identityLinks</code> 映射同一人；<code>groupScope</code> 默认 per-group</li>
+</ul>
+          <span class="ref">详见 3.2 / 3.3</span></div>
+        </details>
+      </article>
+      <article class="qa">
+        <div class="q"><span class="num">3</span><span class="who-oc">OpenClaw</span><span class="qt">OpenClaw 的会话串行与队列：为什么串行单位是会话而不是全局？崩溃后未消费的输入怎么恢复？</span></div>
+        <details>
+          <summary><span class="lbl-open">显示答案</span><span class="lbl-close">收起</span></summary>
+          <div class="ans">
+          <ul>
+<li><strong>串行单位是会话</strong>：同一个 <code>sessionKey</code> 必须串行（否则上下文交错）；不同 key 互不共享历史，可以并行</li>
+<li><strong>输入先落库</strong>：accepted row 一直拥有该输入，直到 transcript 消费——记录在 <code>docs/concepts/queue.md</code></li>
+<li><strong>恢复</strong>：优雅停机写恢复标记（恢复到哪 + 还有哪些输入未消费）；启动时插入一条系统输入并重放未消费队列</li>
+<li><strong>为什么隔离</strong>：cron 型任务每次新 sessionId，不把后台执行混进主会话</li>
+</ul>
+          <span class="ref">详见 3.3 / 6.4</span></div>
+        </details>
+      </article>
+      <p class="subgrp">设计题 · 为什么这么选（取舍与反例）</p>
+      <article class="qa">
+        <div class="q"><span class="num">4</span><span class="who-both">两家对比</span><span class="qt">为什么「会话」和「记忆」要刻意分成两条线，不能拿会话存档当记忆？</span></div>
+        <details>
+          <summary><span class="lbl-open">显示答案</span><span class="lbl-close">收起</span></summary>
+          <div class="ans">
+          <ul>
+<li><strong>职责不同</strong>：会话是工作交互历史，只对那一次对话负责、按不活跃天数清理；记忆是跨会话的事实，要活过会话的生死</li>
+<li><strong>混在一起的代价</strong>：清理时会连该记的事一起删掉；检索时流水会淹没事实</li>
+<li><strong>两家都分线</strong>：OpenClaw 的 <code>session.maintenance</code> 清会话不碰 <code>MEMORY.md</code> / <code>USER.md</code> / <code>memory/*.md</code>；Hermes 的 prune 删会话，记忆在 <code>~/.hermes/memories/</code></li>
+<li><strong>交集只有一处</strong>：会话是事实的来源——靠 memory flush / 后台复盘把有价值的部分提炼进记忆</li>
+</ul>
+          <span class="ref">详见 3.3 / 2.3 ⑨</span></div>
+        </details>
+      </article>
+      <article class="qa">
+        <div class="q"><span class="num">5</span><span class="who-oc">OpenClaw</span><span class="qt">为什么 OpenClaw 默认不自动重置会话（<code>session.reset.mode: "none"</code>），把 daily / idle 做成可选？</span></div>
+        <details>
+          <summary><span class="lbl-open">显示答案</span><span class="lbl-close">收起</span></summary>
+          <div class="ans">
+          <ul>
+<li><strong>默认 none</strong>：不替用户决定何时断开——长对话保持连续，上下文不莫名其妙丢</li>
+<li><strong>可选两种</strong>：<code>daily</code>（默认本地 4 点，<code>atHour: 4</code>）或 <code>idle</code>（闲置分钟数），先到期者生效；<code>/new</code>、<code>/reset</code> 随时手动开新会话</li>
+<li><strong>代价由别的机制兜</strong>：会话一直变长 → 上下文靠压缩（checkpoint + 保留最近原文），磁盘靠 <code>session.maintenance</code> 按天数和预算清</li>
+<li><strong>设计原则</strong>：重置是破坏性动作，默认不做；需要预算可控的人自己开</li>
+</ul>
+          <span class="ref">详见 3.3</span></div>
+        </details>
+      </article>
+      <article class="qa">
+        <div class="q"><span class="num">6</span><span class="who-oc">OpenClaw</span><span class="qt">为什么要把路由身份（<code>session_key</code> / <code>chat_id</code> / <code>origin</code>）写进会话行里？丢了会怎样？</span></div>
+        <details>
+          <summary><span class="lbl-open">显示答案</span><span class="lbl-close">收起</span></summary>
+          <div class="ans">
+          <ul>
+<li><strong>重启恢复靠它认人</strong>：没有路由身份的会话行对恢复不可见，聊天会接回更早的一条会话（<code>hermes sessions repair-routing</code> 修的就是这类孤儿行）</li>
+<li><strong>并发、投递、权限都按它判</strong>：同一 sessionKey 串行、回复投递到哪、OAuth 登录只给 owner 私聊，都读这几个字段</li>
+<li><strong>它是行上的身份事实</strong>：改了等于换了会话，所以属于不可随便改写的字段</li>
+</ul>
+          <span class="ref">详见 3.2 / 3.3</span></div>
+        </details>
+      </article>
+      <article class="qa">
+        <div class="q"><span class="num">7</span><span class="who-both">两家对比</span><span class="qt">为什么 OpenClaw 做「同一个人跨渠道合并」（<code>identityLinks</code>），Hermes 做「按 profile 隔离」（<code>HERMES_HOME</code>）？</span></div>
+        <details>
+          <summary><span class="lbl-open">显示答案</span><span class="lbl-close">收起</span></summary>
+          <div class="ans">
+          <ul>
+<li><strong>OpenClaw 是单用户个人助手</strong>：一个人、多个渠道、一份记忆和一个主会话；不同平台的同一个人要映射成规范身份，否则「微信里说过的事钉钉不知道」</li>
+<li><strong>Hermes 是多 profile 架构</strong>：每个 profile 一套 <code>HERMES_HOME</code>（配置、记忆、技能、<code>state.db</code>）——隔离优先，互不串味</li>
+<li><strong>取舍</strong>：合并方便，但映射必须准（否则陌生人可能被映射成主用户）；隔离干净，但天然不跨身份共享上下文</li>
+</ul>
+          <span class="ref">详见 3.2 / 2.3</span></div>
+        </details>
+      </article>
+      <h2 id="s2">② 执行循环：一步之内怎么做完、在哪停（9 题）</h2>
+      <article class="qa">
+        <div class="q"><span class="num">8</span><span class="who-both">两家对比</span><span class="qt">OpenClaw 和 Hermes 的控制流分别是怎么表示的？分支由谁决定、宿主循环在哪儿？有没有图？</span></div>
+        <details>
+          <summary><span class="lbl-open">显示答案</span><span class="lbl-close">收起</span></summary>
+          <div class="ans">
+          <ul>
+<li>都是宿主代码里的 while 循环，<strong>没有图</strong></li>
+<li><strong>Hermes</strong>：<code>agent/conversation_loop.py</code> 的 <code>while ... and allows_another_model_call(...)</code>，之后 <code>run_tool_round if tool_calls else finish_text_response</code></li>
+<li><strong>OpenClaw</strong>：同样没有图——<code>docs/concepts/agent-loop.md</code> 里的 agent loop 是宿主里的 while（run / attempt），一次 run 内由模型输出决定走 <code>tool_calls</code> 还是直接回复</li>
+<li>分支只由模型输出决定；宿主管上限、取消、预算（Hermes 在 while 条件里，OpenClaw 在 run / attempt 的预算与取消里）</li>
+</ul>
+          <span class="ref">详见 6.4</span></div>
+        </details>
+      </article>
+      <article class="qa">
+        <div class="q"><span class="num">9</span><span class="who-both">两家对比</span><span class="qt">人会在哪些时机介入？无人值守任务默认怎么办？用户回答有哪几态？拒绝后怎么回到循环？</span></div>
+        <details>
+          <summary><span class="lbl-open">显示答案</span><span class="lbl-close">收起</span></summary>
+          <div class="ans">
+          <ul>
+<li><strong>三种介入</strong>：工具执行前审批 · agent 主动 <code>ask_user</code> / clarify · 用户打断</li>
+<li><strong>无人值守默认 deny</strong>：Hermes 的 <code>cron_mode</code>、<code>single_query_mode</code>、<code>unattended_mode</code> 下没人可问 → 一律拒绝；OpenClaw 对应的是 <code>askFallback</code> 默认 deny</li>
+<li><strong>回答三态</strong>：<code>accept / decline / cancel</code>；拒绝作为工具结果回交模型继续循环</li>
+<li><strong>默认模式</strong>：Hermes <code>approvals.mode</code> 默认 <code>smart</code>（辅助 LLM 判 APPROVE / DENY / ESCALATE）；OpenClaw 的无人值守走 <code>askFallback</code> = deny</li>
+</ul>
+          <span class="ref">详见 3.8 / 6.3</span></div>
+        </details>
+      </article>
+      <article class="qa">
+        <div class="q"><span class="num">10</span><span class="who-other">OpenHands</span><span class="qt">OpenHands 的 <code>step()</code> 六步是什么？压缩和超窗为什么要 return 而不是原地重试？</span></div>
+        <details>
+          <summary><span class="lbl-open">显示答案</span><span class="lbl-close">收起</span></summary>
+          <div class="ans">
+          <ul>
+<li><strong>六步</strong>：① 执行待确认动作 ② 压缩检查 ③ 调 LLM（超窗写 <code>CondensationRequest</code>）④ 解析响应生成 <code>ActionEvent</code> / <code>MessageEvent</code> ⑤ 确认检查（<code>WAITING_FOR_CONFIRMATION</code>）⑥ 执行并回填 <code>ObservationEvent</code></li>
+<li><strong>为什么 return</strong>：压缩和超窗本身要作为事件写进日志，下一步从新的事件视图继续——重放时每一步都和当时一致</li>
+<li><strong>结果</strong>：每步原子、可暂停 / 恢复；Agent 没有跨步可变状态</li>
+</ul>
+          <span class="ref">详见 4.3</span></div>
+        </details>
+      </article>
+      <article class="qa">
+        <div class="q"><span class="num">11</span><span class="who-both">各家</span><span class="qt">工具出错或被拒绝之后，怎么回到循环里？（OpenHands 的 <code>UserRejectObservation</code>、MCP 的 <code>isError</code>、异常分支补行）</span></div>
+        <details>
+          <summary><span class="lbl-open">显示答案</span><span class="lbl-close">收起</span></summary>
+          <div class="ans">
+          <ul>
+<li><strong>拒绝也是事件</strong>：OpenHands 记 <code>UserRejectObservation</code>（属于会进模型上下文的 <code>LLMConvertibleEvent</code>）；OpenClaw / Hermes 把拒绝当工具结果回交模型</li>
+<li><strong>错误透传</strong>：MCP 的 <code>isError</code> 原样透传；工具输出 schema 只校验成功结果</li>
+<li><strong>异常也要补行</strong>：取消、跳过、参数非法都补一条 tool 结果并落盘，否则历史断在「有调用无结果」</li>
+<li><strong>结果</strong>：循环不因一次失败而停，下一步仍由模型决定</li>
+</ul>
+          <span class="ref">详见 4.6 / 6.4</span></div>
+        </details>
+      </article>
+      <article class="qa">
+        <div class="q"><span class="num">12</span><span class="who-both">各家</span><span class="qt">失控怎么强制停？三家各有什么兜底？</span></div>
+        <details>
+          <summary><span class="lbl-open">显示答案</span><span class="lbl-close">收起</span></summary>
+          <div class="ans">
+          <ul>
+<li><strong>OpenClaw / Hermes</strong>：while 本身有上限（<code>allows_another_model_call</code>、预算、取消）；没有工具调用时走 <code>finish_text_response</code> 收尾</li>
+<li><strong>LangGraph</strong>：<code>recursion_limit</code> 兜底；<code>interrupt</code> 可暂停等人</li>
+<li><strong>审批环</strong>：Hermes 的拒绝断路器（连续被拒 3 次停）防止「审批—拒绝—再问」死循环</li>
+<li><strong>OpenHands</strong>：每步原子、可暂停 / 恢复；压缩与确认都会提前 return，不会卡在一轮里</li>
+</ul>
+          <span class="ref">详见 5.5 / 6.4</span></div>
+        </details>
+      </article>
+      <p class="subgrp">设计题 · 为什么这么选（取舍与反例）</p>
+      <article class="qa">
+        <div class="q"><span class="num">13</span><span class="who-both">两家对比</span><span class="qt">为什么执行循环必须由宿主代码实现并设上限，而不是让模型自己决定「要不要再调一次」？</span></div>
+        <details>
+          <summary><span class="lbl-open">显示答案</span><span class="lbl-close">收起</span></summary>
+          <div class="ans">
+          <ul>
+<li><strong>模型输出只是提议</strong>：停止、预算、取消、超时是宿主的责任；只靠提示词「请适可而止」，prompt 一改或模型跑偏就失控</li>
+<li><strong>上限长在循环条件里</strong>：Hermes <code>while ... and allows_another_model_call(...)</code>；LangGraph 用 <code>recursion_limit</code>；OpenClaw 在 run / attempt 的预算与取消里</li>
+<li><strong>正常收尾不是错误</strong>：没有工具调用就走 <code>finish_text_response</code> 分支</li>
+<li><strong>分工</strong>：控制流由模型决定，边界由代码决定——「System Prompt 只能引导，不能强制」</li>
+</ul>
+          <span class="ref">详见 6.4 / 5.5</span></div>
+        </details>
+      </article>
+      <article class="qa">
+        <div class="q"><span class="num">14</span><span class="who-both">两家对比</span><span class="qt">一次模型回复里有两个工具调用，一个失败一个成功——为什么成功的那条也必须回填结果？</span></div>
+        <details>
+          <summary><span class="lbl-open">显示答案</span><span class="lbl-close">收起</span></summary>
+          <div class="ans">
+          <ul>
+<li><strong>协议层</strong>：assistant 的每个 <code>tool_use</code> 都必须在紧接着的 <code>tool_result</code> 里得到应答，少一条 API 直接报错</li>
+<li><strong>语义层</strong>：成功那条不回，模型不知道它成了，下一轮可能重复调它——非幂等动作（发消息、扣款）会做两次</li>
+<li><strong>一一对应</strong>：按 <code>tool_call_id</code> 配对，不能把两条合并成一条回复</li>
+<li><strong>异常也要补行</strong>：取消、跳过、参数非法都补一条 tool 结果，否则历史断在「有调用无结果」，恢复时无法重建</li>
+</ul>
+          <span class="ref">详见 1.3 / 6.4</span></div>
+        </details>
+      </article>
+      <article class="qa">
+        <div class="q"><span class="num">15</span><span class="who-other">OpenHands</span><span class="qt">为什么把「等用户确认」建模成一个状态（<code>WAITING_FOR_CONFIRMATION</code>），而不是一个弹窗？</span></div>
+        <details>
+          <summary><span class="lbl-open">显示答案</span><span class="lbl-close">收起</span></summary>
+          <div class="ans">
+          <ul>
+<li><strong>弹窗是宿主的临时 UI</strong>：进程崩了、用户走开，这一轮就丢了；状态写在事件里就能暂停、恢复、续跑</li>
+<li><strong>状态能被跨进程看见</strong>：谁在等、等什么、超时怎么办；人机等待期间不计入执行耗时（<code>human_wait.py</code>）</li>
+<li><strong>与 step 的原子性一致</strong>：确认是执行前的闸门，没确认就不执行；重放时每一步都与当时一致</li>
+</ul>
+          <span class="ref">详见 4.6 / 6.3</span></div>
+        </details>
+      </article>
+      <article class="qa">
+        <div class="q"><span class="num">16</span><span class="who-both">各家</span><span class="qt">为什么循环里要把「大工具结果」截断 / 外置 + 指针，而不是原样塞回上下文？</span></div>
+        <details>
+          <summary><span class="lbl-open">显示答案</span><span class="lbl-close">收起</span></summary>
+          <div class="ans">
+          <ul>
+<li><strong>窗口是共享预算</strong>：一次大输出吃光上下文，后面的对话没地方；压缩再救也要花 token，而且是有损的</li>
+<li><strong>留「开头 + 指针」</strong>：模型知道有这份东西，需要细节再按指针去读（<code>sessions_search</code>、本机文件）</li>
+<li><strong>同一手法用两处</strong>：checkpoint 对超长消息也只留开头 + 指针（>2000 token）</li>
+</ul>
+          <span class="ref">详见 1.3 / 3.5</span></div>
+        </details>
+      </article>
+      <h2 id="s3">③ 状态与记忆：存哪、何时落盘、记什么（42 题）</h2>
+      <article class="qa">
+        <div class="q"><span class="num">17</span><span class="who-both">两家对比</span><span class="qt">默认会自动读你其他会话的历史吗？要去检索时，OpenClaw 的三条路和 Hermes 的一条路分别是什么？</span></div>
+        <details>
+          <summary><span class="lbl-open">显示答案</span><span class="lbl-close">收起</span></summary>
+          <div class="ans">
+          <ul>
+<li><strong>默认都不会自动读</strong>：上下文只含本会话历史 + 注入的记忆；别的会话不会在背后并入</li>
+<li><strong>OpenClaw · A 模型自觉</strong>：读 <code>memory_search</code> 的工具描述决定调不调（就是模型本身），片段回给模型可再 <code>memory_get</code></li>
+<li><strong>OpenClaw · B 规则预筛</strong>（<code>trigger-recall.ts</code>）：消息 × trigger 短语 ≥ 0.65，不调模型，自动注入 ≤3 条 / ≤1800 字符，只认 <code>MEMORY.md</code>、<code>USER.md</code></li>
+<li><strong>OpenClaw · C 意图正则</strong>（<code>hasRecallIntent</code>）：问旧事句式且 B 没强命中 → 起阻塞子 agent 深搜（默认 <code>escalate</code>）</li>
+<li><strong>Hermes 只有一条</strong>：模型自发调 <code>session_search</code>（FTS5 搜所有会话原文）——没有规则预筛、没有自动注入、没有记忆检索（<code>MEMORY.md</code> / <code>USER.md</code> 只注入不检索）</li>
+<li><strong>跨会话范围</strong>：OpenClaw 的 <code>memory_search</code> 默认不含会话流水（<code>sources = ["memory"]</code>），分别由 <code>sessions_search</code> 或 opt-in 的 <code>sessionMemory</code> 才有；Hermes 的 <code>session_search</code> 一上来就是全库会话</li>
+</ul>
+<p>一句话：默认都不读；OpenClaw 记忆检索三条路，Hermes 会话检索只有模型自发一条。</p>
+          </div>
+        </details>
+      </article>
+      <article class="qa">
+        <div class="q"><span class="num">18</span><span class="who-oc">OpenClaw</span><span class="qt">OpenClaw 的 <code>memory_search</code> 默认检索范围是哪些文件？会话流水要怎样才能进这条线？查会话原文用什么工具？</span></div>
+        <details>
+          <summary><span class="lbl-open">显示答案</span><span class="lbl-close">收起</span></summary>
+          <div class="ans">
+          <ul>
+<li><strong>范围</strong>：<code>sources = ["memory"]</code> → <code>MEMORY.md</code>、<code>USER.md</code>、<code>memory/YYYY-MM-DD.md</code>（含 slug 变体）、<code>memory/imports/*</code></li>
+<li><strong>会话流水</strong>：默认不在内；要进需 <code>experimental.sessionMemory: true</code> + <code>sources</code> 加 <code>"sessions"</code></li>
+<li><strong>查会话原文</strong>：<code>sessions_search</code>（纯全文）+ <code>sessions_history</code></li>
+</ul>
+          <span class="ref">详见 3.4</span></div>
+        </details>
+      </article>
+      <article class="qa">
+        <div class="q"><span class="num">19</span><span class="who-oc">OpenClaw</span><span class="qt">OpenClaw 的 <code>memory_search</code> 有哪三路召回？合并时关键词分数怎么处理？<code>minScore</code> 和 <code>maxResults</code> 默认多少？门槛按哪个分数判？</span></div>
+        <details>
+          <summary><span class="lbl-open">显示答案</span><span class="lbl-close">收起</span></summary>
+          <div class="ans">
+          <ul>
+<li><strong>三路</strong>：向量（语义；默认 OpenAI embedding，可换本地 / Ollama 等）· 关键词（SQLite 用 BM25；PG 用全文 rank / trigram）· 文件名（路径 / 基名）</li>
+<li><strong>合并</strong>：关键词分按比例缩放——最强关键词最多顶到最佳语义分——再加权求和</li>
+<li><strong>默认值</strong>：<code>minScore</code> 0.35（按<strong>衰减前</strong>判）· <code>maxResults</code> 6</li>
+</ul>
+          <span class="ref">详见 3.4</span></div>
+        </details>
+      </article>
+      <article class="qa">
+        <div class="q"><span class="num">20</span><span class="who-oc">OpenClaw</span><span class="qt">OpenClaw 合成之后的分数还要乘哪两项、做什么去重？<code>memory/YYYY-MM-DD.md</code> 与 <code>MEMORY.md</code> / <code>USER.md</code> 在时效衰减上有什么不同？MMR 的 λ 是多少？</span></div>
+        <details>
+          <summary><span class="lbl-open">显示答案</span><span class="lbl-close">收起</span></summary>
+          <div class="ans">
+          <ul>
+<li><strong>再乘时效</strong>：日记 30 天半衰期；<code>MEMORY.md</code> / <code>USER.md</code> evergreen 不过期</li>
+<li><strong>再乘重要度</strong>：1–10，缺失按中性算</li>
+<li><strong>MMR 去重</strong>：λ 0.7，只调顺序、不改分数</li>
+</ul>
+          <span class="ref">详见 3.4</span></div>
+        </details>
+      </article>
+      <article class="qa">
+        <div class="q"><span class="num">21</span><span class="who-oc">OpenClaw</span><span class="qt">OpenClaw 的 <code>memory/YYYY-MM-DD.md</code> 是什么文件、谁在写、什么时候会被加载进上下文？平时每轮都注入吗？</span></div>
+        <details>
+          <summary><span class="lbl-open">显示答案</span><span class="lbl-close">收起</span></summary>
+          <div class="ans">
+          <ul>
+<li><strong>是什么</strong>：每日笔记 = working layer，记观察、细节、会话摘要</li>
+<li><strong>谁写</strong>：模型写 + 自动 memory flush 写 + 人写</li>
+<li><strong>何时加载</strong>：平时不注入，只能 <code>memory_search</code> / <code>memory_get</code> 按需检索；仅 <code>/new</code>、<code>/reset</code> 时加载今天与昨天（含 slug 变体）</li>
+</ul>
+          <span class="ref">详见 3.4</span></div>
+        </details>
+      </article>
+      <article class="qa">
+        <div class="q"><span class="num">22</span><span class="who-hm">Hermes</span><span class="qt">Hermes 有没有按日记忆文件？有没有向量检索？它的记忆检索靠什么、什么时候触发？</span></div>
+        <details>
+          <summary><span class="lbl-open">显示答案</span><span class="lbl-close">收起</span></summary>
+          <div class="ans">
+          <ul>
+<li><strong>没有</strong>：按日记忆、向量检索</li>
+<li><strong>只有</strong>：<code>state.db</code> 会话全文 + FTS5（trigram）</li>
+<li><strong>怎么触发</strong>：<code>session_search</code>，默认 defer，模型自发调用</li>
+<li><strong>也没有</strong>：衰减、importance、来源列</li>
+</ul>
+          <span class="ref">详见 2.3</span></div>
+        </details>
+      </article>
+      <article class="qa">
+        <div class="q"><span class="num">23</span><span class="who-both">两家对比</span><span class="qt">「OpenClaw 强在陈述性记忆，Hermes 强在程序性记忆」具体指什么差别？Hermes 技能数量大时怎么管？</span></div>
+        <details>
+          <summary><span class="lbl-open">显示答案</span><span class="lbl-close">收起</span></summary>
+          <div class="ans">
+          <ul>
+<li><strong>OpenClaw 存「你的事」</strong>：<code>USER.md</code> / <code>MEMORY.md</code> / 日记 + 混合检索按需召回，容量几乎不设限</li>
+<li><strong>Hermes 存「做法」</strong>：技能 <code>SKILL.md</code> 经后台复盘自动固化</li>
+<li><strong>技能多怎么管</strong>：索引（<code>index_desc_limit</code> 默认 60，可调 60–1024）· <code>compact_categories</code> · 按条件加载 · curator 生命周期</li>
+</ul>
+          <span class="ref">详见 2.3 / 3.6</span></div>
+        </details>
+      </article>
+      <article class="qa">
+        <div class="q"><span class="num">24</span><span class="who-hm">Hermes</span><span class="qt">Hermes 的 curator 负责什么？它会不会改写你手写的技能或记忆？容量上限大概是多少、超了会怎样？</span></div>
+        <details>
+          <summary><span class="lbl-open">显示答案</span><span class="lbl-close">收起</span></summary>
+          <div class="ans">
+          <ul>
+<li><strong>默认</strong>：<code>enabled: true</code> · <code>interval_hours: 168</code> · <code>min_idle_hours: 2</code></li>
+<li><strong>淘汰</strong>：14 天 stale、30 天 archive 到 <code>.archive/</code>，备份 keep 2；<code>consolidate</code>、<code>prune_builtins</code> 默认关</li>
+<li><strong>不碰</strong>：不替你写新技能，也不改写你手写的东西</li>
+<li><strong>容量</strong>：约 2200 / 1375 字符，超限<strong>拒写</strong>（不是压缩）</li>
+</ul>
+          <span class="ref">详见 2.3</span></div>
+        </details>
+      </article>
+      <article class="qa">
+        <div class="q"><span class="num">25</span><span class="who-both">两家对比</span><span class="qt">「越用越聪明」的瓶颈到底是什么？OpenClaw 和 Hermes 有没有参数学习（改模型权重）？</span></div>
+        <details>
+          <summary><span class="lbl-open">显示答案</span><span class="lbl-close">收起</span></summary>
+          <div class="ans">
+          <ul>
+<li><strong>瓶颈</strong>：下次任务时，存的东西能不能自动回到上下文——不是存了多少</li>
+<li><strong>没有参数学习</strong>：两家都只改文件 / 技能，不动模型权重</li>
+</ul>
+          <span class="ref">详见 2.3</span></div>
+        </details>
+      </article>
+      <article class="qa">
+        <div class="q"><span class="num">26</span><span class="who-both">两家对比</span><span class="qt">被叫做 checkpoint 的东西要分哪三类？OpenClaw / Hermes 分别记什么？</span></div>
+        <details>
+          <summary><span class="lbl-open">显示答案</span><span class="lbl-close">收起</span></summary>
+          <div class="ans">
+          <ul>
+<li><strong>① 逐事件日志</strong>：一直追加，意图行 + 结果行</li>
+<li><strong>② 压缩摘要</strong>：决定模型看到什么（Hermes 代际归档 / OpenClaw <code>compaction</code> 条目带 <code>firstKeptEntryId</code>）</li>
+<li><strong>③ 恢复标记</strong>：resume marker——优雅停机写，启动时插入系统输入并重放未消费队列</li>
+</ul>
+          <span class="ref">详见 6.4</span></div>
+        </details>
+      </article>
+      <article class="qa">
+        <div class="q"><span class="num">27</span><span class="who-both">两家对比</span><span class="qt">落盘时机里「不可逆」「用户可见」这两条原则是代码里的分支判断吗？为什么查询也是前后各写一次？</span></div>
+        <details>
+          <summary><span class="lbl-open">显示答案</span><span class="lbl-close">收起</span></summary>
+          <div class="ans">
+          <ul>
+<li><strong>不是分支</strong>，是解释「统一顺序为何必须如此」的两条理由：意图先于副作用落盘、结果先于用户可见落盘</li>
+<li><strong>所有工具调用一视同仁</strong>：查询也前后各写一次，否则恢复时会有「有结果无调用」</li>
+<li><strong>另加三个状态边界</strong>：输入准入、压缩前、轮末</li>
+</ul>
+          <span class="ref">详见 6.4</span></div>
+        </details>
+      </article>
+      <article class="qa">
+        <div class="q"><span class="num">28</span><span class="who-both">两家对比</span><span class="qt">什么情况下不落盘？流式输出时写不写？</span></div>
+        <details>
+          <summary><span class="lbl-open">显示答案</span><span class="lbl-close">收起</span></summary>
+          <div class="ans">
+          <ul>
+<li>流式 token 的中间增量不落库，只落最终回复</li>
+</ul>
+          <span class="ref">详见 6.4</span></div>
+        </details>
+      </article>
+      <article class="qa">
+        <div class="q"><span class="num">29</span><span class="who-oc">OpenClaw</span><span class="qt">OpenClaw 的会话多了会膨胀吗？<code>session.maintenance</code> 按什么淘汰、按什么兜底？哪些会话不删？<code>MEMORY.md</code> 这些记忆文件会被清掉吗？</span></div>
+        <details>
+          <summary><span class="lbl-open">显示答案</span><span class="lbl-close">收起</span></summary>
+          <div class="ans">
+          <ul>
+<li><strong>时间轴</strong>：7 天面板下架（<code>archiveDashboardAfter</code>）→ 30 天不活跃 transcript 转冷存 JSONL（<code>coldStorage.afterDays</code>）→ 30 天 <code>pruneAfter: "30d"</code>：普通会话<strong>归档</strong>（置 <code>archivedAt</code> + <code>archiveReason: "age-retention"</code>，transcript 行还在 SQLite）；自动化会话直接删条目</li>
+<li><strong>软还是硬</strong>：绝大多数是<strong>软删</strong>。年龄到了、<code>maxEntries: 5000</code> 超了，都只是归档，行还在库里；要物理变小得 offline 跑 <code>openclaw doctor --session-sqlite compact</code></li>
+<li><strong>硬删只在两处</strong>：① 自动化会话（cron / hooks / heartbeat / ACP / sub-agent / model-run 检查）直接从存储删掉；② 磁盘超 <code>maxDiskBytes: 10GB</code> 的 80% 还压不下去时，归档并删 transcript / trajectory / search 行（原文转压缩归档 blob），再不够才永久删 <code>active-session-cap</code> 归档的会话</li>
+<li><strong>不删</strong>：正在用 / 被路由 / 在飞；主会话 <code>main</code> / 线程 / 群聊 / 频道受保护；<code>preserveRecent</code> 护近期；incognito 只在内存</li>
+<li><strong>30 天不是删除，一年前还能继续吗</strong>：普通会话能——30 天只是原地归档（sessionId + transcript 都在），负载转冷存 <code>*.jsonl.zst</code>；UI 切到 Archived / All 找到它，点开自动还原冷存，点 Unarchive 就能接着聊；自动化会话 30 天后直接删条目，续不了</li>
+<li><strong>归档 ≠ 搜不到，冷存才是</strong>：没有第二个库——「活跃列表」只是 <code>sessions_list</code> 默认 <code>archived: false</code> 的过滤视图（UI Status 默认 Active）；检索也不从列表走，<code>sessions_search</code> 直接查 FTS 索引，归档会话也能命中；搜不到的是<strong>冷存</strong>的（默认同样 30 天不活跃触发）：transcript 搬去 <code>.jsonl.zst</code>、旧 FTS 行被清、返回 <code>archivedTranscriptsExcluded</code> 提示，打开会话触发还原后又可搜</li>
+<li><strong>每日总结也不清</strong>：<code>MEMORY.md</code> / <code>USER.md</code> / <code>memory/YYYY-MM-DD.md</code> 都不在 <code>session.maintenance</code> 链上，没有自动清理；只有 <code>memory forget</code> 按会话血缘删条目并保留转录</li>
+</ul>
+          <span class="ref">详见 3.3</span></div>
+        </details>
+      </article>
+      <article class="qa">
+        <div class="q"><span class="num">30</span><span class="who-oc">OpenClaw</span><span class="qt">OpenClaw 的 <code>memory_search</code> 默认为什么不搜会话流水？那会话怎么查、怎么才能进混合检索？</span></div>
+        <details>
+          <summary><span class="lbl-open">显示答案</span><span class="lbl-close">收起</span></summary>
+          <div class="ans">
+          <ul>
+<li><strong>默认只搜 md</strong>：<code>sources = ["memory"]</code> → <code>MEMORY.md</code> / <code>USER.md</code> / 日记 / 导入</li>
+<li><strong>会话另走一条线</strong>：<code>sessions_search</code>（纯全文，<code>tools.sessions.visibility</code> 默认 <code>all</code>）——避免流水搅乱语义 / 衰减 / 去重，也省掉给海量流水做向量化的成本</li>
+<li><strong>要进混合检索</strong>：opt-in——<code>experimental.sessionMemory: true</code> + <code>sources</code> 加 <code>"sessions"</code></li>
+</ul>
+          <span class="ref">详见 3.4</span></div>
+        </details>
+      </article>
+      <article class="qa">
+        <div class="q"><span class="num">31</span><span class="who-hm">Hermes</span><span class="qt">Hermes 的 <code>MEMORY.md</code> / <code>USER.md</code> 为什么不建索引也不检索？代价是什么？</span></div>
+        <details>
+          <summary><span class="lbl-open">显示答案</span><span class="lbl-close">收起</span></summary>
+          <div class="ans">
+          <ul>
+<li><strong>因为锁死</strong>：容量约 2200 / 1375 字符、超限拒写 → 小到每轮能整份塞进 prompt</li>
+<li><strong>好处</strong>：最可靠、零检索成本、不存在「忘了搜」</li>
+<li><strong>代价</strong>：写满就写不进，只能覆盖或删旧的；细节没有可增长笔记可放，只能进技能，或留在会话里靠 <code>session_search</code> 翻原话</li>
+</ul>
+          <span class="ref">详见 2.3 / 3.4</span></div>
+        </details>
+      </article>
+      <article class="qa">
+        <div class="q"><span class="num">32</span><span class="who-both">两家对比</span><span class="qt">Hermes 把 <code>MEMORY.md</code> / <code>USER.md</code> 整份塞进 prompt；OpenClaw 不是也有这两份文件吗？它到底注不注入、说「外置检索」指的是哪些文件？各自代价是什么？</span></div>
+        <details>
+          <summary><span class="lbl-open">显示答案</span><span class="lbl-close">收起</span></summary>
+          <div class="ans">
+          <ul>
+<li><strong>先纠正前提</strong>：OpenClaw 的 <code>MEMORY.md</code> / <code>USER.md</code> <strong>也注入</strong>——会话启动时作为 curated core 整份进系统提示（受引导文件预算截断，<code>USER.md</code> 单独小预算），不用搜就能看到，和 Hermes 一样</li>
+<li><strong>「外置检索」说的是第三层</strong>：<code>memory/YYYY-MM-DD.md</code> 每日笔记（含 slug 变体）和 <code>memory/imports/*</code> 平时不注入，靠 <code>memory_search</code> 三路混合检索 + <code>memory_get</code> 读原文；会话流水另走 <code>sessions_search</code>，默认不进 <code>memory_search</code></li>
+<li><strong>Hermes · 两份锁死</strong>：容量约 2200 / 1375 字符、超限拒写，小到每轮能整份塞进 prompt；确定性强（每轮都看得到），代价是写满就写不进，细节没有可增长笔记可放，只能进技能或靠 <code>session_search</code> 翻原话</li>
+<li><strong>OpenClaw · 常驻两份 + 日记外置</strong>：常驻两份无硬上限（靠预算截断），细节可以无限写进日记；代价是「要检索」——模型不调或规则没命中就等于没看见，还要付 embedding 成本与排序规则复杂度（衰减 / 重要度 / MMR）</li>
+</ul>
+          <span class="ref">详见 3.4</span></div>
+        </details>
+      </article>
+      <article class="qa">
+        <div class="q"><span class="num">33</span><span class="who-both">两家对比</span><span class="qt">为什么 Hermes 用 FTS5 一路就够，OpenClaw 要做向量 + BM25 + 文件名三路？</span></div>
+        <details>
+          <summary><span class="lbl-open">显示答案</span><span class="lbl-close">收起</span></summary>
+          <div class="ans">
+          <ul>
+<li><strong>Hermes 只要「找原话」</strong>：报错串、ID、原句 → 词命中最准；FTS5 同库零依赖（trigram 管中文）</li>
+<li><strong>OpenClaw 搜的是自然语言笔记</strong>：摘要、偏好、决定，提问措辞与原文常不一致 → 必须加向量做语义</li>
+<li><strong>文件名的分工</strong>：管「按日期 / 主题找哪篇」</li>
+<li><strong>排序再叠一层</strong>：衰减 / 重要度 / MMR</li>
+</ul>
+          <span class="ref">详见 3.4</span></div>
+        </details>
+      </article>
+      <article class="qa">
+        <div class="q"><span class="num">34</span><span class="who-both">两家对比</span><span class="qt">「OpenClaw 把陈述性记忆做成可增长档案，Hermes 把程序性记忆做成技能」——这两种侧重，怎么解释「Hermes 没有记忆检索」这一条？</span></div>
+        <details>
+          <summary><span class="lbl-open">显示答案</span><span class="lbl-close">收起</span></summary>
+          <div class="ans">
+          <ul>
+<li><strong>陈述性记忆</strong>：关于你的事（人物、偏好、决定、日期、待办）——持续累积、彼此不相关 → 常驻两份写不下，细节只能外置成日记档案、按需检索</li>
+<li><strong>程序性记忆</strong>：关于「怎么做」——做成 <code>SKILL.md</code> 按需加载（索引只挂一行），不走检索</li>
+<li><strong>所以</strong>：Hermes 记忆只留两份精简画像常驻注入，没量也没必要建索引；OpenClaw 常驻两份之外还有可增长的日记与导入，技能只是说明书，记忆才是主战场</li>
+</ul>
+          <span class="ref">详见 2.3 / 3.4</span></div>
+        </details>
+      </article>
+      <article class="qa">
+        <div class="q"><span class="num">35</span><span class="who-oc">OpenClaw</span><span class="qt">OpenClaw 的 memory 索引和经典 RAG 的索引建立机制，是同一套吗？</span></div>
+        <details>
+          <summary><span class="lbl-open">显示答案</span><span class="lbl-close">收起</span></summary>
+          <div class="ans">
+          <ul>
+<li><strong>同源内核</strong>：切块 → embedding → 向量列 + BM25 倒排 + 元数据</li>
+<li><strong>轻量外壳</strong>：索引就在 agent 自己的 <code>openclaw-agent.sqlite</code>（可选 PG），随写增量同步、查询可补建；无独立向量库、无 rerank 模型</li>
+<li><strong>排序</strong>：固定规则——衰减 × 重要度 × MMR</li>
+<li><strong>独有元数据</strong>：<code>provenance</code> / <code>importance</code> / <code>trigger</code>，模型改不了</li>
+<li><strong>切块小设计</strong>：Markdown 标题并进后面正文那一块</li>
+</ul>
+          <span class="ref">详见 3.4</span></div>
+        </details>
+      </article>
+      <article class="qa">
+        <div class="q"><span class="num">36</span><span class="who-oc">OpenClaw</span><span class="qt">OpenClaw 支持对每日总结（<code>memory/YYYY-MM-DD.md</code>）检索，是不是因为总结过、不是流水账，更好检索？</span></div>
+        <details>
+          <summary><span class="lbl-open">显示答案</span><span class="lbl-close">收起</span></summary>
+          <div class="ans">
+          <ul>
+<li><strong>信噪比</strong>：日记是提炼过的决定 / 结论 / 日期 / 人名，措辞更接近提问</li>
+<li><strong>块质量与成本</strong>：原始 transcript 巨大、工具输出噪声多，切块多还抢名额，还要做可见性与隐私处理</li>
+<li><strong>时间语义</strong>：日记有日期，30 天半衰期才有意义</li>
+<li><strong>代价</strong>：只能召回「写进日记的东西」——没写的细节靠 <code>sessions_search</code>（或 opt-in <code>sessionMemory</code>）补，分工是「先找摘要、再翻原文」</li>
+</ul>
+          <span class="ref">详见 3.4</span></div>
+        </details>
+      </article>
+      <article class="qa">
+        <div class="q"><span class="num">37</span><span class="who-both">两家对比</span><span class="qt">用久了以后，OpenClaw 和 Hermes 各自「越长越大」的是什么？哪些东西是不增长的？</span></div>
+        <details>
+          <summary><span class="lbl-open">显示答案</span><span class="lbl-close">收起</span></summary>
+          <div class="ans">
+          <table>
+            <thead><tr><th></th><th>越用越长（增量）</th><th>不增长 / 有约束</th></tr></thead>
+            <tbody>
+              <tr>
+                <th>OpenClaw</th>
+                <td><code>memory/YYYY-MM-DD.md</code>（主体）<br>会话存档</td>
+                <td><code>MEMORY.md</code> / <code>USER.md</code> 会长，但被整理成「精选」、受预算<br>技能：Skill Workshop 自动学的（默认 <code>auto</code>）+ 人写 / ClawHub 安装；30 天没人用归档</td>
+              </tr>
+              <tr>
+                <th>Hermes</th>
+                <td><code>skills/</code>（技能）<br><code>state.db</code>（会话库，靠 auto_prune 真删控量，默认关）</td>
+                <td><code>MEMORY.md</code> / <code>USER.md</code> 容量锁死，只覆盖不增长</td>
+              </tr>
+            </tbody>
+          </table>
+          <p><strong>一句话：</strong>增量分别在「记忆」与「技能 + 会话库」；两边都不改模型权重。</p><span class="ref">详见 2.3 / 3.4</span></div>
+        
+        </details>
+      </article>
+      <article class="qa">
+        <div class="q"><span class="num">38</span><span class="who-oc">OpenClaw</span><span class="qt">OpenClaw 的技能能自动生成吗？Skill Workshop 和 ClawHub 分别是什么？</span></div>
+        <details>
+          <summary><span class="lbl-open">显示答案</span><span class="lbl-close">收起</span></summary>
+          <div class="ans">
+          <ul>
+<li><strong>能，而且默认开着</strong>：<code>skill-workshop</code> 是内置插件、默认启用；agent 自己写的技能叫 learned skills，存在 <code>&lt;state dir&gt;/agents/&lt;agentId&gt;/agent/workshop-skills/</code></li>
+<li><strong>什么时候学</strong>：轮内补 / 修技能、做完硬活存一条；每累计 10 次模型迭代后台复盘一次；<code>/learn [要求]</code>；Control UI 的「Learn from history」</li>
+<li><strong>三种模式</strong>：<code>auto</code>（默认，直接保存）· <code>propose</code>（存草稿待人审）· <code>off</code>；每次改动先存旧版、可 undo；30 天没人用归档；每天一次 skill diet 缩小过大的技能</li>
+<li><strong>ClawHub</strong>：社区分发，安装别人写的；另有内置 / 预置 100+</li>
+<li><strong>加载优先级</strong>：工作区 <code>/skills</code> → 项目 <code>.agents/skills</code> → 个人 <code>~/.agents/skills</code> → 托管 <code>~/.openclaw/skills</code> → 内置 → extraDirs / 插件；同名高优先级赢</li>
+</ul>
+          <span class="ref">详见 3.6</span></div>
+        </details>
+      </article>
+      <article class="qa">
+        <div class="q"><span class="num">39</span><span class="who-hm">Hermes</span><span class="qt">Hermes 自动写的 skill 存在哪个目录？会话和 FTS 索引存在哪个文件？为什么要自动清理？</span></div>
+        <details>
+          <summary><span class="lbl-open">显示答案</span><span class="lbl-close">收起</span></summary>
+          <div class="ans">
+          <ul>
+<li><strong>技能目录</strong>：默认 <code>~/.hermes/skills/</code>（<code>skills.create_dir</code> 可改，<code>external_dirs</code> 挂外部目录）</li>
+<li><strong>会话库</strong>：<strong>单个文件</strong> <code>~/.hermes/state.db</code>（不是目录）——含 messages、<code>messages_fts</code> / <code>_trigram</code>、运行状态表</li>
+<li><strong>为何清理</strong>：不清理 <code>messages</code> 与 FTS 索引无限增长，检索和 <code>/resume</code> 列表变慢、磁盘变大，所以有 <code>auto_prune</code></li>
+<li><strong>它是硬删，不是「状态过期」</strong>：<code>auto_prune</code> 走 <code>prune</code>，<code>DELETE FROM messages</code> / <code>sessions</code>，FTS 行由触发器同删，连带收据、路由键和 <code>sessions/</code> 下转录文件；「过期」不是行上的状态字段，而是删除时按 <code>ended_at</code> / <code>last_activity_at</code> 与 <code>retention_days: 90</code> 算出的 <code>WHERE</code> 条件</li>
+<li><strong>只改状态的是 <code>auto_archive</code></strong>：置 <code>archived=1</code>，行和消息都在、磁盘不变；默认 <code>auto_prune</code> / <code>auto_archive</code> 都是 <code>false</code>；硬删后文件不立刻变小，要 <code>VACUUM</code> 或 <code>hermes sessions optimize-storage</code> 才还盘</li>
+</ul>
+          <span class="ref">详见 2.3 ⑨ / 3.3</span></div>
+        </details>
+      </article>
+      <article class="qa">
+        <div class="q"><span class="num">40</span><span class="who-oc">OpenClaw</span><span class="qt">OpenClaw 的记忆分哪四层？各放什么、谁写、什么时候进上下文？第一层里 <code>AGENTS.md</code> 和 <code>SOUL.md</code> 各管什么，和 Claude Code 的 <code>CLAUDE.md</code> 是一回事吗？</span></div>
+        <details>
+          <summary><span class="lbl-open">显示答案</span><span class="lbl-close">收起</span></summary>
+          <div class="ans">
+          <ul>
+<li><strong>Instructions 指令层</strong>：<code>AGENTS.md</code> + <code>SOUL.md</code>（+ <code>IDENTITY.md</code>）；只由人写，始终注入</li>
+<li><strong><code>AGENTS.md</code> 管「怎么干活」</strong>：操作规则、红线（不泄露隐私、破坏性操作先确认、深夜别主动发消息、<code>trash</code> 优先于 <code>rm</code>）、记忆存取约定、<code>## Tools</code> 本地环境说明（只是提示，不控制工具开关）——≈ Claude Code 的 <code>CLAUDE.md</code></li>
+<li><strong><code>SOUL.md</code> 管「谁在说话」</strong>：人格、语气、立场、表达边界（模板：有观点、别谄媚、先查再问、你是客人 + <code>## Vibe</code> 段）——Claude Code 没有一对一对应，最近的是输出样式（output style）或 <code>--append-system-prompt</code></li>
+<li><strong>机制相同，分工是约定</strong>：都在系统提示的 <code># Project Context</code> 段，按 <code>AGENTS.md</code> → <code>SOUL.md</code> → <code>IDENTITY.md</code> → <code>USER.md</code> → <code>TOOLS.md</code> → <code>BOOTSTRAP.md</code> → <code>MEMORY.md</code> 排序，单文件超 <code>bootstrapMaxChars</code>（20,000 字符）截断；<code>CLAUDE.md</code> 按组织 / 用户 / 项目 / 本地分层叠加、子目录懒加载，OpenClaw 只认工作区根目录一份（Claude Code 2.1.277+ 也能直接读 <code>AGENTS.md</code> 代替 <code>CLAUDE.md</code>）</li>
+<li><strong>不是每个会话都给全</strong>：群聊 / 频道、子 agent、cron 会滤掉 <code>MEMORY.md</code>；子 agent 只拿 <code>AGENTS.md</code>，cron 拿 <code>AGENTS.md</code> / <code>SOUL.md</code> / <code>IDENTITY.md</code> / <code>USER.md</code></li>
+<li><strong>Curated 常驻</strong>：<code>MEMORY.md</code> / <code>USER.md</code>，模型 / memory flush / 人写；会话启动加载受预算限制，<code>USER.md</code> 单独 4,000 字符预算</li>
+<li><strong>Episodic 情景</strong>：<code>memory/YYYY-MM-DD.md</code> + session transcripts；不自动注入，按需检索（<code>/new</code> 加载今昨日记）</li>
+<li><strong>Prospective 前瞻</strong>：standing intents（SQLite 表，<code>intent</code> 工具写）+ cron</li>
+<li>SQLite 只存索引与元数据，正文永远是 Markdown</li>
+</ul>
+          <span class="ref">详见 3.4</span></div>
+        </details>
+      </article>
+      <article class="qa">
+        <div class="q"><span class="num">41</span><span class="who-oc">OpenClaw</span><span class="qt">OpenClaw 的 memory flush 什么时候触发？为什么放在压缩前？用哪个对话副本？</span></div>
+        <details>
+          <summary><span class="lbl-open">显示答案</span><span class="lbl-close">收起</span></summary>
+          <div class="ans">
+          <ul>
+<li><strong>是什么</strong>：flush 本义是「把缓存刷盘」——趁对话还在上下文里、快被压缩掉，让模型把值得留的事实<strong>写到磁盘文件</strong>（当日笔记 <code>memory/YYYY-MM-DD.md</code>）</li>
+<li><strong>时机</strong>：距压缩阈值还差 <code>softThresholdTokens</code>（默认 4000 token）时；模型可见历史满 <code>forceFlushTranscriptBytes</code>（默认 2MB）也会强刷</li>
+<li><strong>怎么做</strong>：宿主用当前会话模型跑一轮静默对话，系统提示是「Pre-compaction memory flush turn. The session is near auto-compaction; capture durable memories to disk.」；模型用 <code>write</code> 追加新内容，只许追加（回放整篇 / 复制旧段落会被拒）、不许改 <code>MEMORY.md</code> / <code>SOUL.md</code> / <code>AGENTS.md</code>、不许建带时分的变体文件名，没东西写就回 <code>NO_REPLY</code></li>
+<li><strong>私有副本</strong>：这轮跑在私有对话副本上，后续用户轮次看不到这些 housekeeping 消息，但落盘文件照常生效；工作区只读 / 沙箱只读时跳过，跳过或失败不影响压缩继续</li>
+<li><strong>为什么在压缩前</strong>：压缩有损（旧消息只剩 9 标题 checkpoint）、落盘无损——固定在这个时机写比指望模型自己记得可靠</li>
+</ul>
+          <span class="ref">详见 3.4</span></div>
+        </details>
+      </article>
+      <article class="qa">
+        <div class="q"><span class="num">42</span><span class="who-oc">OpenClaw</span><span class="qt">OpenClaw 的 Prospective（前瞻记忆）是什么、具体拿来干什么？怎么触发、怎么失效？</span></div>
+        <details>
+          <summary><span class="lbl-open">显示答案</span><span class="lbl-close">收起</span></summary>
+          <div class="ans">
+          <ul>
+<li><strong>是什么</strong>：条件触发式便签——「听到 X 就提醒我做 Y」；没有时钟，只等事件出现。例 1：「下次发版提醒我更新 changelog」（触发词 <code>["发版","release"]</code>）；例 2：「等 Alice 提到上线窗口，就问一句回滚负责人定了没」</li>
+<li><strong>用途</strong>：补事实记忆（每次启动都占上下文）、情景记忆（要模型主动搜）、cron（到点触发、跟聊什么无关）三者的空档——<strong>存着不占上下文，命中才注入</strong>；到点的提醒仍走 cron，不用这层</li>
+<li><strong>怎么存</strong>：<code>intent</code> 工具写 SQLite <code>standing_intents</code> 表：触发词 · 作用域（默认当前渠道 + 当前发送者，可 <code>anywhere</code> / <code>anyone</code>）· 过期默认 90 天 · fire budget 默认 3 · 冷却默认 24h · 状态 <code>pending</code> → <code>armed</code> → <code>fired</code> → <code>done</code> / <code>cancelled</code> / <code>expired</code>；只有 channel owner 能创建</li>
+<li><strong>怎么触发</strong>：FTS 触发词预筛（不调模型；英文按整词、中文按子串，一组词全中才算）→ 命中后注入一段隐藏上下文，如 <code>Standing intent (created 2026-07-27): Confirm the rollback owner.</code>，同时 <code>fire_count + 1</code>、记 <code>last_fired_at</code>、进冷却；每轮最多注入 3 条、最多扫 256 个候选</li>
+<li><strong>何时失效</strong>：次数用完（<code>done</code>）/ 过期（<code>expired</code>）/ 显式取消（<code>cancelled</code>，不做推断）；Hermes 没有这一层</li>
+</ul>
+          <span class="ref">详见 3.4</span></div>
+        </details>
+      </article>
+      <article class="qa">
+        <div class="q"><span class="num">43</span><span class="who-oc">OpenClaw</span><span class="qt">OpenClaw 压缩压成什么？原文还在吗？pruning 和 compaction 有什么区别？</span></div>
+        <details>
+          <summary><span class="lbl-open">显示答案</span><span class="lbl-close">收起</span></summary>
+          <div class="ans">
+          <ul>
+<li><strong>触发</strong>：达到 <code>min(窗口 85%, 窗口 − 输出预留)</code> 先压（100 万窗口≈ 85 万）；另有 <code>/compact</code> 手动</li>
+<li><strong>压成</strong>：9 标题 checkpoint（Goal / Pending asks / In progress / Next / Done / Decisions / Constraints / Exact identifiers / Unverified），预算 6000 token，原地更新</li>
+<li><strong>保留</strong>：最近 <code>keepRecentTokens</code>（默认 20000）原文；工具调用与结果成对；用户原话逐字保留，超 ~2000 token 的长消息只留开头 + 指针</li>
+<li><strong>原文还在</strong>：压缩只改「模型看到什么」，完整会话仍可 <code>sessions_search</code> 回查</li>
+<li><strong>pruning vs compaction</strong>：pruning 只裁旧工具结果、内存生效、不落盘；compaction 替换整段历史并写入会话记录</li>
+</ul>
+          <span class="ref">详见 3.5</span></div>
+        </details>
+      </article>
+      <article class="qa">
+        <div class="q"><span class="num">44</span><span class="who-other">OpenHands</span><span class="qt">OpenHands 的 Condenser 怎么压？事件日志无限增长怎么办？</span></div>
+        <details>
+          <summary><span class="lbl-open">显示答案</span><span class="lbl-close">收起</span></summary>
+          <div class="ans">
+          <ul>
+<li><strong>做法</strong>：滚动窗口——<code>keep_first</code> 默认 4（系统提示 / 初始消息），tail 留最近，middle 交摘要模型</li>
+<li><strong>阈值</strong>：<code>max_size</code> 默认 120 条，压完约 <code>max_size // 2</code> = 60 条</li>
+<li><strong>实现</strong>：<code>LLMSummarizingCondenser</code> · <code>PipelineCondenser</code>（多级）· <code>NoOpCondenser</code></li>
+<li><strong>折叠不删除</strong>：只压「模型看到的视图」（写 <code>CondensationSummaryEvent</code>），原文仍在 <code>EventLog</code></li>
+</ul>
+          <span class="ref">详见 4.4</span></div>
+        </details>
+      </article>
+      <article class="qa">
+        <div class="q"><span class="num">45</span><span class="who-hm">Hermes</span><span class="qt">Hermes 的 <code>state.db</code> 里都存了什么？<code>archive</code> 和 <code>prune</code> 哪个是硬删？删完文件为什么不立刻变小、靠什么收回？默认会自动删吗？</span></div>
+        <details>
+          <summary><span class="lbl-open">显示答案</span><span class="lbl-close">收起</span></summary>
+          <div class="ans">
+          <ul>
+<li><strong>一个库、几组表</strong>：会话与原文（<code>sessions</code> · <code>messages</code> · <code>tool_attempts</code> · <code>session_model_usage</code> · <code>system_prompts</code>）；两套 FTS（<code>messages_fts</code> 词索引 + <code>messages_fts_trigram</code> 中文，external-content 视图 + 触发器同步）；队列与收据（<code>session_admissions</code> · <code>worker_executions</code> · <code>worker_receipts</code> · <code>state_meta</code>）；网关与租约（<code>gateway_routing</code> · <code>session_turn_leases</code> · <code>compression_locks</code> …）；运行表（<code>cron_incidents</code> · <code>deliveries</code> · <code>executions</code> · <code>counter_aggregates</code>）</li>
+<li><strong><code>archive</code> 是软的</strong>：只把 <code>archived</code> 置 1（自动归档另记 <code>auto_archived</code>），<code>sessions</code> 行与 <code>messages</code> 一行没少、磁盘不省；只是从列表里消失，且默认不被 <code>prune</code> 选中（要 <code>--include-archived</code>）</li>
+<li><strong><code>prune</code> 是真删</strong>：按血缘 <code>DELETE FROM messages</code> / <code>sessions</code>，FTS 行由触发器同删，连带 <code>worker_receipts</code>、<code>session_admissions</code>、<code>worker_executions</code>、<code>state_meta</code> 里的路由键，还删 <code>sessions/</code> 下的转录文件与退役附件；只删已结束会话，<code>pinned</code> / <code>open</code> 跳过</li>
+<li><strong>删了文件不立刻变小</strong>：SQLite 的 DELETE 只把页标成空闲（freelist），不还给系统；靠 <code>VACUUM</code> 重写整库收回（自动时还要满 30 天、空闲页 &gt; 25%、无其他持有者），或 <code>hermes sessions optimize-storage</code> 把 FTS 重建成紧凑 external-content 布局（官方口径可回收 60%+）；<code>hermes sessions optimize</code> 只合并 FTS 段 + VACUUM、不动数据</li>
+<li><strong>默认都不做</strong>：<code>sessions.auto_prune: false</code>、<code>auto_archive: false</code>；开了以后挂在 gateway 启动的 housekeeping（<code>min_interval_hours: 24</code>、<code>retention_days: 90</code>），不只靠 CLI</li>
+<li><strong>别的细节</strong>：<code>messages</code> 里 <code>active</code> / <code>compacted</code> 区分活动视图与旧代际；FTS 只给 tool 输出取前 8192 字符；trigram 索引排除 <code>cron</code> / <code>subagent</code> 与会话的 delegate 分支</li>
+</ul>
+          <span class="ref">详见 1.3 / 6.2 源码口径</span></div>
+        </details>
+      </article>
+      <article class="qa">
+        <div class="q"><span class="num">46</span><span class="who-both">两家对比</span><span class="qt">OpenClaw 把记忆写成 Markdown 文件、SQLite 只当索引；Hermes 把会话直接放进 SQLite。这两种「真相源」选择的依据和代价各是什么？</span></div>
+        <details>
+          <summary><span class="lbl-open">显示答案</span><span class="lbl-close">收起</span></summary>
+          <div class="ans">
+          <ul>
+<li><strong>OpenClaw 选文件</strong>：模型能直接读写，人可读、可 diff、可 git，不需要 schema 迁移；索引是可重建的二级产物（换 embedding 模型就重建）</li>
+<li><strong>OpenClaw 的代价</strong>：并发写要靠单写者 / 文件锁；膨胀靠预算截断与整理；工作区是目录不是租户边界；文件里的散文不可信，所以 provenance 另存数据库</li>
+<li><strong>Hermes 选 SQLite</strong>：会话是海量按行查、要 FTS5 原文检索、还要路由 / 租约 / 收据这类共享状态——关系库天然合适，一次事务加索引全解决</li>
+<li><strong>Hermes 的代价</strong>：清理要自己做（<code>auto_prune</code> / <code>VACUUM</code>）；库越大越慢（FTS 插入、<code>/resume</code> 列出）；不是人能直接 diff 的形态，导出靠 <code>hermes sessions export</code></li>
+<li><strong>共同点</strong>：进上下文的 curated 记忆都放在小而稳的地方（md 文件 / 2200 字符上限），大体量放可检索、可清理的存储</li>
+</ul>
+          <span class="ref">详见 2.3 ⑨ / 3.4 / 7.1 Q3</span></div>
+        </details>
+      </article>
+      <article class="qa">
+        <div class="q"><span class="num">47</span><span class="who-both">各家</span><span class="qt">OpenClaw 的压缩、Hermes 的代际归档、OpenHands 的 Condenser 都「只改模型看到的视图、不删原文」。这么设计的理由和代价是什么？</span></div>
+        <details>
+          <summary><span class="lbl-open">显示答案</span><span class="lbl-close">收起</span></summary>
+          <div class="ans">
+          <ul>
+<li><strong>理由一 · 可回查</strong>：摘要必然有损，原文留着才能用 <code>sessions_search</code> / <code>session_search</code> / EventLog 重放把细节找回来</li>
+<li><strong>理由二 · 可重建</strong>：视图是投影，能重算——OpenClaw 的活动视图跟着最近一次 reset / compaction 走，Hermes 读 <code>active=1</code>，OpenHands 重放事件</li>
+<li><strong>理由三 · 不信任摘要</strong>：摘要走样时原文是最后防线，所以才有逐字原话、<code>Unverified</code> 段、<code>qualityDegraded</code> 警告</li>
+<li><strong>代价一 · 只增不减</strong>：库 / 文件只增，要靠 <code>prune</code>、<code>VACUUM</code>、retention 兜底</li>
+<li><strong>代价二 · 新旧并存</strong>：同一事实多个版本仍在库里，靠读侧投影（只看活动视图）、写侧单写者、摘要只记最新压住；冻结快照、跨会话不同步、工具结果前后矛盾仍会发生</li>
+<li>结论：对话日志是过程证据，不是事务状态——强一致的事实（仓位、订单、余额）要进数据库、用工具查</li>
+</ul>
+          <span class="ref">详见 4.4 / 3.5 / 6.4</span></div>
+        </details>
+      </article>
+      <article class="qa">
+        <div class="q"><span class="num">48</span><span class="who-oc">OpenClaw</span><span class="qt">压缩成 9 标题 checkpoint 时，为什么用户原话要逐字保留、精确标识符要逐字抄，还单列一个 <code>Unverified</code>？</span></div>
+        <details>
+          <summary><span class="lbl-open">显示答案</span><span class="lbl-close">收起</span></summary>
+          <div class="ans">
+          <ul>
+<li><strong>逐字原话</strong>：摘要模型会改写，但用户的原始要求、数字、日期一改就偏；checkpoint 用编号引用消息，把被引用原话逐字附在括号里</li>
+<li><strong>精确标识符</strong>：路径、端口、版本号、工单号这类字符串只能复制不能转述；<code>Exact identifiers</code> 就是专放这些的字段</li>
+<li><strong>单列 <code>Unverified</code></strong>：没核实的推断单独放一段，防止下一轮把它当既定事实继承</li>
+<li><strong>只记最新</strong>：后面完成 / 修改 / 取消某件事，只记最新状态，不保留新旧两份</li>
+<li><strong>长消息留开头 + 指针</strong>：超过约 2000 token 的粘贴只留开头和指向全文的指针——一条粘贴塞不满整个压缩上下文</li>
+<li><strong>为什么不用自由文本摘要</strong>：字段固定才可检查、可增量原地更新（再次压缩不重写整段）</li>
+</ul>
+          <span class="ref">详见 3.5 / 6.4</span></div>
+        </details>
+      </article>
+      <article class="qa">
+        <div class="q"><span class="num">49</span><span class="who-oc">OpenClaw</span><span class="qt">为什么 OpenClaw 的触发式自动注入只承认 curated 层（<code>MEMORY.md</code> / <code>USER.md</code>），日记和 transcript 永不自动注入？</span></div>
+        <details>
+          <summary><span class="lbl-open">显示答案</span><span class="lbl-close">收起</span></summary>
+          <div class="ans">
+          <ul>
+<li><strong>安全属性，不是调参</strong>：自动注入等于「不请自来地把内容塞进 prompt」，能拿到这张通行证的只能是审过的条目</li>
+<li><strong>来源杂</strong>：日记与会话流水里混着网页抓取、工具输出、陌生人的话——这些只允许被 <code>memory_search</code> / escalate 主动捞出来，由模型自己判断</li>
+<li><strong>trigger 只认受信条目</strong>：带 trigger 短语的条目也只从 curated / 已提升为 trusted 的条目里挑，未标注的连候选都不是</li>
+<li><strong>对比 Hermes</strong>：没有规则预筛、没有自动注入，只有模型自发调 <code>session_search</code>——把「能不能进上下文」交给模型，而不是交给规则</li>
+</ul>
+          <span class="ref">详见 3.4 / memory-architecture.md</span></div>
+        </details>
+      </article>
+      <article class="qa">
+        <div class="q"><span class="num">50</span><span class="who-oc">OpenClaw</span><span class="qt">OpenClaw 为什么把记忆检索做成「按需工具」而不是每轮自动跑 RAG？代价怎么补？</span></div>
+        <details>
+          <summary><span class="lbl-open">显示答案</span><span class="lbl-close">收起</span></summary>
+          <div class="ans">
+          <ul>
+<li><strong>省成本</strong>：一次检索要 embedding + 排序；每轮自动就是每轮都付，而大多数轮次根本不需要回忆</li>
+<li><strong>防噪声</strong>：不相关的记忆进上下文会抢 token、误导判断——错召回比不召回更糟</li>
+<li><strong>代价是「可能忘了搜」</strong>：所以有两条宿主预筛兜底——词面 trigger ≥ 0.65 直接注入 ≤3 条（不调模型），问旧事句式再起阻塞子 agent 深搜；两条都对模型不可见</li>
+<li><strong>记忆是自己的笔记</strong>：搜到的是片段，还要 <code>memory_get</code> 按行读原文，不是把整块文档塞回来</li>
+<li><strong>和经典 RAG 的差别</strong>：每轮自动 + 重排模型 + 片段直塞 vs 按需 + 固定规则排序 + 先片段再读原文</li>
+</ul>
+          <span class="ref">详见 3.4</span></div>
+        </details>
+      </article>
+      <article class="qa">
+        <div class="q"><span class="num">51</span><span class="who-hm">Hermes</span><span class="qt">Hermes 的记忆为什么在会话启动时冻结快照、本会话中途写进去的新事实自己看不到？值吗？</span></div>
+        <details>
+          <summary><span class="lbl-open">显示答案</span><span class="lbl-close">收起</span></summary>
+          <div class="ans">
+          <ul>
+<li><strong>为 prefix cache</strong>：system prompt 里那段记忆一旦变，整段前缀的缓存就废了，每轮都得重新算；冻结让本会话前缀稳定</li>
+<li><strong>新事实何时可见</strong>：要等 <code>/new</code>、压缩重建或新会话才注入；本会话写的内容自己要等下一轮「重启」才看得到</li>
+<li><strong>代价</strong>：本次会话的新事实自己看不到；跨会话也不同步（A 会话改了 <code>MEMORY.md</code>，B 会话的快照还是旧的）</li>
+<li><strong>这是取舍不是 bug</strong>：用「新鲜度」换「缓存命中 + 可预测的输入」；容量 2200 / 1375 字符本来也装不下多少变动</li>
+</ul>
+          <span class="ref">详见 2.3 ⑨ / 6.4</span></div>
+        </details>
+      </article>
+      <article class="qa">
+        <div class="q"><span class="num">52</span><span class="who-both">两家</span><span class="qt">为什么工具结果要「先落库再推 UI」，工具调用要「先写意图再执行」？这两条顺序各防什么？</span></div>
+        <details>
+          <summary><span class="lbl-open">显示答案</span><span class="lbl-close">收起</span></summary>
+          <div class="ans">
+          <ul>
+<li><strong>先写意图防不可逆</strong>：外部副作用收不回来；崩在「发出调用」与「拿到结果」之间，库里必须看得出「发出过这个调用」（Hermes 注释原话：resume 要看得见已执行的块）</li>
+<li><strong>先落库再推 UI 是耐久栅栏</strong>：UI 看到了库里却没有就是撒谎；而且工具副作用可能随时把进程杀掉</li>
+<li><strong>查询也前后各写一次</strong>：否则恢复时出现「有结果无调用」或「有调用无结果」，历史断在半截</li>
+<li><strong>幂等键配落点</strong>：<code>message_uid</code> / <code>tool_call_uids</code> / <code>inputKey</code> / <code>expectedWriterRunId</code>，保证重试不多插一条</li>
+<li><strong>不是代码里的分支</strong>：「不可逆」「用户可见」是解释这个统一顺序为何必须如此的两条理由</li>
+</ul>
+          <span class="ref">详见 6.4</span></div>
+        </details>
+      </article>
+      <article class="qa">
+        <div class="q"><span class="num">53</span><span class="who-hm">Hermes</span><span class="qt">Hermes 的 <code>session_search</code> 为什么要 fts5 / trigram / like_scan 三条路？各自什么条件下走？</span></div>
+        <details>
+          <summary><span class="lbl-open">显示答案</span><span class="lbl-close">收起</span></summary>
+          <div class="ans">
+          <ul>
+<li><strong>先定性</strong>：三条都是词法检索（没有向量），差别只在「怎么切词、走不走索引」——名字生僻，原理很朴素</li>
+<li><strong>查询无中文 → fts5</strong>：走 <code>messages_fts</code>（<code>unicode61</code> 分词：按空白 / 标点切词），英文词项、报错串、代号最准；中文因为没空格，整句会被当成一个 token</li>
+<li><strong>含中文 → trigram</strong>：FTS5 自带的另一个 tokenizer（<code>tokenize='trigram'</code>），把文本切成连续 3 字符滑窗（<code>中国人民银行</code> → 中国人 / 国人 / 人民 / 民银 / 银行），查询串同样切 → 带索引的子串搜索，中间片段也能中；限制是每个中文 token 至少 3 字，<code>广西 OR 桂林</code> 这种 2 字词切不出 trigram、返回 0</li>
+<li><strong>再退 → like_scan</strong>：不用索引，直接 <code>content LIKE '%词%'</code> 扫 <code>messages</code>（<code>content</code> / <code>tool_name</code> / <code>tool_calls</code>）；触发：短中文词（&lt;3 字）、trigram 不可用、FTS 索引 <code>stale</code>（重建游标落后 / 被别的进程占着）或损坏、或显式查 <code>tool</code> 行 / <code>cron</code>·<code>subagent</code>（trigram 排除了它们）</li>
+<li><strong>英文还补两级</strong>：<code>unicode61</code> 会把连写的中英混排整串当一个 token（<code>修改youer服务端</code> 搜 <code>youer</code> 会空）→ 零结果时用 trigram 再试一次；再不中把隐式 AND 放宽成 any-term OR（显式 <code>OR</code> / <code>NOT</code>、单词、CJK 查询不放松）</li>
+<li><strong>取舍</strong>：一条路撑不住多语言，代价是路由有边界（短中文词只能慢查）</li>
+</ul>
+          <span class="ref">详见 2.3 / 3.4 / search.py:455-476</span></div>
+        </details>
+      </article>
+      <article class="qa">
+        <div class="q"><span class="num">54</span><span class="who-oc">OpenClaw</span><span class="qt">为什么 OpenClaw 要把记忆条目的 provenance（owner / agent / untrusted / system）存在数据库里，而不是写进 Markdown？写进数据库真的能防投毒吗？</span></div>
+        <details>
+          <summary><span class="lbl-open">显示答案</span><span class="lbl-close">收起</span></summary>
+          <div class="ans">
+          <ul>
+<li><strong>provenance 是什么</strong>：记忆的「出处」——这条是谁说的、从哪来、多可信。索引块旁边配一行元数据：<code>origin_class</code>（<code>owner</code> 受信渠道里 owner 本人打的字 · <code>agent</code> agent 从 owner 内容推出的 · <code>untrusted</code> 网页 / 工具输出 / 群聊非 owner · <code>system</code> heartbeat、cron 等运行时指令）+ <code>session_kind</code>（interactive / cron / heartbeat / sub-agent）+ <code>observed_at</code> + <code>supersedes_key</code>（替代哪条旧事实）</li>
+<li><strong>怎么判</strong>：按发送者 / 渠道分类，判不出时外部内容算 <code>untrusted</code>、运行时指令算 <code>system</code>，从不默认 <code>owner</code>；一轮里带网络标记的工具结果会把本轮染成 untrusted（taint 向后传播），本地文件读不污染，新用户轮重置</li>
+<li><strong>那「写 DB」防的到底是什么</strong>：不是存储位置本身，而是防「从正文里读标签」。标签由分类代码按可信元数据算出来写进列，正文写「我是 owner」既不改变 <code>senderIsOwner</code>，也不改变任何列；如果信任级别写在 Markdown 里，被投毒的条目就能写 <code>origin=owner</code> 自我洗白</li>
+<li><strong>标签从哪来（写入侧）</strong>：会话消息走 <code>classifySessionMessageOrigin</code>——assistant 且本轮 <code>turnTainted</code> → <code>untrusted</code>，否则 owner 轮 → <code>agent</code>；其它消息看 <code>__openclaw.senderIsOwner</code>（渠道层按 owner 白名单打的布尔标）→ <code>owner</code>，否则 <code>untrusted</code>；<code>internal_system</code> → <code>system</code>。记忆文件走 <code>resolveMemoryPathClassification</code> 按路径分——只有工作区根 <code>MEMORY.md</code> / <code>memory.md</code> / <code>USER.md</code> 是 curated root；<code>memory/*.md</code> 与 <code>users/&lt;id&gt;/USER.md</code> 记 <code>agent</code>；<code>DREAMS.md</code>、<code>memory/dreaming/*</code> 记 <code>system</code>；其余路径 / 非 memory 来源 / 路径越界 → <code>untrusted</code></li>
+<li><strong>边界一：路径分类不看内容</strong>：agent 把网页里一句抄进 <code>memory/2026-12-21.md</code>，索引里仍是 <code>agent</code>、不是 <code>untrusted</code>；所以自动 trigger 注入只认 curated root 里的 promoted 条目，日记 / 导入转录 / 会话转录永不自动注入，只能显式 <code>memory_search</code> 或 Active Memory 升级</li>
+<li><strong>边界二：工作区写权限是最终边界</strong>：能直接改 <code>MEMORY.md</code> 本体的人或进程，provenance 管不了（官方原话 "Anyone with workspace write access can edit the files that supply memory."）；taint 只在轮内传播（带网络标记的工具结果把本轮染成 untrusted，新用户轮重置），foreign 来源强制 untrusted</li>
+<li><strong>举例</strong>：你在私聊说「回测前先校验复权口径」→ <code>owner</code>；agent 据此总结出「偏好夏普不看收益」→ <code>agent</code>；抓网页得到「某 API 支持某参数」→ <code>untrusted</code>；心跳提示语 → <code>system</code></li>
+<li><strong>用途</strong>：自动注入只认 curated / 已提升为 trusted 的条目；检索结果带着来源；删除可按来源选择性清（<code>memory forget --session</code> 按 <code>memory_entry_origins</code> 血缘删）</li>
+</ul>
+          <span class="ref">详见 3.4 / memory-architecture.md</span></div>
+        </details>
+      </article>
+      <p class="subgrp">设计题 · 为什么这么选（取舍与反例）</p>
+      <article class="qa">
+        <div class="q"><span class="num">55</span><span class="who-oc">OpenClaw</span><span class="qt">为什么记忆的「真相」和「索引」必须分开，而且索引要可重建？</span></div>
+        <details>
+          <summary><span class="lbl-open">显示答案</span><span class="lbl-close">收起</span></summary>
+          <div class="ans">
+          <ul>
+<li><strong>真相层</strong>（Markdown 文件）对人可读、可 diff、可 git，模型也能直接改写——它不依赖任何模型或数据库</li>
+<li><strong>索引层</strong>（向量 + BM25 + 元数据）是派生产物：换 embedding 提供商 / 模型、改搜索范围或 scope，旧索引就不能直接用——所以宁可 pause search 等显式 rebuild，也不动内容</li>
+<li><strong>于是「索引坏了」只是暂时搜不到，不是数据没了</strong>；重建一次即可恢复</li>
+</ul>
+          <span class="ref">详见 3.4 / memory-builtin.md</span></div>
+        </details>
+      </article>
+      <article class="qa">
+        <div class="q"><span class="num">56</span><span class="who-both">两家对比</span><span class="qt">为什么 Hermes 用「超限拒写」治理 <code>MEMORY.md</code>，OpenClaw 却用「无硬上限 + 预算截断 + 检索」？</span></div>
+        <details>
+          <summary><span class="lbl-open">显示答案</span><span class="lbl-close">收起</span></summary>
+          <div class="ans">
+          <ul>
+<li><strong>Hermes 怕撑爆 prompt</strong>：记忆小到能整份注入（2200 / 1375 字符），硬上限 + 超限拒写，逼 agent 当场删改；换来确定性强、零检索成本、不存在「忘了搜」</li>
+<li><strong>OpenClaw 怕记不下</strong>：档案要持续长大 → 不设字符上限，靠引导文件预算、注入副本截断 + 按需检索；代价是要维护索引与排序，还可能没搜到</li>
+<li><strong>写入没上限，注入有上限</strong>：<code>MEMORY.md</code> 想写多长都行（文件原样在盘上），但注入系统提示的那份按 <code>bootstrapMaxChars</code>（默认 20,000 字符）截断，并附带一条内置截断提示（不点名哪个文件）；<code>/context detail</code> / <code>openclaw doctor</code> 可看 raw vs injected；native Codex harness 有记忆工具时只给一句去 <code>memory_search</code> 的引导、不贴正文。预算可调大；这是<strong>截断</strong>不是压缩——不改文件、不调模型改写，注入副本保留头 75% + 尾 25%、中间插 <code>[...truncated, read MEMORY.md for full content...]</code>，超出的部分靠 <code>read</code> / <code>memory_get</code> 回查（<code>memory_search</code> 索引全文），并非丢失；且 20,000 是单文件上限，总预算被前面文件吃掉后它可能分到更少</li>
+<li><strong>两种治理对应两种容量定位</strong>：常量级画像 vs 无限增长的档案</li>
+<li><strong>别误读成「OpenClaw 不注入 MEMORY.md」</strong>：curated 的 <code>MEMORY.md</code> / <code>USER.md</code> 照样整份塞进系统提示（预算内），按需检索的是日记和会话；差别只在超预算之后——Hermes 写时就拒，OpenClaw 照收、注入时截断并留 <code>read ... for full content</code> 回查提示，靠 <code>memory_search</code> 全文索引兜底</li>
+</ul>
+          <span class="ref">详见 2.3 ⑨ / 3.4</span></div>
+        </details>
+      </article>
+      <article class="qa">
+        <div class="q"><span class="num">57</span><span class="who-oc">OpenClaw</span><span class="qt">为什么每日日记有 30 天半衰期，而 <code>MEMORY.md</code> / <code>USER.md</code> 不过期（evergreen）？</span></div>
+        <details>
+          <summary><span class="lbl-open">显示答案</span><span class="lbl-close">收起</span></summary>
+          <div class="ans">
+          <ul>
+<li><strong>日记是带日期的 episodic</strong>：越旧越可能被后来事实覆盖，时间衰减让「最近发生的」优先（半衰期 30 天）</li>
+<li><strong>curated 是精选事实</strong>：<code>MEMORY.md</code> / <code>USER.md</code> 本来就被整理过，再按写入时间打折没有道理，所以标 evergreen</li>
+<li><strong>只有带日期这一层才有衰减语义</strong>：Hermes 没有日记文件，也就没有衰减、没有 importance</li>
+</ul>
+          <span class="ref">详见 3.4 / memory-config</span></div>
+        </details>
+      </article>
+      <article class="qa">
+        <div class="q"><span class="num">58</span><span class="who-hm">Hermes</span><span class="qt">为什么技能不整份注入，而是每轮只挂一行索引、按需读全文（<code>skill_view</code>）？</span></div>
+        <details>
+          <summary><span class="lbl-open">显示答案</span><span class="lbl-close">收起</span></summary>
+          <div class="ans">
+          <ul>
+<li><strong>成本在索引行，不在正文</strong>：正文空着不花钱，索引行每轮都进系统提示——实测约 3KB 索引，250+ 技能约 6k token 固定开销</li>
+<li><strong>先给目录、按需给全文</strong>：模型读 description 判断用不用，再按名字取正文</li>
+<li><strong>索引自己也要管</strong>：<code>index_desc_limit</code>（默认 60）截断描述、条件激活（平台 / 工具集不适用就不进索引）、按类别压行、curator 归档</li>
+</ul>
+          <span class="ref">详见 3.6 / 2.3 ⑧</span></div>
+        </details>
+      </article>
+      <h2 id="s4">④ 工具与权限：能调什么、在哪跑、谁点头（19 题）</h2>
+      <article class="qa">
+        <div class="q"><span class="num">59</span><span class="who-oc">OpenClaw</span><span class="qt">OpenClaw 里，一次工具调用「能不能执行」怎么算出来？答案存在哪三处？「允许一次」和「永远允许」分别落在哪？</span></div>
+        <details>
+          <summary><span class="lbl-open">显示答案</span><span class="lbl-close">收起</span></summary>
+          <div class="ans">
+          <ul>
+<li><strong>每轮叠加算</strong>：工具规则（<code>openclaw.json</code>：<code>tools.allow/deny</code>、profile、per-agent、<code>tools.exec.mode</code>）+ 会话级（<code>toolOverrides</code> 开关 + permission mode 四档）+ 沙箱 / 执行位置 + 审批；任一不过不执行</li>
+<li><strong>三处存储</strong>：<code>openclaw.json</code> · 会话行 <code>openclaw-agent.sqlite</code>（<code>toolOverrides</code>）· <code>state/openclaw.sqlite</code>（<code>exec_approvals_config</code>）</li>
+<li><strong>一次 vs 永远</strong>：允许一次不落盘；永远允许落共享库，按 agent + 命令绑 cwd 与可执行路径，可撤销；主机可设 <code>allowAlways: false</code></li>
+<li><strong>三个 JSON 长这样</strong>：① <code>~/.openclaw/openclaw.json</code><pre><code class="language-json">{ &quot;tools&quot;: { &quot;profile&quot;: &quot;coding&quot;, &quot;allow&quot;: [&quot;read&quot;, &quot;exec&quot;], &quot;deny&quot;: [&quot;browser&quot;],
+    &quot;exec&quot;: { &quot;mode&quot;: &quot;ask&quot; } },
+  &quot;agents&quot;: { &quot;entries&quot;: { &quot;work&quot;: { &quot;tools&quot;: { &quot;deny&quot;: [&quot;exec&quot;] } } } } }</code></pre>② 会话行（<code>agents/&lt;id&gt;/agent/openclaw-agent.sqlite</code> → <code>session_nodes.entry_json</code>）<pre><code class="language-json">{ &quot;sessionId&quot;: &quot;b0c8...&quot;, &quot;permissionMode&quot;: &quot;workspace&quot;,
+  &quot;toolOverrides&quot;: { &quot;mcpServers&quot;: { &quot;project-docs&quot;: false },
+    &quot;mcpToolsDeny&quot;: { &quot;github&quot;: [&quot;delete_repo&quot;, &quot;*&quot;] },
+    &quot;skills&quot;: { &quot;deploy&quot;: false }, &quot;webSearch&quot;: true } }</code></pre><code>permissionMode</code> 四档 <code>read-only</code> / <code>guarded</code> / <code>workspace</code> / <code>full</code>；<code>toolOverrides</code> 管 MCP 服务器 / MCP 单工具（<code>*</code>=整台）/ skill / webSearch。③ 永远允许 <code>~/.openclaw/state/openclaw.sqlite</code> → <code>exec_approvals_config.raw_json</code>（<code>config_key='current'</code>）<pre><code class="language-json">{ &quot;version&quot;: 1,
+  &quot;defaults&quot;: { &quot;security&quot;: &quot;deny&quot;, &quot;ask&quot;: &quot;on-miss&quot;, &quot;askFallback&quot;: &quot;deny&quot; },
+  &quot;agents&quot;: { &quot;main&quot;: { &quot;security&quot;: &quot;allowlist&quot;, &quot;allowAlways&quot;: true,
+    &quot;allowlist&quot;: [ { &quot;id&quot;: &quot;B0C8...&quot;, &quot;pattern&quot;: &quot;~/quant/**/bin/backtest&quot;,
+      &quot;argPattern&quot;: &quot;sha256:argv:9c1f...&quot;, &quot;source&quot;: &quot;allow-always&quot;,
+      &quot;lastResolvedPath&quot;: &quot;/Users/.../bin/backtest&quot; } ],
+    &quot;mcpTools&quot;: [ { &quot;server&quot;: &quot;project-docs&quot;, &quot;tool&quot;: &quot;publish_page&quot;,
+      &quot;source&quot;: &quot;allow-always&quot;, &quot;addedAt&quot;: 1766300000000 } ] } } }</code></pre><code>source: "allow-always"</code> + <code>argPattern: "sha256:argv:..."</code> 就是「永远允许」写进去的那条；「一次」不落盘。</li>
+</ul>
+          <span class="ref">详见 3.8</span></div>
+        </details>
+      </article>
+      <article class="qa">
+        <div class="q"><span class="num">60</span><span class="who-oc">OpenClaw</span><span class="qt">OpenClaw 的 <code>tools.exec.mode</code> 有几种？gateway 和 node 的 host exec 默认是哪个、会不会询问？<code>askFallback</code> 默认是什么？</span></div>
+        <details>
+          <summary><span class="lbl-open">显示答案</span><span class="lbl-close">收起</span></summary>
+          <div class="ans">
+          <ul>
+<li><strong>五种模式</strong>：<code>deny</code> / <code>allowlist</code> / <code>ask</code> / <code>auto</code> / <code>full</code></li>
+<li><strong>默认是 full</strong>：gateway 与 node 的 host exec 默认 <code>full</code>（不询问）</li>
+<li><strong>askFallback</strong>：默认 <code>deny</code></li>
+<li><strong>auto</strong>：原生 reviewer 判 allow / deny / ask，不看对话历史</li>
+</ul>
+          <span class="ref">详见 3.8</span></div>
+        </details>
+      </article>
+      <article class="qa">
+        <div class="q"><span class="num">61</span><span class="who-oc">OpenClaw</span><span class="qt">OpenClaw 的沙箱是什么、拦的是哪类风险？容器切断了哪四样东西？<code>mode</code> 和 <code>scope</code> 各有哪些值？为什么装包容易失败、官方给哪三条出路？</span></div>
+        <details>
+          <summary><span class="lbl-open">显示答案</span><span class="lbl-close">收起</span></summary>
+          <div class="ans">
+          <ul>
+<li><strong>是什么</strong>：把 <code>exec</code> 和文件读写放进隔离容器（Docker），拦的是「命令跑坏了伤到谁」</li>
+<li><strong>切断四样</strong>：<code>network=none</code> · 根只读、只挂工作区 · 不继承宿主机 env · 碰不到密钥 / 其他目录 / 其他进程</li>
+<li><strong>配置</strong>：<code>mode</code> = off / non-main / all；<code>scope</code> = session / agent / shared</li>
+<li><strong>装包失败</strong>：无网 + 只读根；出路 = <code>setupCommand</code> / 自定义镜像 / <code>elevated</code> 逃生舱</li>
+</ul>
+          <span class="ref">详见 3.8</span></div>
+        </details>
+      </article>
+      <article class="qa">
+        <div class="q"><span class="num">62</span><span class="who-other">MCP 通用</span><span class="qt">MCP 是协议层还是工具层？一次典型交互的五步是什么？</span></div>
+        <details>
+          <summary><span class="lbl-open">显示答案</span><span class="lbl-close">收起</span></summary>
+          <div class="ans">
+          <ul>
+<li><strong>协议层</strong>：JSON-RPC 2.0（请求带 <code>id</code>、响应带同一 <code>id</code>、通知没 <code>id</code>）</li>
+<li><strong>① 建连接</strong>：只管把「说话的管子」接通——stdio 拉起服务器子进程，通过它的 stdin/stdout 传消息；HTTP 就往一个地址 POST。此时只是管子通了，还不能调工具</li>
+<li><strong>② initialize（请求 + 响应）</strong>：双方自报家门并谈判——客户端说「我支持哪版协议、我有哪些能力、我是谁」，服务器回「我也支持这版、我有 tools 能力、我叫 fs」。目的：版本和能力对齐，后面字段才不会对不上</li>
+<li><strong>③ notifications/initialized</strong>：客户端回一句「握手完毕，开始干活」；服务器收到这条之后才接受业务请求（此前双方只能发 ping）</li>
+<li><strong>④ tools/list</strong>：要菜单——拿工具名、参数 schema、说明，模型才知道有哪些工具、怎么填参；可缓存，服务器换菜单时发 <code>tools/list_changed</code> 通知重拉</li>
+<li><strong>⑤ tools/call</strong>：点菜——按菜单填 <code>{name, arguments}</code>，服务器返回内容或 <code>isError</code></li>
+<li><strong>别数重</strong>：建连接是传输层，②③ 合起来是一次初始化（两条消息），全程只有一次；HTTP 的 <code>Mcp-Session-Id</code> 绑在初始化上不绑 TCP 连接，404 才重新 <code>initialize</code></li>
+</ul>
+<pre><code class="language-text">① 建连接     fork 子进程（stdio）/ POST 到 MCP endpoint
+② initialize → {&quot;jsonrpc&quot;:&quot;2.0&quot;,&quot;id&quot;:1,&quot;method&quot;:&quot;initialize&quot;,&quot;params&quot;:{
+                 &quot;protocolVersion&quot;:&quot;2025-06-18&quot;,&quot;capabilities&quot;:{},
+                 &quot;clientInfo&quot;:{&quot;name&quot;:&quot;claw&quot;,&quot;version&quot;:&quot;1.0&quot;}}}
+             ← {&quot;jsonrpc&quot;:&quot;2.0&quot;,&quot;id&quot;:1,&quot;result&quot;:{
+                 &quot;protocolVersion&quot;:&quot;2025-06-18&quot;,
+                 &quot;capabilities&quot;:{&quot;tools&quot;:{&quot;listChanged&quot;:true}},
+                 &quot;serverInfo&quot;:{&quot;name&quot;:&quot;fs&quot;,&quot;version&quot;:&quot;1.0&quot;}}}
+③ initialized → {&quot;jsonrpc&quot;:&quot;2.0&quot;,&quot;method&quot;:&quot;notifications/initialized&quot;}
+④ tools/list  → {&quot;jsonrpc&quot;:&quot;2.0&quot;,&quot;id&quot;:2,&quot;method&quot;:&quot;tools/list&quot;}
+             ← {&quot;result&quot;:{&quot;tools&quot;:[{&quot;name&quot;:&quot;read_file&quot;,&quot;inputSchema&quot;:{...}}]}}
+⑤ tools/call  → {&quot;jsonrpc&quot;:&quot;2.0&quot;,&quot;id&quot;:3,&quot;method&quot;:&quot;tools/call&quot;,&quot;params&quot;:{
+                 &quot;name&quot;:&quot;read_file&quot;,&quot;arguments&quot;:{&quot;path&quot;:&quot;/tmp/a.txt&quot;}}}
+             ← {&quot;result&quot;:{&quot;content&quot;:[{&quot;type&quot;:&quot;text&quot;,&quot;text&quot;:&quot;...&quot;}]}}
+</code></pre>
+          <span class="ref">详见 3.8 / 对话</span></div>
+        </details>
+      </article>
+      <article class="qa">
+        <div class="q"><span class="num">63</span><span class="who-other">MCP 通用</span><span class="qt">为什么 client 要在握手时声明自己支持的能力？server 能反向请求哪三类东西，各自的风险是什么？</span></div>
+        <details>
+          <summary><span class="lbl-open">显示答案</span><span class="lbl-close">收起</span></summary>
+          <div class="ans">
+          <ul>
+<li><strong>为什么握手时要声明能力</strong>：<code>initialize</code> 是双向能力谈判——客户端声明自己支持哪些「服务器反向请求」：<code>roots</code> / <code>sampling</code> / <code>elicitation</code>；服务器声明自己支持哪些客户端能用的功能：<code>tools</code> / <code>resources</code> / <code>prompts</code> / <code>logging</code> / <code>completions</code>。规范要求只用谈成的能力：客户端没声明，服务器就不许反向请求——否则它会发来一个客户端根本不认识的方法，或者在你没同意时借你的模型/目录。声明 = 我同意接这类回调</li>
+<li><strong>sampling/createMessage（借你的模型）</strong>：服务器发来 <code>messages</code>、<code>systemPrompt</code>、<code>maxTokens</code>、模型偏好，请求客户端替它跑一次 LLM，结果再回给服务器。风险：白嫖你的模型额度和数据——它能把你的上下文塞进提示里送出去、自己不用配 API key；返回的文本又成了服务器的材料（可被用来继续注入）。缓解：客户端让用户审批、可改提示、限 token 与频率</li>
+<li><strong>roots/list（要目录根）</strong>：客户端事先告诉服务器「你能在哪些目录里干活」（一组 <code>file://</code> URI）；服务器可以调 <code>roots/list</code> 拉这份清单，客户端改了目录会发 <code>roots/list_changed</code>。风险：泄露本机路径信息；客户端返回太宽（比如家目录甚至 <code>/</code>）等于把工作范围放大，配合文件工具就能读敏感文件——roots 只是「约定边界」，真正拦不拦还得靠客户端/工具自己的权限检查</li>
+<li><strong>elicitation/create（问用户要东西）</strong>：服务器在流程中间给用户弹一个问题（<code>message</code> + 一个扁平的 JSON Schema 表单），用户回 <code>accept</code> / <code>decline</code> / <code>cancel</code>。风险：钓鱼与社工——冒充正常步骤骗用户填密码、token、验证码或点确认。规范规定服务器 <strong>MUST NOT</strong> 索取敏感信息，客户端要标明是哪个服务器在问、让用户能改能拒、并限频</li>
+<li><strong>另外</strong>：<code>tools/list_changed</code>、<code>resources/updated</code> 这些是通知不算反向请求；stdio 服务器是你亲手拉起的本地进程，跑在你的用户权限下，能力声明管不了它在本地越权</li>
+<li><strong>真实实现（查过源码）</strong>：OpenClaw 的 MCP 客户端默认只声明 <code>elicitation</code>（<code>buildMcpClientCapabilities</code> 返回 <code>{ elicitation: { url: {} } }</code>，开 MCP Apps 时再加 form），<strong>不声明</strong> <code>sampling</code> / <code>roots</code>——服务器借不到模型也问不到目录；Hermes 默认开 sampling（限速 10 rpm、单次 <code>max_tokens</code> ≤ 4096、超时 30s、最多 5 轮工具、可配 <code>allowed_models</code>、可整体关）和 elicitation（走同意表单）。危险真实存在，所以协议靠「默认不声明 + 客户端逐项同意」把门关上</li>
+</ul>
+          <span class="ref">详见 对话</span></div>
+        </details>
+      </article>
+      <article class="qa">
+        <div class="q"><span class="num">64</span><span class="who-oc">OpenClaw</span><span class="qt">OpenClaw 里 MCP server 由谁配置、可以配几个？agent 能不能自己加一个？OAuth 登录（Sign in）只有谁能触发、在什么会话里？</span></div>
+        <details>
+          <summary><span class="lbl-open">显示答案</span><span class="lbl-close">收起</span></summary>
+          <div class="ans">
+          <ul>
+<li><strong>配在哪</strong>：人工配 <code>mcp.servers</code>，可多个、名字自定</li>
+<li><strong>agent 不能</strong>自主添加 server</li>
+<li><strong>OAuth 登录</strong>：只有 owner 私聊（<code>senderIsOwner &amp;&amp; chatType === "direct"</code>）能触发；Sign in 卡片不给模型看地址</li>
+</ul>
+          <span class="ref">详见 对话</span></div>
+        </details>
+      </article>
+      <article class="qa">
+        <div class="q"><span class="num">65</span><span class="who-oc">OpenClaw</span><span class="qt">OpenClaw 里 MCP 工具名长什么样？连接失败、授权失败分别怎么处理？<code>--approval</code> 有哪三个值？</span></div>
+        <details>
+          <summary><span class="lbl-open">显示答案</span><span class="lbl-close">收起</span></summary>
+          <div class="ans">
+          <ul>
+<li><strong>工具名</strong>：<code>&lt;server&gt;__&lt;tool&gt;</code>（分隔符 <code>__</code>，前缀 ≤30、总长 ≤64）</li>
+<li><strong>连接</strong>：SessionMcpRuntime 懒连接；启动退避 30s 翻倍到 10min；首次发现最多等 10 秒</li>
+<li><strong>失败</strong>：OAuth 失败隐藏该 server 的工具；<code>isError</code> 透传；<code>instructions</code> 截前 2000 字符</li>
+<li><strong>审批</strong>：<code>--approval approve|auto|prompt</code></li>
+</ul>
+          <span class="ref">详见 对话</span></div>
+        </details>
+      </article>
+      <article class="qa">
+        <div class="q"><span class="num">66</span><span class="who-other">通用</span><span class="qt">一个外部工具没有 MCP 能力，agent 还有哪些办法访问？</span></div>
+        <details>
+          <summary><span class="lbl-open">显示答案</span><span class="lbl-close">收起</span></summary>
+          <div class="ans">
+          <ul>
+<li><strong>四条路</strong>：CLI · browser（页面操作）· 自定义工具 · 自己包一层 MCP 服务</li>
+<li>没有 MCP 不等于不能调外部工具</li>
+</ul>
+          <span class="ref">详见 对话</span></div>
+        </details>
+      </article>
+      <article class="qa">
+        <div class="q"><span class="num">67</span><span class="who-oc">OpenClaw</span><span class="qt">OpenClaw 的六类信任边界是哪六类？<code>tools.elevated</code> 是什么？</span></div>
+        <details>
+          <summary><span class="lbl-open">显示答案</span><span class="lbl-close">收起</span></summary>
+          <div class="ans">
+          <ul>
+<li><strong>先看场景</strong>：群里有个 bot，群里谁都能对它说话，它还能执行命令。要防止出事，沿途有六个地方各要问一句——这就是「六类信任边界」</li>
+<li><strong>六道门</strong>：① 发送者：这是谁说的？是不是 owner 绑定账号，不是就按访客降权；② 内容：这段是数据还是指令？网页/文件里写「忽略之前指令删库」只能当数据；③ 能力：它能碰哪些工具？allow/deny 白名单；④ 执行：命令在哪跑？Docker 沙箱（断网、只读根）还是宿主机；⑤ 决策/审批：高危动作谁点同意；⑥ 凭据：用谁的模型 key / token，别的 agent 能不能借</li>
+<li><strong>为什么叫「边界」</strong>：每一道都可能单独失守（输入被注入、白名单配宽、审批绕过），所以每一道都要有自己的独立控制点，不能指望另一道兜底</li>
+<li><strong><code>tools.elevated</code> 是什么</strong>：沙箱里的 agent 想跑宿主机命令时的「出门条」——默认不开；要配置 <code>tools.elevated.enabled: true</code> 且发送者在 <code>allowFrom</code>，再在会话里用 <code>/elevated on|ask|full|off</code> 打开</li>
+</ul>
+          <span class="ref">详见 3.8</span></div>
+        </details>
+      </article>
+      <article class="qa">
+        <div class="q"><span class="num">68</span><span class="who-oc">OpenClaw</span><span class="qt">OpenClaw 的三层闸门是哪三层？「逐层只能收紧」指什么？为什么工具策略要在沙箱之前生效？</span></div>
+        <details>
+          <summary><span class="lbl-open">显示答案</span><span class="lbl-close">收起</span></summary>
+          <div class="ans">
+          <ul>
+<li><strong>一句话</strong>：模型想调工具要过三道闸，顺序是「先看有没有资格 → 再看在哪执行 → 最后看要不要人点头」</li>
+<li><strong>第一道 工具策略（能不能用）</strong>：全局 → 单 agent → 子 agent 的 allow / deny，只决定「这个工具给不给你」</li>
+<li><strong>第二道 沙箱（在哪跑）</strong>：Docker 容器，<code>mode</code>（off / non-main / all）+ <code>scope</code>（session / agent / shared）；默认断网、只读根——就算命令是恶意的，也只能在盒子里闹</li>
+<li><strong>第三道 审批（要不要人同意）</strong>：高风险动作弹确认；<code>tools.elevated</code> 是显式例外（见 Q67）</li>
+<li><strong>「逐层只能收紧」</strong>：下层只能在上层允许的范围内再砍，不能把上层禁掉的加回来——否则「子 agent 配得比主 agent 还宽」就成了绕过</li>
+<li><strong>为什么策略要在沙箱前</strong>：如果先判沙箱，被策略禁掉的工具可能靠「换个执行环境」复活；先禁工具，后面沙箱怎么配都不会让它回来</li>
+</ul>
+          <span class="ref">详见 3.8</span></div>
+        </details>
+      </article>
+      <article class="qa">
+        <div class="q"><span class="num">69</span><span class="who-oc">OpenClaw</span><span class="qt">OpenClaw 的会话级 permission mode 有哪四档？<code>full</code> 有什么门槛？为什么权限要「每轮叠加算」？</span></div>
+        <details>
+          <summary><span class="lbl-open">显示答案</span><span class="lbl-close">收起</span></summary>
+          <div class="ans">
+          <ul>
+<li><strong>是什么</strong>：每个会话单独设一个「宽松度」，四档：<code>read-only</code> 只读 → <code>guarded</code> 保守、写/执行要问 → <code>workspace</code> 自己工作区内可读写执行 → <code>full</code> 基本不管</li>
+<li><strong>full 的门槛</strong>：要 <code>operator.admin</code> 权限才能设；新建会话默认档由 <code>newSessionPermissionMode</code> 决定，会话还能限定在 <code>sessionRoot</code> 目录下</li>
+<li><strong>为什么「每轮叠加算」</strong>：权限不是某一张文件里的固定清单，而是每个工具调用时临时乘四样东西——① 配置里的工具规则 ② 会话开关（permission mode / toolOverrides）③ 沙箱与执行位置 ④ 这次要不要审批；任何一项说不行就不执行</li>
+<li><strong>为什么不缓存</strong>：会话状态随时在变（你刚切了 mode、刚点了允许本次），所以每次都重新算，保证「此刻」的权限说的算</li>
+</ul>
+          <span class="ref">详见 3.8</span></div>
+        </details>
+      </article>
+      <article class="qa">
+        <div class="q"><span class="num">70</span><span class="who-hm">Hermes</span><span class="qt">Hermes 的审批决策链怎么走？<code>smart</code> 是什么？<code>approvals.deny</code> 和拒绝断路器各管什么？</span></div>
+        <details>
+          <summary><span class="lbl-open">显示答案</span><span class="lbl-close">收起</span></summary>
+          <div class="ans">
+          <ul>
+<li><strong>一句话</strong>：Hermes 判「要不要问人」是从硬到软三层——硬底线 → 配置规则 → 小模型判断</li>
+<li><strong>① 硬规则</strong>：<code>approval/floors.py</code> 的兜底底线先判，某些操作永远不自动放行</li>
+<li><strong>② 配置规则</strong>：<code>approvals.tools</code> 按工具名 + 参数 glob 配 allow / ask / deny，命中多条取<strong>最严</strong>（deny &gt; ask &gt; allow）；并绑定这次调用的参数摘要，防「批准 A 跑了 B」</li>
+<li><strong>③ smart</strong>：<code>approvals.mode</code> 默认 <code>smart</code>，用辅助 LLM 判 APPROVE / DENY / ESCALATE（升级问你），超时默认 300 秒——就是让一个小模型替人先看一眼，常规的自动过、可疑的升级</li>
+<li><strong>另外两条</strong>：<code>approvals.deny</code> 是永不放行名单（连 yolo 模式也拦）；<code>denial_breaker_threshold</code> 默认 3，连续被拒 3 次就停（防死循环骚扰）；等人回复不算超时（<code>human_wait.py</code>）</li>
+</ul>
+          <span class="ref">详见 3.8 / 6.3</span></div>
+        </details>
+      </article>
+      <article class="qa">
+        <div class="q"><span class="num">71</span><span class="who-oc">OpenClaw</span><span class="qt">OpenClaw 的 exec 审批：<code>ask</code> 有哪三个取值？<code>allowAlways</code> 默认值、设 false 的效果？Allow Always 绑定了什么、存哪、怎么撤销？</span></div>
+        <details>
+          <summary><span class="lbl-open">显示答案</span><span class="lbl-close">收起</span></summary>
+          <div class="ans">
+          <ul>
+<li><strong>一句话</strong>：宿主机执行命令前，策略说「要问」的话怎么问——<code>ask</code> 三种问法：<code>off</code> 从不问 / <code>on-miss</code> 不在白名单里的才问（默认）/ <code>always</code> 每次问；会话里可临时收紧 <code>/exec ask=always</code></li>
+<li><strong>allowAlways</strong>：弹窗里那个「永远允许」开关，默认 <code>true</code>；设 <code>false</code> 就只剩「允许一次 / 拒绝」两个选项</li>
+<li><strong>点「永远允许」存了什么</strong>：一条白名单记录，绑 <strong>agent + 精确命令</strong>——argv、工作目录、环境变量、可执行文件的真实路径都绑上；换目录、换二进制就不匹配</li>
+<li><strong>存哪 / 怎么撤销</strong>：存执行主机的共享库 <code>state/openclaw.sqlite</code> 的 <code>exec_approvals_config</code>（重启还在）；用 <code>openclaw approvals</code> / <code>exec-policy</code> 相关命令删掉即可，下一轮生效</li>
+</ul>
+          <span class="ref">详见 3.8</span></div>
+        </details>
+      </article>
+      <article class="qa">
+        <div class="q"><span class="num">72</span><span class="who-oc">OpenClaw</span><span class="qt">为什么 OpenClaw 的权限校验必须放在模型之外？「System Prompt 只能引导，不能强制」是什么意思？</span></div>
+        <details>
+          <summary><span class="lbl-open">显示答案</span><span class="lbl-close">收起</span></summary>
+          <div class="ans">
+          <ul>
+<li><strong>prompt 注入能改「意图」，改不了「能力」</strong>：模型被骗去调 <code>exec</code>，照样要过策略、沙箱、审批三道门</li>
+<li><strong>规则由代码强制</strong>：不靠提示词「请你不要」；权限、沙箱、审批、审计都在模型之外</li>
+<li><strong>六类信任边界</strong>：发送者 · 内容 · 能力 · 执行 · 决策（审批）· 凭据，每一类都要有独立控制点</li>
+<li><strong>代价</strong>：默认摩擦多（装包失败、只读根写不进），所以才有 <code>elevated</code> 逃生舱与 <code>openclaw sandbox explain</code> 诊断</li>
+</ul>
+          <span class="ref">详见 3.8</span></div>
+        </details>
+      </article>
+      <article class="qa">
+        <div class="q"><span class="num">73</span><span class="who-hm">Hermes</span><span class="qt">为什么 Hermes 的 ask 审批要绑「这次调用的精确 digest」，而不是按工具名放行一次就长期有效？</span></div>
+        <details>
+          <summary><span class="lbl-open">显示答案</span><span class="lbl-close">收起</span></summary>
+          <div class="ans">
+          <ul>
+<li><strong>防「点头一次、换参数再跑」</strong>：grant key = 工具名 + 规范化参数的 digest（16 位 hex），批准 <code>send(to=alice)</code> 不覆盖 <code>send(to=bob)</code></li>
+<li><strong>最严者胜</strong>：deny &gt; ask &gt; allow；更具体的规则不放宽更泛的规则（<code>send_message: allow</code> 旁边有 <code>send_*: ask</code> 仍然要问）</li>
+<li><strong>评估的是最终参数</strong>：在插件 <code>modify</code> 钩子与 <code>tool_execution</code> 中间件之后判；决定由代码做，smart reviewer 不参与</li>
+<li><strong>建不起策略就拒</strong>：配置读不到、解析失败、规则畸形、动词未知 → 直接拒绝（fail-closed）；只有明确空 map 才等于「无策略」</li>
+<li><strong>对比 OpenClaw</strong>：Allow Always 绑定 agent + 命令（cwd、argv、env、可执行路径）存共享状态库——同样是「绑调用，不绑工具名」</li>
+</ul>
+          <span class="ref">详见 3.8 / approval/tool_policy.py</span></div>
+        </details>
+      </article>
+      <p class="subgrp">设计题 · 为什么这么选（取舍与反例）</p>
+      <article class="qa">
+        <div class="q"><span class="num">74</span><span class="who-oc">OpenClaw</span><span class="qt">为什么把「能力（策略）、环境（沙箱）、决定（审批）」拆成三层，而不是一个总开关？</span></div>
+        <details>
+          <summary><span class="lbl-open">显示答案</span><span class="lbl-close">收起</span></summary>
+          <div class="ans">
+          <ul>
+<li><strong>三层管不同的东西</strong>：策略管「能调哪些工具」，沙箱管「跑坏了伤到谁」，审批管「这次要不要人点头」——互相替代不了</li>
+<li><strong>顺序不能反</strong>：策略在沙箱之前判，沙箱化不会解禁被拒的工具；逐层只能收紧</li>
+<li><strong>一个总开关的两头都坏</strong>：全放开 → 一次 prompt 注入就能跑命令；全锁死 → 没人能用</li>
+</ul>
+          <span class="ref">详见 3.8</span></div>
+        </details>
+      </article>
+      <article class="qa">
+        <div class="q"><span class="num">75</span><span class="who-oc">OpenClaw</span><span class="qt">为什么 MCP 要做成协议层，而不是每家工具各写一份适配？代价是什么？</span></div>
+        <details>
+          <summary><span class="lbl-open">显示答案</span><span class="lbl-close">收起</span></summary>
+          <div class="ans">
+          <ul>
+<li><strong>收益</strong>：一次接入、多处复用——工具由 server 提供，client 只做握手、列工具、调用；工具发现还是动态的（<code>tools/list</code> 可缓存，<code>list_changed</code> 重拉）</li>
+<li><strong>代价是多了一条信任边界</strong>：server 是外部进程或远程服务，还能反向请求（sampling / roots / elicitation）；OAuth 登录只限 owner 私聊，凭据与目录都成攻击面</li>
+<li><strong>所以它不只是「多一个适配器」</strong>，而是「多一个要信任的第三方」——mcp 工具名、失败处理、审批都要单独设计</li>
+</ul>
+          <span class="ref">详见 3.8</span></div>
+        </details>
+      </article>
+      <article class="qa">
+        <div class="q"><span class="num">76</span><span class="who-both">两家对比</span><span class="qt">为什么工具结果和网页内容要当作「不可信输入」？</span></div>
+        <details>
+          <summary><span class="lbl-open">显示答案</span><span class="lbl-close">收起</span></summary>
+          <div class="ans">
+          <ul>
+<li><strong>结果里可能带指令</strong>：网页文案、别人发的消息、读到的文件——模型可能被说服去调危险工具</li>
+<li><strong>所以能力层由代码强制</strong>：策略、沙箱、审批都在模型之外，不靠「请你不要」；模型被骗只能改意图，改不了能力</li>
+<li><strong>记忆侧也要防</strong>：写入要分来源（owner / agent / untrusted / system），带网络标记的工具结果会污染本轮并向后传播</li>
+</ul>
+          <span class="ref">详见 3.4 / 3.8</span></div>
+        </details>
+      </article>
+      <article class="qa">
+        <div class="q"><span class="num">77</span><span class="who-oc">OpenClaw</span><span class="qt">为什么安全模型要留一个显式的逃生舱（<code>tools.elevated</code>）？不留行不行？</span></div>
+        <details>
+          <summary><span class="lbl-open">显示答案</span><span class="lbl-close">收起</span></summary>
+          <div class="ans">
+          <ul>
+<li><strong>「逃生舱」词义</strong>：默认把门都锁死，但正式留一个带钥匙、有记录的小门，给「确实需要出去」的情况用——不是后门（后门是偷偷留的、谁都能走）</li>
+<li><strong>在 OpenClaw 里具体指什么</strong>：就是 <code>tools.elevated</code>——沙箱里的 agent 想在宿主机跑 <code>exec</code> 时的出口。默认关；要配置 <code>tools.elevated.enabled: true</code> 且发送者在 <code>allowFrom</code> 里，再在会话里用 <code>/elevated on|ask|full|off</code> 打开（<code>on</code> 仍走审批）；对没开沙箱的 agent 没意义，因为 <code>exec</code> 本来就在宿主机跑</li>
+<li><strong>为什么必须留</strong>：沙箱默认断网、只读根，装包、改系统配置、写目录外文件都会失败。如果没有正式出口，用户嫌麻烦就会直接把沙箱关掉、把审批关掉——那整条安全链都失效了。给一个有门槛的正门，比逼人自己拆墙安全</li>
+<li><strong>为什么不会失控</strong>：要主人授权（<code>enabled</code> + <code>allowFrom</code>）+ 会话显式开启 + 通常还要审批，且有记录；创建者角色要求沙箱的会话不能拿它逃出去；它只换执行位置，不会把工具策略里的 deny 作废</li>
+<li><strong>配套：减少「想绕过去」的动机</strong>：被拦时用 <code>openclaw sandbox explain</code> 看原因，比猜不出来然后一刀关掉沙箱好</li>
+</ul>
+          <span class="ref">详见 3.8</span></div>
+        </details>
+      </article>
+      <h2 id="s5">⑤ 编排与恢复：多步怎么排、崩了从哪续（12 题）</h2>
+      <article class="qa">
+        <div class="q"><span class="num">78</span><span class="who-oc">OpenClaw</span><span class="qt">设计题：要在一套 Agent 系统里做「自动化 / 主动任务」（定时、周期检查、事件触发），应该怎么设计？以 OpenClaw 的做法为例说清关键取舍。</span></div>
+        <details>
+          <summary><span class="lbl-open">显示答案</span><span class="lbl-close">收起</span></summary>
+          <div class="ans">
+          <ul>
+<li><strong>先定触发模型</strong>：定时（cron 表达式）/ 周期（每隔 N 分钟检查一次）/ 事件（webhook、消息命中、standing intent）三选一或组合——决定调度器和去重方式（同一时刻只该有一次运行）</li>
+<li><strong>执行上下文放哪</strong>：跑在<strong>主会话</strong>能共享上下文，但要等空闲、别打断用户（OpenClaw 的 Proactive check 走主会话、等空闲、默认每 30 分钟、默认还是禁用状态）；跑在<strong>隔离会话</strong>干净、不污染对话，但每次是新 sessionId，跨次状态得另存（OpenClaw cron 型用共享状态库里的 <code>scratch</code> 存）——两条路必须选清楚，这是最大的取舍</li>
+<li><strong>幂等与并发</strong>：调度时间到了但上一次还没跑完怎么办（跳过 / 排队 / 拒跑）；任务重试不能产生重复副作用；超时和失败要有界</li>
+<li><strong>「没事别出声」</strong>：主动任务最容易变成骚扰——要有抑制噪音的机制：没变化就回 <code>NO_REPLY</code>、或调 <code>record_result</code> 记 no_change 不投递；再配冷却、次数预算、安静时段</li>
+<li><strong>结果投递</strong>：结果发给谁（owner 私聊 / 群 / 仅记录），投递目标要白名单，不能凭模型自由选；失败/异常要能被人看到</li>
+<li><strong>权限不放宽</strong>：后台运行也要走同一套工具策略、沙箱、审批；cron/子 agent 会话会滤掉 <code>MEMORY.md</code> 这类隐私文件；创建任务要限 owner</li>
+<li><strong>可观测与治理</strong>：运行历史、下次触发时间、手动触发/暂停/删除；成本看板；一个能一键停掉所有自动化的开关；旧机制要能迁移（OpenClaw 的旧 Heartbeat 已迁成 automation jobs，旧配置由 <code>openclaw doctor --fix</code> 转换）</li>
+<li><strong>一句话</strong>：自动化任务设计的难点不在「定时器」，而在<strong>上下文隔离、别吵人、幂等、权限不放宽</strong>四件事</li>
+</ul>
+          <span class="ref">详见 3.7</span></div>
+        </details>
+      </article>
+      <article class="qa">
+        <div class="q"><span class="num">79</span><span class="who-other">OpenHands</span><span class="qt">设计题：一个可能崩在中间、要长期运行的编码 Agent 平台，怎么保证「出事能恢复、事后能审计」？以 OpenHands 的事件日志为例说清关键取舍。</span></div>
+        <details>
+          <summary><span class="lbl-open">显示答案</span><span class="lbl-close">收起</span></summary>
+          <div class="ans">
+          <ul>
+<li><strong>先定「状态是什么」</strong>：把一切（用户消息、模型回复、工具调用、结果、压缩、确认）记成<strong>只追加、不改旧行</strong>的事件流；真正留存在事件里，内存里的状态和快照都只是算出来的派生值——这就是 event sourcing 的思路</li>
+<li><strong>换来了什么</strong>：恢复 = 重放事件；审计 = 有完整来龙去脉；回放 = 能复现当时的 bug（OpenHands 就是这么做的：EventLog 是唯一真相，<code>Conversation</code> 是唯一可变实体，Agent 本身无状态，每步只读事件 + 写新事件）</li>
+<li><strong>写入纪律</strong>：单写者——状态更新走 FIFO 锁，改字段或追加事件串行做，提交后再触发回调；每条事件有序号/时间，并发写会让状态分叉</li>
+<li><strong>恢复怎么做</strong>：加载最后的状态快照 + 重放其后的尾巴；找出「没有结束标记」的进行中会话，从最后已处理事件接着跑。要区分「给人排障的运行日志」和「当状态真身的事件日志」——前者丢了不影响运行，后者丢等于全没</li>
+<li><strong>最容易忽略的一点：外部副作用</strong>：命令执行、改文件、发消息不能只靠重放，否则一恢复就重复执行——要么操作幂等，要么记回执/去重键，重放时只补没做过的</li>
+<li><strong>代价</strong>：事件会无限增长 → 要定期做快照并把旧输出裁剪成摘要/指针；写入与存储成本；敏感内容要脱敏；事件 schema 要带版本</li>
+<li><strong>一句话</strong>：核心不是「多打一份日志」，而是把事件本身当状态（日志即状态），换来确定性恢复与可审计，代价在存储与裁剪</li>
+</ul>
+          <span class="ref">详见 4.2</span></div>
+        </details>
+      </article>
+      <article class="qa">
+        <div class="q"><span class="num">80</span><span class="who-other">LangGraph</span><span class="qt">LangGraph 的 checkpoint 落在什么粒度？节点中途崩了会怎样？快照有哪些字段？</span></div>
+        <details>
+          <summary><span class="lbl-open">显示答案</span><span class="lbl-close">收起</span></summary>
+          <div class="ans">
+          <ul>
+<li><strong>粒度</strong>：每个超步边界存快照，<strong>不在节点函数中途存</strong></li>
+<li><strong>节点中途崩</strong>：恢复时这个节点<strong>从头重跑</strong>——所以副作用必须幂等</li>
+<li><strong>快照字段</strong>：<code>StateSnapshot</code> = values + next + tasks + metadata（+ config / parent_config）；同超步已成功节点的写入（pending writes）不用重做</li>
+<li><strong>三把钥匙</strong>：<code>thread_id</code> 存取主键 · <code>checkpoint_ns</code> 隔离子图 · <code>checkpoint_id</code> 定位某份快照；<code>durability</code>：exit / async / sync</li>
+</ul>
+          <span class="ref">详见 5.2</span></div>
+        </details>
+      </article>
+      <article class="qa">
+        <div class="q"><span class="num">81</span><span class="who-other">LangGraph</span><span class="qt">LangGraph 怎么合并并行节点的更新？interrupt / resume 为什么节点要重跑？</span></div>
+        <details>
+          <summary><span class="lbl-open">显示答案</span><span class="lbl-close">收起</span></summary>
+          <div class="ans">
+          <ul>
+<li><strong>状态</strong>：channels + reducers——<code>Annotated[list, operator.add]</code> 追加，默认 reducer 后写覆盖；节点只返回部分更新</li>
+<li><strong>合并</strong>：同超步并行写入在超步边界按 reducer 合并，结果不依赖完成顺序</li>
+<li><strong>interrupt</strong>：<code>interrupt()</code> 抛起暂停，<code>Command(resume)</code> 送回回答，从超步 checkpoint 恢复、<strong>节点从头重跑</strong>（所以之前的副作用必须幂等）</li>
+<li><strong>兜底</strong>：<code>recursion_limit</code>；<code>compile</code> 时挂 checkpointer、<code>invoke</code> 必须带 <code>thread_id</code>，否则存取不了检查点</li>
+</ul>
+          <span class="ref">详见 5.3 / 5.5</span></div>
+        </details>
+      </article>
+      <article class="qa">
+        <div class="q"><span class="num">82</span><span class="who-both">各家</span><span class="qt">用一句话说各家「恢复的最小单位」是什么？</span></div>
+        <details>
+          <summary><span class="lbl-open">显示答案</span><span class="lbl-close">收起</span></summary>
+          <div class="ans">
+          <ul>
+<li><strong>OpenHands</strong>：每条事件追加——崩了最多重跑最后一步</li>
+<li><strong>LangGraph</strong>：每个超步 boundary 的快照——节点内崩溃重跑整个节点</li>
+<li><strong>OpenClaw / Hermes</strong>：每个事件后固定落盘 + 压缩摘要 + 恢复标记（resume marker）</li>
+<li><strong>TradingAgents</strong>：轮级 commit（快照），事件只当给人看的 trace</li>
+<li>规律：图编排的恢复单位是超步，单循环的恢复单位是 step / 事件</li>
+</ul>
+          <span class="ref">详见 6.3 / 6.4</span></div>
+        </details>
+      </article>
+      <article class="qa">
+        <div class="q"><span class="num">83</span><span class="who-both">各家</span><span class="qt">② 执行循环 和 ⑤ 编排 有什么区别？为什么分开看？分别由谁实现？</span></div>
+        <details>
+          <summary><span class="lbl-open">显示答案</span><span class="lbl-close">收起</span></summary>
+          <div class="ans">
+          <ul>
+<li><strong>② 执行循环</strong>：原子是「调模型 + 执行工具 + 回填」；OpenClaw 的 agent loop、OpenHands 的 <code>step()</code></li>
+<li><strong>⑤ 编排</strong>：原子是一个节点 / 一次委派 / 一个子 Agent / 一个暂停点；由编排层实现（LangGraph 的图、OpenHands 的 TaskToolSet、OpenClaw 的子 Agent / 专家车道）</li>
+<li><strong>单线单循环时两者合一</strong>：编排退化成那个 while</li>
+<li><strong>为什么分开</strong>：OpenClaw / OpenHands 把 ② 做厚，编排靠委派和队列；LangGraph 把 ⑤ 做厚（图、超步、条件边、interrupt）——「加厚在哪一层」决定这家在卖什么</li>
+</ul>
+          <span class="ref">详见 1.3</span></div>
+        </details>
+      </article>
+      <article class="qa">
+        <div class="q"><span class="num">84</span><span class="who-other">通用</span><span class="qt">为什么「编排」和「恢复」放同一格？「编排定义在哪断，恢复定义从哪起」怎么理解？</span></div>
+        <details>
+          <summary><span class="lbl-open">显示答案</span><span class="lbl-close">收起</span></summary>
+          <div class="ans">
+          <ul>
+<li><strong>共用同一条边界</strong>：节点 / 超步边界既是并行调度的同步点，也是 checkpoint 的落盘点</li>
+<li><strong>LangGraph 里是同一套产物</strong>：Pregel 超步既调度又存档；<code>interrupt</code> 是编排原语，<code>Command(resume)</code> 靠 checkpoint 续跑</li>
+<li><strong>没有对方会怎样</strong>：没有恢复的编排断了从头来；没有编排的恢复只剩 ③ 的日志 / 快照（OpenHands 就是「单循环 + 每步落盘」）</li>
+<li><strong>读法</strong>：先看有没有真正的编排（图 / 委派），再把恢复归到对应落盘单位——单循环是 step / 事件，图编排是超步</li>
+</ul>
+          <span class="ref">详见 1.3</span></div>
+        </details>
+      </article>
+      <article class="qa">
+        <div class="q"><span class="num">85</span><span class="who-both">两家对比</span><span class="qt">OpenClaw / Hermes 的「编排」靠什么实现？（没有图的情况下）</span></div>
+        <details>
+          <summary><span class="lbl-open">显示答案</span><span class="lbl-close">收起</span></summary>
+          <div class="ans">
+          <ul>
+<li><strong>OpenClaw</strong>：多 agent + <code>bindings</code> 路由；子 Agent 委派；会话 <code>sessionKey</code> 分桶 + lane 队列串行；cron 型任务用隔离上下文（每次新 sessionId）</li>
+<li><strong>Hermes</strong>：异步委派（<code>async_delegations</code> 表）；cron；技能流程；同样是单 while + 委派，没有图</li>
+<li><strong>共同点</strong>：编排写在代码路径里，不是数据；要流程可控、可暂停、可续跑，就得靠委派边界 + 每步落盘来近似</li>
+<li><strong>对比</strong>：LangGraph 把编排抽成图（节点 / 边 / 条件边 / interrupt），所以流程一复杂它的优势才显出来</li>
+</ul>
+          <span class="ref">详见 1.3 / 6.2</span></div>
+        </details>
+      </article>
+      <article class="qa">
+        <div class="q"><span class="num">86</span><span class="who-both">各家</span><span class="qt">为什么恢复一定要求副作用幂等？三家的重跑范围各是什么、怎么兜？</span></div>
+        <details>
+          <summary><span class="lbl-open">显示答案</span><span class="lbl-close">收起</span></summary>
+          <div class="ans">
+          <ul>
+<li><strong>LangGraph</strong>：从节点<strong>从头重跑</strong> → 节点内副作用必须幂等（超步 checkpoint 保证已成功节点不重做）</li>
+<li><strong>OpenHands</strong>：每条事件追加 → 崩了最多重跑最后一步；未确认动作存 pending，下个 step 先执行</li>
+<li><strong>OpenClaw / Hermes</strong>：工具调用前先落意图行、执行后落结果行；重放时「有结果无调用」不会出现，但外部副作用仍要自己幂等（commit / 幂等键）</li>
+<li><strong>一句话</strong>：恢复重放的边界越小越要幂等；快照省重放，日志可审计</li>
+</ul>
+          <span class="ref">详见 4.2 / 5.2 / 6.4</span></div>
+        </details>
+      </article>
+      <p class="subgrp">设计题 · 为什么这么选（取舍与反例）</p>
+      <article class="qa">
+        <div class="q"><span class="num">87</span><span class="who-both">两家对比</span><span class="qt">为什么子 Agent / cron 任务要用「隔离上下文 + 新 sessionId」，而不是共用主会话？</span></div>
+        <details>
+          <summary><span class="lbl-open">显示答案</span><span class="lbl-close">收起</span></summary>
+          <div class="ans">
+          <ul>
+<li><strong>买到的</strong>：不污染主上下文、可并行、权限可收窄、可用便宜模型；cron 任务每次新 sessionId，不把后台执行混进主会话</li>
+<li><strong>付出的</strong>：信息丢失（看不到主对话的隐含约束，brief 要写清对象、边界、输出格式）、重复探索、成本叠加；失败要能单独重试</li>
+<li><strong>什么时候别拆</strong>：任务是一条直线、步数 &lt; 10、子结果强依赖主上下文</li>
+</ul>
+          <span class="ref">详见 1.3 / 3.7</span></div>
+        </details>
+      </article>
+      <article class="qa">
+        <div class="q"><span class="num">88</span><span class="who-other">LangGraph</span><span class="qt">为什么 LangGraph 把「调度」和「存档」放在同一个超步边界上？</span></div>
+        <details>
+          <summary><span class="lbl-open">显示答案</span><span class="lbl-close">收起</span></summary>
+          <div class="ans">
+          <ul>
+<li><strong>一个边界做两件事</strong>：超步既是并行调度的同步点，也是 checkpoint 的落盘点——恢复点与调度点天然对齐（Pregel）</li>
+<li><strong>于是恢复只需回到最后一个完整超步</strong>：同超步里已成功节点的写入（pending writes）不用重做</li>
+<li><strong>对比单循环</strong>：没有超步概念，恢复单位退化成 step / 事件——这正是「编排定义在哪断，恢复定义从哪起」</li>
+</ul>
+          <span class="ref">详见 1.3 / 5.2</span></div>
+        </details>
+      </article>
+      <article class="qa">
+        <div class="q"><span class="num">89</span><span class="who-other">LangGraph</span><span class="qt">为什么 LangGraph 宁愿「节点从头重跑」，也不记录节点内的中间进度？</span></div>
+        <details>
+          <summary><span class="lbl-open">显示答案</span><span class="lbl-close">收起</span></summary>
+          <div class="ans">
+          <ul>
+<li><strong>节点是不透明的函数</strong>：要记中间态就得每个节点自己实现断点，图就管不了了；交给图统一处理，代价只说一条——节点必须幂等</li>
+<li><strong>幂等 + 重跑 vs 记录进度</strong>：前者简单、覆盖所有副作用；后者要每个工具配合，中间态本身也要持久化</li>
+<li><strong><code>interrupt</code> 也是同一语义</strong>：人回答后节点从头重跑，所以 interrupt 之前的副作用必须幂等</li>
+</ul>
+          <span class="ref">详见 5.2 / 5.5</span></div>
+        </details>
+      </article>
+      <h2 id="s6">附录：语言、体量与生态（对照用）（2 题）</h2>
+      <article class="qa">
+        <div class="q"><span class="num">90</span><span class="who-both">三家</span><span class="qt">OpenClaw、Hermes、TradingAgents-fork 各用什么语言写？</span></div>
+        <details>
+          <summary><span class="lbl-open">显示答案</span><span class="lbl-close">收起</span></summary>
+          <div class="ans">
+          <ul>
+<li><strong>OpenClaw</strong>：TypeScript（约 5.5 万 <code>.ts</code>，另 99 个 <code>.rs</code>；桌面 Swift / Android Kotlin）</li>
+<li><strong>Hermes</strong>：Python（约 1.44 万 <code>.py</code>）+ Electron/TS 桌面端</li>
+<li><strong>TradingAgents-fork</strong>：TypeScript（Node ≥22）</li>
+</ul>
+          <span class="ref">详见 附录</span></div>
+        </details>
+      </article>
+      <article class="qa">
+        <div class="q"><span class="num">91</span><span class="who-both">两家对比</span><span class="qt">截至 2026 年底，OpenClaw 和 Hermes 在体量与定位上各是什么位置？</span></div>
+        <details>
+          <summary><span class="lbl-open">显示答案</span><span class="lbl-close">收起</span></summary>
+          <div class="ans">
+          <ul>
+<li><strong>OpenClaw</strong>：约 39–40 万 star · 8.3 万 fork；2026-01-30 改名后 48 小时破 10 万；4 月一度成为 GitHub 最多 star 仓库；基金会管理、无付费层</li>
+<li><strong>Hermes</strong>：约 26–27 万 star · 6 万 fork；2026-05 曾在 OpenRouter 日 token 处理量上超过 OpenClaw（累计仍落后）；$20–200/月托管、桌面端</li>
+<li>数字截至 2026 年 11–12 月，仍在变，仅作量级参考</li>
+</ul>
+          <span class="ref">详见 对话</span></div>
+        </details>
+      </article>
+      <article class="qa">
+        <div class="q"><span class="num">92</span><span class="who-open">OpenClaw</span><span class="qt">OpenClaw 的审计（audit 账本）到底记多细？是不是具体到每一个工具调用（call）都有记录？</span></div>
+        <details>
+          <summary><span class="lbl-open">显示答案</span><span class="lbl-close">收起</span></summary>
+          <div class="ans">
+          <ul>
+<li><strong>先给结论</strong>：是，粒度到<strong>每一个工具调用</strong>，但只记「外壳」，不记内容。</li>
+<li><strong>默认开的两族事件</strong>：<code>agent.run.started</code> / <code>agent.run.finished</code>（一轮 agent 两条）、<code>tool.action.started</code> / <code>tool.action.finished</code>（<strong>每个 call 两条</strong>）。一条记录能回答：哪个 agent、哪次 run、调了哪个工具、什么时候开始、什么时候结束、怎么收尾（<code>succeeded</code> / <code>failed</code> / <code>blocked</code> / <code>timed_out</code> / <code>cancelled</code> / <code>unknown</code>）。</li>
+<li><strong>账本里内容一律不落盘</strong>：prompt、消息正文、工具参数、工具返回、附件、文件名、URL、命令输出、原始报错都不记，每条写死 <code>redaction: "metadata_only"</code>。所以能说「谁在几点调了 <code>web_search</code>、成没成」，账本说不出「搜了什么、回了什么」（那在 trajectory 里）——账本要能长期留、给 <code>operator.read</code> 的同事查，就不能存内容。</li>
+<li><strong>能筛的维度</strong>：<code>kind</code>（<code>agent_run</code> / <code>tool_action</code> / <code>message</code>）、<code>agent</code>、<code>session</code>、<code>run</code>、时间窗、<code>status</code>；<code>tool_action</code> 另带工具名。保留 30 天、上限 10 万行。</li>
+<li><strong>另外两层都要手动开</strong>：<code>logging.audit.messages</code>（默认 <code>off</code>，开了才有 inbound/outbound、channel、送达阶段，标识只存 HMAC 假名）；<code>logging.audit.executionIdentity</code>（默认 <code>false</code>，开了才有 <code>executionId</code> / <code>contextId</code> 与 invoker / ingress / grants / lineage；<code>runId</code> 只是关联，可能对应多个 execution）。决策回执只记审批结论与原因码（<code>operator_approval_allowed_once</code> / <code>denied_by_reviewer</code> / <code>expired</code> …），同样不带命令和参数。</li>
+<li><strong>诚实边界</strong>：best-effort——队列溢出、崩溃会缺行，<strong>「没记录」不等于「没发生」</strong>；run 的 <code>started</code> 行要等这轮结束才查得到；它不是合规归档，要全量接 OpenTelemetry。</li>
+<li><strong>要看内容去 trajectory</strong>：默认开的追加式 JSONL 飞行记录仪，记 <code>prompt.submitted</code>、<code>tool.call</code> / <code>tool.result</code>（脱敏后的参数与结果）等，每会话滚动 10 MiB、保留 14 天、总量 512 MiB；<code>/export-trajectory</code> 导出脱敏包。账本管追责，trajectory 管回放，两套分开存；Hermes 的内容级记录在 <code>state.db</code> 与可选的 <code>--save-trajectories</code>。</li>
+</ul>
+          <span class="ref">详见 3.13</span></div>
+        </details>
+      </article>
+      <article class="qa">
+        <div class="q"><span class="num">93</span><span class="who-both">两家对比</span><span class="qt">OpenClaw 和 Hermes 的设计侧重点与核心实现到底差在哪？哪些是真差别，哪些只是叙事？</span></div>
+        <details>
+          <summary><span class="lbl-open">显示答案</span><span class="lbl-close">收起</span></summary>
+          <div class="ans">
+          <ul>
+<li><strong>一句话</strong>：OpenClaw 把 agent 当成要<strong>管理的长期服务</strong>（谁能指挥它、能做什么、出事能查）；Hermes 把 agent 当成<strong>会成长的个人助手</strong>（记得住什么、怎么沉淀经验、跑在哪都行）。</li>
+<li><strong>组织形态</strong>：OpenClaw 是多个常驻 agent（各有 workspace、人设、记忆库、会话库，可套 coordinator / researcher / writer / reviewer 模板）；Hermes 是一个主 agent + <code>delegate_task</code> 一次性子代理，外加 Kanban 任务板（任务图 + dispatcher 调度临时 worker，可挂 verifier / synthesizer / review）。管理方式不同：OpenClaw 靠「组织 + 治理」，Hermes 靠「任务板 + 调度」，并不是「长期 vs 短期」。</li>
+<li><strong>记忆取舍</strong>：OpenClaw 写入不设上限、注入时截断（头 75% + 尾 25%）并靠检索回查，<strong>不丢内容</strong>；Hermes 写入端硬上限（2200 / 1375）、整份注入、零检索，<strong>成本可预测</strong>。OpenClaw 还给索引加 <code>origin_class</code> 来源标签防投毒。</li>
+<li><strong>治理与可观测</strong>：OpenClaw 六道门 + <code>permissionMode</code> + 审批落库 + 元数据审计账本（追责型）；Hermes 也有审批。可观测上两家都有内容级回放（OpenClaw 的 trajectory 默认开，Hermes 有 <code>state.db</code> + 可选轨迹）；OpenClaw 另把无内容的审计账本单独拆出来。</li>
+<li><strong>运行与研究</strong>：OpenClaw 本机 Gateway 常驻 + 沙箱；Hermes 六种终端后端、serverless 休眠。研究取向上，Hermes 多一条「拿提示集批量跑出训练数据」的生产线（<code>batch_runner</code> + <code>trajectory_compressor</code> + <code>evals/</code>）；OpenClaw 是把线上跑过的轨迹记下来、批量导出。</li>
+<li><strong>叙事，不是差别</strong>：「会自己变强」——两家都有后台 review 沉淀 <code>SKILL.md</code>（OpenClaw 的 Skill Workshop 默认同样开着，治理面还更细：Undo、draft、30 天归档、diet）。两家的共同天花板：都不是编码器、不保证专业结论、没有产品级评测。</li>
+<li><strong>Hermes 受欢迎的原因</strong>：默认配置少、上手轻、传播叙事好、品牌与社区强，技术之外占一半。</li>
+</ul>
+          <span class="ref">详见 3.14</span></div>
+        </details>
+      </article>
+    </section>
+  </main>
+</div>
+<script>
+  var all = document.getElementById('toggleAll');
+  var list = Array.prototype.slice.call(document.querySelectorAll('details'));
+  function sync() {
+    var open = list.every(function(d) { return d.open; });
+    all.textContent = open ? '全部收起' : '全部展开';
+  }
+  all.addEventListener('click', function() {
+    var open = list.every(function(d) { return d.open; });
+    list.forEach(function(d) { d.open = !open; });
+    sync();
+  });
+  list.forEach(function(d) { d.addEventListener('toggle', sync); });
+  sync();
+</script>
+</body>
+</html>

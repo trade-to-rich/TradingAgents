@@ -1,0 +1,80 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="680" viewBox="0 0 680 330" role="img" aria-label="OpenClaw 混合检索：三路召回、衰减与去重，默认只搜记忆文件">
+  <title>混合检索：三路召回，衰减与去重，默认只搜记忆文件</title>
+  <desc>memory_search 三路并行：向量语义、关键词 BM25、文件名。合并时关键词分按比例缩放到不超过最佳语义分，minScore 0.35 按衰减前判；再乘时效衰减（日记 30 天半衰期，MEMORY.md / USER.md 不过期）与重要度，MMR lambda 0.7 去重，取 maxResults 默认 6 条。默认 sources 为 memory：MEMORY.md、USER.md、memory/YYYY-MM-DD.md（含 slug 变体）、memory/imports；会话流水默认不在内。</desc>
+  <style>
+    :root {
+      --fg: #1f2328; --muted: #59636e;
+      --neutral-bg: #f6f8fa; --neutral-bd: #d0d7de;
+      --green-bg: #dafbe1; --green-bd: #4ac26b; --green-fg: #1a7f37; --green-sub: #116329;
+      --blue-bg: #ddf4ff; --blue-bd: #54aeff; --blue-fg: #0969da; --blue-sub: #0550ae;
+      --purple-bg: #fbefff; --purple-bd: #c297ff; --purple-fg: #8250df; --purple-sub: #6639ba;
+      --orange-bg: #fff1e5; --orange-bd: #fb8f44; --orange-fg: #bc4c00; --orange-sub: #953800;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --fg: #e6edf3; --muted: #9198a1;
+        --neutral-bg: #161b22; --neutral-bd: #30363d;
+        --green-bg: #12261a; --green-bd: #3fb950; --green-fg: #7ee787; --green-sub: #aff5b4;
+        --blue-bg: #0c2d6b; --blue-bd: #388bfd; --blue-fg: #79c0ff; --blue-sub: #a5d6ff;
+        --purple-bg: #2a1a4a; --purple-bd: #a371f7; --purple-fg: #d2a8ff; --purple-sub: #e2c5ff;
+        --orange-bg: #3d1e00; --orange-bd: #f0883e; --orange-fg: #ffa657; --orange-sub: #ffd8a8;
+      }
+    }
+    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }
+    .ttl { font-size: 14px; font-weight: 600; }
+    .sub { font-size: 10px; font-weight: 400; }
+    .h { font-size: 11px; font-weight: 600; }
+    .s { font-size: 9px; font-weight: 400; }
+  </style>
+
+  <text class="ttl" x="16" y="22" fill="var(--fg)">混合检索：三路召回 → 衰减 + 去重 → 默认只搜记忆文件</text>
+  <text class="sub" x="16" y="40" fill="var(--muted)">memory_search 不是纯向量；查询时不调 rerank 模型，全靠固定规则</text>
+
+  <rect x="14" y="54" width="204" height="56" rx="8" fill="var(--blue-bg)" stroke="var(--blue-bd)" stroke-width="1"/>
+  <text class="h" x="116" y="74" fill="var(--blue-fg)" text-anchor="middle">① 向量：语义相似</text>
+  <text class="s" x="116" y="91" fill="var(--blue-sub)" text-anchor="middle">换一种说法也能命中</text>
+
+  <rect x="238" y="54" width="204" height="56" rx="8" fill="var(--blue-bg)" stroke="var(--blue-bd)" stroke-width="1"/>
+  <text class="h" x="340" y="74" fill="var(--blue-fg)" text-anchor="middle">② 关键词：BM25</text>
+  <text class="s" x="340" y="91" fill="var(--blue-sub)" text-anchor="middle">ID · 报错串 · 配置键</text>
+
+  <rect x="462" y="54" width="204" height="56" rx="8" fill="var(--blue-bg)" stroke="var(--blue-bd)" stroke-width="1"/>
+  <text class="h" x="564" y="74" fill="var(--blue-fg)" text-anchor="middle">③ 文件名：路径 / 基名</text>
+  <text class="s" x="564" y="91" fill="var(--blue-sub)" text-anchor="middle">与正文分开索引，精确优先</text>
+
+  <rect x="14" y="122" width="652" height="24" rx="6" fill="var(--neutral-bg)" stroke="var(--neutral-bd)" stroke-width="0.8"/>
+  <text class="s" x="24" y="138" fill="var(--fg)">三路并行，谁有结果用谁；合并时关键词分按比例缩放，最强的关键词最多顶到最佳语义分</text>
+
+  <line x1="166" y1="190" x2="176" y2="190" stroke="var(--muted)" stroke-width="1.2"/>
+  <polygon points="180,190 173,186 173,194" fill="var(--muted)"/>
+  <line x1="332" y1="190" x2="342" y2="190" stroke="var(--muted)" stroke-width="1.2"/>
+  <polygon points="346,190 339,186 339,194" fill="var(--muted)"/>
+  <line x1="498" y1="190" x2="508" y2="190" stroke="var(--muted)" stroke-width="1.2"/>
+  <polygon points="512,190 505,186 505,194" fill="var(--muted)"/>
+
+  <rect x="14" y="158" width="152" height="64" rx="8" fill="var(--green-bg)" stroke="var(--green-bd)" stroke-width="1"/>
+  <text class="h" x="90" y="176" fill="var(--green-fg)" text-anchor="middle">④ 三路合成</text>
+  <text class="s" x="90" y="192" fill="var(--green-sub)" text-anchor="middle">语义分 + 缩放后关键词分</text>
+  <text class="s" x="90" y="206" fill="var(--green-sub)" text-anchor="middle">minScore 0.35 按衰减前判</text>
+
+  <rect x="180" y="158" width="152" height="64" rx="8" fill="var(--green-bg)" stroke="var(--green-bd)" stroke-width="1"/>
+  <text class="h" x="256" y="176" fill="var(--green-fg)" text-anchor="middle">⑤ 时效 × 重要度</text>
+  <text class="s" x="256" y="192" fill="var(--green-sub)" text-anchor="middle">日记 30 天半衰期</text>
+  <text class="s" x="256" y="206" fill="var(--green-sub)" text-anchor="middle">MEMORY.md / USER.md 不过期</text>
+
+  <rect x="346" y="158" width="152" height="64" rx="8" fill="var(--green-bg)" stroke="var(--green-bd)" stroke-width="1"/>
+  <text class="h" x="422" y="176" fill="var(--green-fg)" text-anchor="middle">⑥ MMR 去重</text>
+  <text class="s" x="422" y="192" fill="var(--green-sub)" text-anchor="middle">λ 0.7，去掉重复片段</text>
+  <text class="s" x="422" y="206" fill="var(--green-sub)" text-anchor="middle">只调顺序，不改分数</text>
+
+  <rect x="512" y="158" width="154" height="64" rx="8" fill="var(--green-bg)" stroke="var(--green-bd)" stroke-width="1"/>
+  <text class="h" x="589" y="176" fill="var(--green-fg)" text-anchor="middle">⑦ 取前 6 条</text>
+  <text class="s" x="589" y="192" fill="var(--green-sub)" text-anchor="middle">maxResults 默认 6</text>
+  <text class="s" x="589" y="206" fill="var(--green-sub)" text-anchor="middle">返回带行号的片段</text>
+
+  <rect x="14" y="236" width="652" height="24" rx="6" fill="var(--neutral-bg)" stroke="var(--neutral-bd)" stroke-width="0.8"/>
+  <text class="s" x="24" y="252" fill="var(--fg)">范围：默认 sources = ["memory"] → MEMORY.md · USER.md · memory/YYYY-MM-DD.md（含 slug 变体）· memory/imports/*</text>
+
+  <rect x="14" y="266" width="652" height="24" rx="6" fill="var(--neutral-bg)" stroke="var(--neutral-bd)" stroke-width="0.8"/>
+  <text class="s" x="24" y="282" fill="var(--fg)">会话流水不进这条线：查原话用 sessions_search（纯全文）；要进混合检索需另开 experimental.sessionMemory 并把 sources 加上 sessions</text>
+</svg>

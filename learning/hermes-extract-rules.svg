@@ -1,0 +1,81 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="680" viewBox="0 0 680 356" role="img" aria-label="Hermes 复盘提取规则：技能评审讲升级顺序，记忆评审讲四条不写什么">
+  <title>复盘时提取什么：两条评审线，各自的硬规则</title>
+  <desc>同一次后台复盘，技能线基调是 Be ACTIVE 但有升级顺序：先改本轮已加载的技能，再改伞形技能，再往伞下加支持文件，最后才允许新建，且名字必须类级别、改前先 skill_view 重读；记忆线只存有依据的事实，不推断性格水平，一次性请求不算长期偏好，同一事实不写两个库，流程与坑点归技能。</desc>
+  <style>
+    :root {
+      --fg: #1f2328; --muted: #59636e;
+      --neutral-bg: #f6f8fa; --neutral-bd: #d0d7de;
+      --green-bg: #dafbe1; --green-bd: #4ac26b; --green-fg: #1a7f37; --green-sub: #116329;
+      --blue-bg: #ddf4ff; --blue-bd: #54aeff; --blue-fg: #0969da; --blue-sub: #0550ae;
+      --purple-bg: #fbefff; --purple-bd: #c297ff; --purple-fg: #8250df; --purple-sub: #6639ba;
+      --orange-bg: #fff1e5; --orange-bd: #fb8f44; --orange-fg: #bc4c00; --orange-sub: #953800;
+      --red-bg: #ffebe9; --red-bd: #ff8182; --red-fg: #cf222e; --red-sub: #a40e26;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --fg: #e6edf3; --muted: #9198a1;
+        --neutral-bg: #161b22; --neutral-bd: #30363d;
+        --green-bg: #12261a; --green-bd: #3fb950; --green-fg: #7ee787; --green-sub: #aff5b4;
+        --blue-bg: #0c2d6b; --blue-bd: #388bfd; --blue-fg: #79c0ff; --blue-sub: #a5d6ff;
+        --purple-bg: #2a1a4a; --purple-bd: #a371f7; --purple-fg: #d2a8ff; --purple-sub: #e2c5ff;
+        --orange-bg: #3d1e00; --orange-bd: #f0883e; --orange-fg: #ffa657; --orange-sub: #ffd8a8;
+        --red-bg: #4d0f13; --red-bd: #f85149; --red-fg: #ff7b72; --red-sub: #ffa198;
+      }
+    }
+    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }
+    .ttl { font-size: 14px; font-weight: 600; }
+    .sub { font-size: 10px; font-weight: 400; }
+    .h { font-size: 11px; font-weight: 600; }
+    .b { font-size: 10px; font-weight: 400; }
+    .s { font-size: 9px; font-weight: 400; }
+    .n { font-size: 9px; font-weight: 600; }
+  </style>
+
+  <text class="ttl" x="16" y="22" fill="var(--fg)">复盘时提取什么：两条评审线，各自的硬规则</text>
+  <text class="sub" x="16" y="40" fill="var(--muted)">同一次后台复盘，问的是「有没有该存的记忆 / 该改的技能」——写什么、先改谁、不写什么，提示词里都写死了</text>
+
+  <rect x="12" y="54" width="326" height="262" rx="10" fill="var(--blue-bg)" stroke="var(--blue-bd)" stroke-width="1"/>
+  <text class="h" x="26" y="76" fill="var(--blue-fg)">技能评审（skills）— 要产出来，但按顺序来</text>
+  <text class="s" x="26" y="94" fill="var(--blue-sub)">基调 Be ACTIVE：多数会话至少产出一次技能更新</text>
+
+  <rect x="26" y="106" width="298" height="26" rx="6" fill="var(--neutral-bg)" stroke="var(--blue-bd)" stroke-width="0.8"/>
+  <text class="n" x="36" y="123" fill="var(--blue-fg)">①</text>
+  <text class="b" x="52" y="123" fill="var(--fg)">先改本轮已经加载的技能</text>
+  <rect x="26" y="138" width="298" height="26" rx="6" fill="var(--neutral-bg)" stroke="var(--blue-bd)" stroke-width="0.8"/>
+  <text class="n" x="36" y="155" fill="var(--blue-fg)">②</text>
+  <text class="b" x="52" y="155" fill="var(--fg)">再改现有的「伞形」技能（合并同类）</text>
+  <rect x="26" y="170" width="298" height="26" rx="6" fill="var(--neutral-bg)" stroke="var(--blue-bd)" stroke-width="0.8"/>
+  <text class="n" x="36" y="187" fill="var(--blue-fg)">③</text>
+  <text class="b" x="52" y="187" fill="var(--fg)">往伞下加支持文件（references / scripts）</text>
+  <rect x="26" y="202" width="298" height="26" rx="6" fill="var(--green-bg)" stroke="var(--green-bd)" stroke-width="0.8"/>
+  <text class="n" x="36" y="219" fill="var(--green-fg)">④</text>
+  <text class="b" x="52" y="219" fill="var(--green-fg)">最后才允许新建（越少越聚焦）</text>
+
+  <text class="s" x="26" y="248" fill="var(--blue-sub)">硬规则：名字必须是类级别（不是某个 PR 号 / 某次排错的日期）</text>
+  <text class="s" x="26" y="266" fill="var(--blue-sub)">改已有技能前必须先用 skill_view 重读，否则 skill_manage 拒写</text>
+  <text class="s" x="26" y="284" fill="var(--blue-sub)">同一件事反复出现才值得写；一次性的操作不进技能</text>
+
+  <rect x="342" y="54" width="326" height="262" rx="10" fill="var(--green-bg)" stroke="var(--green-bd)" stroke-width="1"/>
+  <text class="h" x="356" y="76" fill="var(--green-fg)">记忆评审（memory）— 少写，只写有依据的</text>
+  <text class="s" x="356" y="94" fill="var(--green-sub)">宁可少记，也不要把噪音写进每次都会注入的常驻记忆</text>
+
+  <text class="n" x="356" y="122" fill="var(--green-fg)">·</text>
+  <text class="b" x="370" y="122" fill="var(--fg)">只存有依据的事实（用户明说或工具验证过）</text>
+  <text class="n" x="356" y="146" fill="var(--green-fg)">·</text>
+  <text class="b" x="370" y="146" fill="var(--fg)">不从话题 / 语气推断性格与水平</text>
+  <text class="n" x="356" y="170" fill="var(--green-fg)">·</text>
+  <text class="b" x="370" y="170" fill="var(--fg)">一次性请求 ≠ 长期偏好（除非说了「以后都」）</text>
+  <text class="n" x="356" y="194" fill="var(--green-fg)">·</text>
+  <text class="b" x="370" y="194" fill="var(--fg)">同一事实不写进两个库（曾把两边都顶满）</text>
+  <text class="n" x="356" y="218" fill="var(--green-fg)">·</text>
+  <text class="b" x="370" y="218" fill="var(--fg)">任务专属的流程与坑点 → 归技能，不归记忆</text>
+  <text class="n" x="356" y="242" fill="var(--green-fg)">·</text>
+  <text class="b" x="370" y="242" fill="var(--fg)">超上限（2200 / 1375 字符）→ 拒写，自己删改</text>
+
+  <rect x="356" y="258" width="298" height="46" rx="6" fill="var(--neutral-bg)" stroke="var(--green-bd)" stroke-width="0.8"/>
+  <text class="s" x="366" y="277" fill="var(--muted)">两条线在一趟复盘里同时跑；写回可被 write_approval</text>
+  <text class="s" x="366" y="293" fill="var(--muted)">拦成人工确认，技能写入有账本可回滚</text>
+
+  <rect x="12" y="326" width="656" height="24" rx="6" fill="var(--neutral-bg)" stroke="var(--neutral-bd)" stroke-width="0.8"/>
+  <text class="s" x="24" y="341" fill="var(--muted)">为什么这样定：记忆是每次会话都注入的常驻文本，技能是索引可控加载——所以记忆要「严进」，技能要「善用」</text>
+</svg>

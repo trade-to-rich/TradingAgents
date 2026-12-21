@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="680" viewBox="0 0 680 392" role="img" aria-label="事件流水账与压缩示意">
+  <title>事件流水账与压缩</title>
+  <desc>左边是只追加的事件流水账，第二到第七行为虚线表示不再给模型看，第九行是压缩时追加的摘要；右边是模型这一轮实际看到的三段视图。</desc>
+  <style>
+    :root {
+      --fg: #1f2328; --muted: #59636e;
+      --neutral-bg: #f6f8fa; --neutral-bd: #d0d7de;
+      --blue-bg: #ddf4ff; --blue-bd: #54aeff; --blue-fg: #0969da;
+      --red-bg: #ffebe9; --red-bd: #ff8182; --red-fg: #cf222e;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --fg: #e6edf3; --muted: #9198a1;
+        --neutral-bg: #161b22; --neutral-bd: #30363d;
+        --blue-bg: #0c2d6b; --blue-bd: #388bfd; --blue-fg: #79c0ff;
+        --red-bg: #490202; --red-bd: #f85149; --red-fg: #ffa198;
+      }
+    }
+    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }
+    .ttl { font-size: 14px; font-weight: 600; fill: var(--fg); }
+    .sub { font-size: 11px; fill: var(--muted); }
+    .lbl { font-size: 12px; font-weight: 600; fill: var(--fg); }
+    .t { font-size: 12px; fill: var(--fg); }
+    .tb { font-size: 12px; fill: var(--blue-fg); }
+    .tbh { font-size: 12px; font-weight: 600; fill: var(--blue-fg); }
+    .tr { font-size: 12px; fill: var(--red-fg); }
+    .trh { font-size: 12px; font-weight: 600; fill: var(--red-fg); }
+    .nb { fill: var(--neutral-bg); stroke: var(--neutral-bd); stroke-width: 1; }
+    .nd { fill: var(--neutral-bg); stroke: var(--neutral-bd); stroke-width: 1; stroke-dasharray: 3 3; }
+    .bb { fill: var(--blue-bg); stroke: var(--blue-bd); stroke-width: 1; }
+    .rb { fill: var(--red-bg); stroke: var(--red-bd); stroke-width: 1; }
+    .ln { stroke: var(--muted); stroke-width: 1.5; fill: none; }
+    .mk { fill: none; stroke: var(--muted); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+  </style>
+  <defs><marker id="ah" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M2 1L8 5L2 9" fill="none" class="mk"/></marker></defs>
+  <text class="ttl" x="20" y="26">磁盘上的流水账（只追加，永不改）</text>
+  <text class="ttl" x="400" y="26">模型这一轮看到的</text>
+  <rect class="bb" x="20" y="46" width="280" height="26" rx="4"/><text class="tb" x="32" y="63">#1 用户：修一下登录的 bug</text>
+  <rect class="nd" x="20" y="76" width="280" height="26" rx="4"/><text class="t" x="32" y="93">#2 动作：读 auth.py</text>
+  <rect class="nd" x="20" y="106" width="280" height="26" rx="4"/><text class="t" x="32" y="123">#3 结果：文件内容</text>
+  <rect class="nd" x="20" y="136" width="280" height="26" rx="4"/><text class="t" x="32" y="153">#4 动作：跑 pytest</text>
+  <rect class="nd" x="20" y="166" width="280" height="26" rx="4"/><text class="t" x="32" y="183">#5 结果：2 个失败</text>
+  <rect class="nd" x="20" y="196" width="280" height="26" rx="4"/><text class="t" x="32" y="213">#6 动作：改 auth.py</text>
+  <rect class="nd" x="20" y="226" width="280" height="26" rx="4"/><text class="t" x="32" y="243">#7 结果：修改成功</text>
+  <rect class="bb" x="20" y="256" width="280" height="26" rx="4"/><text class="tb" x="32" y="273">#8 助手：修好了，原因是…</text>
+  <rect class="bb" x="20" y="286" width="280" height="26" rx="4"/><text class="tb" x="32" y="303">#9 摘要：#2~#7 的概括</text>
+  <line marker-end="url(#ah)" class="ln" x1="306" y1="180" x2="394" y2="180"/>
+  <text class="sub" x="350" y="166" text-anchor="middle">拼成视图</text>
+  <rect class="bb" x="400" y="130" width="260" height="32" rx="6"/><text class="tb" x="412" y="150">#1 用户：修登录的 bug</text>
+  <rect class="bb" x="400" y="172" width="260" height="32" rx="6"/><text class="tb" x="412" y="192">#9 摘要：#2~#7 已完成</text>
+  <rect class="bb" x="400" y="214" width="260" height="32" rx="6"/><text class="tb" x="412" y="234">#8 助手：修好了，原因是…</text>
+  <text class="sub" x="20" y="340">实线蓝框 = 给模型看；虚线 = 仍在日志里，只是不再给模型看（#9 是压缩时新追加的一行）</text>
+  <text class="lbl" x="20" y="364">崩了怎么办：新进程把这本账从头读一遍，就回到崩溃前的状态，接着往下干</text>
+</svg>

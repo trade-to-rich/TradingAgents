@@ -1,0 +1,75 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="680" viewBox="0 0 680 330" role="img" aria-label="Hermes 写回三个去处：MEMORY.md 记世界、USER.md 记你、SKILL.md 记活怎么干">
+  <title>写回三个去处：世界的事进 MEMORY，你的事进 USER，活的事进 SKILL</title>
+  <desc>MEMORY.md 上限 2200 字符，是 agent 的个人笔记，记环境事实、项目规范、工具怪癖与教训，判据是换任何人来都成立；USER.md 上限 1375 字符，是用户画像，记姓名、角色、偏好、沟通方式，判据是只关于你这个人；SKILL.md 是程序性记忆，记可复用的步骤与坑点，判据是下次同类任务能照做。三处都是 agent 自己写，SOUL.md 与项目规则文件永远由人写。</desc>
+  <style>
+    :root {
+      --fg: #1f2328; --muted: #59636e;
+      --neutral-bg: #f6f8fa; --neutral-bd: #d0d7de;
+      --green-bg: #dafbe1; --green-bd: #4ac26b; --green-fg: #1a7f37; --green-sub: #116329;
+      --blue-bg: #ddf4ff; --blue-bd: #54aeff; --blue-fg: #0969da; --blue-sub: #0550ae;
+      --purple-bg: #fbefff; --purple-bd: #c297ff; --purple-fg: #8250df; --purple-sub: #6639ba;
+      --orange-bg: #fff1e5; --orange-bd: #fb8f44; --orange-fg: #bc4c00; --orange-sub: #953800;
+      --red-bg: #ffebe9; --red-bd: #ff8182; --red-fg: #cf222e; --red-sub: #a40e26;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --fg: #e6edf3; --muted: #9198a1;
+        --neutral-bg: #161b22; --neutral-bd: #30363d;
+        --green-bg: #12261a; --green-bd: #3fb950; --green-fg: #7ee787; --green-sub: #aff5b4;
+        --blue-bg: #0c2d6b; --blue-bd: #388bfd; --blue-fg: #79c0ff; --blue-sub: #a5d6ff;
+        --purple-bg: #2a1a4a; --purple-bd: #a371f7; --purple-fg: #d2a8ff; --purple-sub: #e2c5ff;
+        --orange-bg: #3d1e00; --orange-bd: #f0883e; --orange-fg: #ffa657; --orange-sub: #ffd8a8;
+        --red-bg: #4d0f13; --red-bd: #f85149; --red-fg: #ff7b72; --red-sub: #ffa198;
+      }
+    }
+    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }
+    .ttl { font-size: 14px; font-weight: 600; }
+    .sub { font-size: 10px; font-weight: 400; }
+    .h { font-size: 11px; font-weight: 600; }
+    .b { font-size: 10px; font-weight: 400; }
+    .s { font-size: 9px; font-weight: 400; }
+    .n { font-size: 9px; font-weight: 600; }
+  </style>
+
+  <text class="ttl" x="16" y="22" fill="var(--fg)">写回三个去处：世界的事进 MEMORY，你的事进 USER，活的事进 SKILL</text>
+  <text class="sub" x="16" y="40" fill="var(--muted)">三处都是 agent 自己写；判据只有一句——这件事「关于世界、关于你、还是关于活怎么干」</text>
+
+  <rect x="12" y="56" width="208" height="176" rx="8" fill="var(--neutral-bg)" stroke="var(--blue-bd)" stroke-width="1"/>
+  <rect x="12" y="56" width="208" height="30" rx="8" fill="var(--blue-bg)" stroke="var(--blue-bd)" stroke-width="1"/>
+  <text class="h" x="24" y="76" fill="var(--blue-fg)">MEMORY.md（2200 字符）</text>
+  <text class="b" x="24" y="106" fill="var(--fg)">是什么：agent 的个人笔记</text>
+  <text class="b" x="24" y="126" fill="var(--blue-fg)">判据：换任何人来都成立</text>
+  <line x1="24" y1="140" x2="208" y2="140" stroke="var(--neutral-bd)" stroke-width="1"/>
+  <text class="s" x="24" y="158" fill="var(--muted)">量化例：数据未复权、回测目录</text>
+  <text class="s" x="24" y="176" fill="var(--muted)">cookie 过期 401、先校验复权口径</text>
+  <text class="s" x="24" y="194" fill="var(--muted)">工具怪癖：某个参数必须传字符串</text>
+
+  <rect x="236" y="56" width="208" height="176" rx="8" fill="var(--neutral-bg)" stroke="var(--green-bd)" stroke-width="1"/>
+  <rect x="236" y="56" width="208" height="30" rx="8" fill="var(--green-bg)" stroke="var(--green-bd)" stroke-width="1"/>
+  <text class="h" x="248" y="76" fill="var(--green-fg)">USER.md（1375 字符）</text>
+  <text class="b" x="248" y="106" fill="var(--fg)">是什么：用户画像</text>
+  <text class="b" x="248" y="126" fill="var(--green-fg)">判据：只关于你这个人</text>
+  <line x1="248" y1="140" x2="432" y2="140" stroke="var(--neutral-bd)" stroke-width="1"/>
+  <text class="s" x="248" y="158" fill="var(--muted)">量化例：先结论后依据、用中文</text>
+  <text class="s" x="248" y="176" fill="var(--muted)">偏好夏普不看收益、未确认不下单</text>
+  <text class="s" x="248" y="194" fill="var(--muted)">身份、角色、沟通禁忌</text>
+
+  <rect x="460" y="56" width="208" height="176" rx="8" fill="var(--neutral-bg)" stroke="var(--purple-bd)" stroke-width="1"/>
+  <rect x="460" y="56" width="208" height="30" rx="8" fill="var(--purple-bg)" stroke="var(--purple-bd)" stroke-width="1"/>
+  <text class="h" x="472" y="76" fill="var(--purple-fg)">SKILL.md（技能库）</text>
+  <text class="b" x="472" y="106" fill="var(--fg)">是什么：程序性记忆</text>
+  <text class="b" x="472" y="126" fill="var(--purple-fg)">判据：下次同类活能照做</text>
+  <line x1="472" y1="140" x2="656" y2="140" stroke="var(--neutral-bd)" stroke-width="1"/>
+  <text class="s" x="472" y="158" fill="var(--muted)">量化例：A 股 T+1 回测流程</text>
+  <text class="s" x="472" y="176" fill="var(--muted)">取数 → 复权校验 → 口径进参数</text>
+  <text class="s" x="472" y="194" fill="var(--muted)">→ 跑三窗口 → 出对照表</text>
+
+  <rect x="12" y="242" width="656" height="24" rx="6" fill="var(--blue-bg)" stroke="var(--blue-bd)" stroke-width="0.8"/>
+  <text class="s" x="24" y="258" fill="var(--blue-fg)">注入：MEMORY / USER 在会话启动时冻结注入——本次会话中途写进去的本次看不到，要 /new 或压缩后才重建</text>
+
+  <rect x="12" y="270" width="656" height="24" rx="6" fill="var(--purple-bg)" stroke="var(--purple-bd)" stroke-width="0.8"/>
+  <text class="s" x="24" y="286" fill="var(--purple-fg)">注入：SKILL 只把一行索引（name + description）放进系统提示，模型选中后才用 skill_view 加载全文与支持文件</text>
+
+  <rect x="12" y="298" width="656" height="24" rx="6" fill="var(--orange-bg)" stroke="var(--orange-bd)" stroke-width="0.8"/>
+  <text class="s" x="24" y="314" fill="var(--orange-fg)">边界：SOUL.md、项目级 AGENTS.md / .hermes.md、config.yaml 永远由人写——自动提取只动上面这三处</text>
+</svg>

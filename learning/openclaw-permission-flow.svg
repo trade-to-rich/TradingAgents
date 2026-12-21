@@ -1,0 +1,81 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="680" viewBox="0 0 680 330" role="img" aria-label="OpenClaw 工具调用权限判定：四道检查，答案存在三处">
+  <title>工具调用权限：每轮叠加算，答案存在三处</title>
+  <desc>模型发起工具调用后依次经过：工具表（allow/deny、profile、会话开关）、执行位置（沙箱、host、elevated）、审批判定（full/allowlist/auto/ask）、执行并回写。任一不过都以拒绝结果回给模型。存储位置三处：openclaw.json 存工具规则与 exec 模式；会话行存 toolOverrides 与权限模式；state/openclaw.sqlite 存审批策略与永远允许授权。</desc>
+  <style>
+    :root {
+      --fg: #1f2328; --muted: #59636e;
+      --neutral-bg: #f6f8fa; --neutral-bd: #d0d7de;
+      --green-bg: #dafbe1; --green-bd: #4ac26b; --green-fg: #1a7f37; --green-sub: #116329;
+      --blue-bg: #ddf4ff; --blue-bd: #54aeff; --blue-fg: #0969da; --blue-sub: #0550ae;
+      --purple-bg: #fbefff; --purple-bd: #c297ff; --purple-fg: #8250df; --purple-sub: #6639ba;
+      --orange-bg: #fff1e5; --orange-bd: #fb8f44; --orange-fg: #bc4c00; --orange-sub: #953800;
+      --red-bg: #ffebe9; --red-bd: #ff8182; --red-fg: #cf222e;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --fg: #e6edf3; --muted: #9198a1;
+        --neutral-bg: #161b22; --neutral-bd: #30363d;
+        --green-bg: #12261a; --green-bd: #3fb950; --green-fg: #7ee787; --green-sub: #aff5b4;
+        --blue-bg: #0c2d6b; --blue-bd: #388bfd; --blue-fg: #79c0ff; --blue-sub: #a5d6ff;
+        --purple-bg: #2a1a4a; --purple-bd: #a371f7; --purple-fg: #d2a8ff; --purple-sub: #e2c5ff;
+        --orange-bg: #3d1e00; --orange-bd: #f0883e; --orange-fg: #ffa657; --orange-sub: #ffd8a8;
+        --red-bg: #4d0f13; --red-bd: #f85149; --red-fg: #ff7b72;
+      }
+    }
+    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }
+    .ttl { font-size: 14px; font-weight: 600; }
+    .sub { font-size: 10px; font-weight: 400; }
+    .h { font-size: 11px; font-weight: 600; }
+    .b { font-size: 10px; font-weight: 400; }
+    .s { font-size: 9px; font-weight: 400; }
+  </style>
+
+  <text class="ttl" x="16" y="22" fill="var(--fg)">工具权限怎么判：每轮叠加算，答案存在三处</text>
+  <text class="sub" x="16" y="40" fill="var(--muted)">不是查一张固定清单；任一关不过都不执行，拒绝也作为工具结果交回模型</text>
+
+  <rect x="14" y="54" width="152" height="56" rx="8" fill="var(--blue-bg)" stroke="var(--blue-bd)" stroke-width="1"/>
+  <text class="h" x="90" y="73" fill="var(--blue-fg)" text-anchor="middle">① 在当轮工具表里？</text>
+  <text class="s" x="90" y="90" fill="var(--blue-sub)" text-anchor="middle">allow/deny · profile · 会话开关</text>
+
+  <rect x="180" y="54" width="152" height="56" rx="8" fill="var(--blue-bg)" stroke="var(--blue-bd)" stroke-width="1"/>
+  <text class="h" x="256" y="73" fill="var(--blue-fg)" text-anchor="middle">② 执行位置允许？</text>
+  <text class="s" x="256" y="90" fill="var(--blue-sub)" text-anchor="middle">沙箱 · host · elevated</text>
+
+  <rect x="346" y="54" width="152" height="56" rx="8" fill="var(--blue-bg)" stroke="var(--blue-bd)" stroke-width="1"/>
+  <text class="h" x="422" y="73" fill="var(--blue-fg)" text-anchor="middle">③ 这次要问人吗？</text>
+  <text class="s" x="422" y="90" fill="var(--blue-sub)" text-anchor="middle">full / allowlist / auto / ask</text>
+
+  <rect x="512" y="54" width="154" height="56" rx="8" fill="var(--green-bg)" stroke="var(--green-bd)" stroke-width="1"/>
+  <text class="h" x="589" y="73" fill="var(--green-fg)" text-anchor="middle">④ 执行并回写</text>
+  <text class="s" x="589" y="90" fill="var(--green-sub)" text-anchor="middle">拒绝 / 不可见也走这条路</text>
+
+  <line x1="168" y1="82" x2="176" y2="82" stroke="var(--muted)" stroke-width="1.2"/>
+  <polygon points="180,82 173,78 173,86" fill="var(--muted)"/>
+  <line x1="334" y1="82" x2="342" y2="82" stroke="var(--muted)" stroke-width="1.2"/>
+  <polygon points="346,82 339,78 339,86" fill="var(--muted)"/>
+  <line x1="500" y1="82" x2="508" y2="82" stroke="var(--muted)" stroke-width="1.2"/>
+  <polygon points="512,82 505,78 505,86" fill="var(--muted)"/>
+
+  <rect x="14" y="122" width="652" height="24" rx="6" fill="var(--neutral-bg)" stroke="var(--neutral-bd)" stroke-width="0.8"/>
+  <text class="s" x="24" y="138" fill="var(--fg)">③ 里 mode=full 直接过；allowlist 命中直接过；没命中：ask 问人、auto 先审（allow 一次 / deny / ask）；询问超时默认 deny</text>
+
+  <text class="h" x="16" y="170" fill="var(--fg)">答案存在哪（三种存储点，各管一层）</text>
+
+  <rect x="22" y="180" width="192" height="56" rx="8" fill="var(--blue-bg)" stroke="var(--blue-bd)" stroke-width="1"/>
+  <text class="h" x="118" y="202" fill="var(--blue-fg)" text-anchor="middle">openclaw.json</text>
+  <text class="s" x="118" y="219" fill="var(--blue-sub)" text-anchor="middle">工具规则 · exec 模式 · 沙箱</text>
+
+  <rect x="234" y="180" width="192" height="56" rx="8" fill="var(--green-bg)" stroke="var(--green-bd)" stroke-width="1"/>
+  <text class="h" x="330" y="202" fill="var(--green-fg)" text-anchor="middle">会话行（openclaw-agent.sqlite）</text>
+  <text class="s" x="330" y="219" fill="var(--green-sub)" text-anchor="middle">toolOverrides · 权限模式</text>
+
+  <rect x="446" y="180" width="192" height="56" rx="8" fill="var(--orange-bg)" stroke="var(--orange-bd)" stroke-width="1"/>
+  <text class="h" x="542" y="202" fill="var(--orange-fg)" text-anchor="middle">state/openclaw.sqlite</text>
+  <text class="s" x="542" y="219" fill="var(--orange-sub)" text-anchor="middle">审批策略 · 永远允许 · 白名单</text>
+
+  <rect x="14" y="250" width="652" height="24" rx="6" fill="var(--neutral-bg)" stroke="var(--neutral-bd)" stroke-width="0.8"/>
+  <text class="s" x="24" y="266" fill="var(--fg)">允许一次：不落盘 · 永远允许（Allow Always）：写进执行主机的审批表，绑 agent + 命令 + 目录 + 可执行路径，重启仍在、可撤销</text>
+
+  <rect x="14" y="280" width="652" height="24" rx="6" fill="var(--neutral-bg)" stroke="var(--neutral-bd)" stroke-width="0.8"/>
+  <text class="s" x="24" y="296" fill="var(--fg)">会话里临时收紧：/exec ask=always · 主机可设 allowAlways: false 只留「一次/拒绝」 · 配置改完下一轮生效</text>
+</svg>

@@ -1,0 +1,73 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="680" viewBox="0 0 680 330" role="img" aria-label="Hermes state.db 的清理：软隐藏、硬删除、还盘是三件事">
+  <title>Hermes state.db 的清理：软隐藏、硬删除、还盘是三件事</title>
+  <desc>archive 只把 archived 置 1，行与消息都在、磁盘不变；prune 真删 messages 与 sessions 并连带 FTS 行、收据、路由与转录文件；VACUUM 或 optimize-storage 才把文件变小。默认 auto_prune 与 auto_archive 都是 false，开启后挂在 gateway 的 housekeeping，只删已结束会话。</desc>
+  <style>
+    :root {
+      --fg: #1f2328; --muted: #59636e;
+      --neutral-bg: #f6f8fa; --neutral-bd: #d0d7de;
+      --green-bg: #dafbe1; --green-bd: #4ac26b; --green-fg: #1a7f37; --green-sub: #116329;
+      --blue-bg: #ddf4ff; --blue-bd: #54aeff; --blue-fg: #0969da; --blue-sub: #0550ae;
+      --purple-bg: #fbefff; --purple-bd: #c297ff; --purple-fg: #8250df; --purple-sub: #6639ba;
+      --orange-bg: #fff1e5; --orange-bd: #fb8f44; --orange-fg: #bc4c00; --orange-sub: #953800;
+      --red-bg: #ffebe9; --red-bd: #ff8182; --red-fg: #cf222e; --red-sub: #a40e26;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --fg: #e6edf3; --muted: #9198a1;
+        --neutral-bg: #161b22; --neutral-bd: #30363d;
+        --green-bg: #12261a; --green-bd: #3fb950; --green-fg: #7ee787; --green-sub: #aff5b4;
+        --blue-bg: #0c2d6b; --blue-bd: #388bfd; --blue-fg: #79c0ff; --blue-sub: #a5d6ff;
+        --purple-bg: #2a1a4a; --purple-bd: #a371f7; --purple-fg: #d2a8ff; --purple-sub: #e2c5ff;
+        --orange-bg: #3d1e00; --orange-bd: #f0883e; --orange-fg: #ffa657; --orange-sub: #ffd8a8;
+        --red-bg: #4d0f13; --red-bd: #f85149; --red-fg: #ff7b72; --red-sub: #ffb3ad;
+      }
+    }
+    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }
+    .ttl { font-size: 14px; font-weight: 600; }
+    .sub { font-size: 10px; font-weight: 400; }
+    .h { font-size: 11px; font-weight: 600; }
+    .s { font-size: 9px; font-weight: 400; }
+  </style>
+
+  <text class="ttl" x="16" y="22" fill="var(--fg)">state.db 的清理：软隐藏、硬删除、还盘是三件事</text>
+  <text class="sub" x="16" y="40" fill="var(--muted)">sessions.auto_prune 默认 false · 会话、FTS 索引与运行表全在同一个 SQLite 里</text>
+
+  <rect x="16" y="56" width="196" height="80" rx="8" fill="var(--blue-bg)" stroke="var(--blue-bd)" stroke-width="1"/>
+  <text class="h" x="114" y="76" fill="var(--blue-fg)" text-anchor="middle">① archive 归档（软）</text>
+  <text class="s" x="114" y="94" fill="var(--blue-sub)" text-anchor="middle">只把 archived 置 1</text>
+  <text class="s" x="114" y="109" fill="var(--blue-sub)" text-anchor="middle">行与消息都在，磁盘不变</text>
+  <text class="s" x="114" y="124" fill="var(--blue-sub)" text-anchor="middle">只是列表里看不见</text>
+
+  <rect x="242" y="56" width="196" height="80" rx="8" fill="var(--red-bg)" stroke="var(--red-bd)" stroke-width="1"/>
+  <text class="h" x="340" y="76" fill="var(--red-fg)" text-anchor="middle">② prune 删除（硬）</text>
+  <text class="s" x="340" y="94" fill="var(--red-sub)" text-anchor="middle">DELETE messages / sessions</text>
+  <text class="s" x="340" y="109" fill="var(--red-sub)" text-anchor="middle">FTS 行、收据、路由同删</text>
+  <text class="s" x="340" y="124" fill="var(--red-sub)" text-anchor="middle">转录文件与退役附件一并删</text>
+
+  <rect x="468" y="56" width="196" height="80" rx="8" fill="var(--green-bg)" stroke="var(--green-bd)" stroke-width="1"/>
+  <text class="h" x="566" y="76" fill="var(--green-fg)" text-anchor="middle">③ VACUUM 回收</text>
+  <text class="s" x="566" y="94" fill="var(--green-sub)" text-anchor="middle">重写整库才把空闲页还盘</text>
+  <text class="s" x="566" y="109" fill="var(--green-sub)" text-anchor="middle">optimize-storage 重建紧凑 FTS</text>
+  <text class="s" x="566" y="124" fill="var(--green-sub)" text-anchor="middle">官方口径可回收 60%+</text>
+
+  <line x1="212" y1="96" x2="238" y2="96" stroke="var(--muted)" stroke-width="1.2"/>
+  <polygon points="242,96 235,92 235,100" fill="var(--muted)"/>
+  <line x1="438" y1="96" x2="464" y2="96" stroke="var(--muted)" stroke-width="1.2"/>
+  <polygon points="468,96 461,92 461,100" fill="var(--muted)"/>
+
+  <text class="s" x="114" y="154" fill="var(--muted)" text-anchor="middle">磁盘：不变</text>
+  <text class="s" x="340" y="154" fill="var(--muted)" text-anchor="middle">磁盘：不变（页变空闲）</text>
+  <text class="s" x="566" y="154" fill="var(--muted)" text-anchor="middle">磁盘：真正变小</text>
+
+  <rect x="16" y="170" width="648" height="42" rx="8" fill="var(--neutral-bg)" stroke="var(--neutral-bd)" stroke-width="1"/>
+  <text class="s" x="28" y="188" fill="var(--fg)">默认：auto_prune / auto_archive 都是 false —— 不配就什么都不删，磁盘紧张时只问一次</text>
+  <text class="s" x="28" y="203" fill="var(--muted)">开启后挂在 gateway 的 housekeeping：min_interval_hours 24 · retention_days 90 · 只删已结束会话</text>
+
+  <rect x="16" y="220" width="648" height="42" rx="8" fill="var(--neutral-bg)" stroke="var(--neutral-bd)" stroke-width="1"/>
+  <text class="s" x="28" y="238" fill="var(--fg)">归档过的默认不进 prune（要 --include-archived）；pinned / open / 正在执行的跳过</text>
+  <text class="s" x="28" y="253" fill="var(--muted)">自动 VACUUM 三门槛：本次删了行 · 距上次满 30 天 · 空闲页 &gt; 25% 且无其他持有者</text>
+
+  <rect x="16" y="270" width="648" height="42" rx="8" fill="var(--neutral-bg)" stroke="var(--neutral-bd)" stroke-width="1"/>
+  <text class="s" x="28" y="288" fill="var(--fg)">为什么删了文件不变小：SQLite 的 DELETE 只把页标成空闲（freelist），不把页还给系统</text>
+  <text class="s" x="28" y="303" fill="var(--muted)">optimize-storage 把 FTS 换成 external-content 紧凑布局（旧布局存了消息副本与工具输出）</text>
+</svg>
