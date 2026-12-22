@@ -1,0 +1,83 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="680" viewBox="0 0 680 392" role="img" aria-label="Hermes 的检索：什么常驻、什么按需、什么时候查">
+  <title>Hermes 检索：常驻什么、按需查什么</title>
+  <desc>每轮系统提示里常驻 SOUL.md、MEMORY.md、USER.md 和技能索引；模型按需调用 skill_view 读技能正文，或调用 session_search 搜 state.db 里的会话原文；Hermes 没有宿主自动注入、向量检索和每日日记。</desc>
+  <style>
+    :root {
+      --fg: #1f2328; --muted: #59636e;
+      --neutral-bg: #f6f8fa; --neutral-bd: #d0d7de;
+      --green-bg: #dafbe1; --green-bd: #4ac26b; --green-fg: #1a7f37; --green-sub: #116329;
+      --blue-bg: #ddf4ff; --blue-bd: #54aeff; --blue-fg: #0969da; --blue-sub: #0550ae;
+      --orange-bg: #fff1e5; --orange-bd: #fb8f44; --orange-fg: #bc4c00; --orange-sub: #953800;
+      --red-bg: #ffebe9; --red-bd: #ff8182; --red-fg: #cf222e; --red-sub: #a40e26;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --fg: #e6edf3; --muted: #9198a1;
+        --neutral-bg: #161b22; --neutral-bd: #30363d;
+        --green-bg: #12261a; --green-bd: #3fb950; --green-fg: #7ee787; --green-sub: #aff5b4;
+        --blue-bg: #0c2d6b; --blue-bd: #388bfd; --blue-fg: #79c0ff; --blue-sub: #a5d6ff;
+        --orange-bg: #3d1e00; --orange-bd: #f0883e; --orange-fg: #ffa657; --orange-sub: #ffd8a8;
+        --red-bg: #4d0f13; --red-bd: #f85149; --red-fg: #ff7b72; --red-sub: #ffa198;
+      }
+    }
+    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }
+    .ttl { font-size: 14px; font-weight: 600; }
+    .sub { font-size: 10px; font-weight: 400; }
+    .h { font-size: 11px; font-weight: 600; }
+    .m { font-size: 9.5px; font-weight: 400; }
+    .s { font-size: 8.5px; font-weight: 400; }
+  </style>
+
+  <text class="ttl" x="20" y="24" fill="var(--fg)">Hermes 检索：常驻什么、按需查什么</text>
+  <text class="sub" x="20" y="42" fill="var(--muted)">一句话：记忆常驻在提示里（不用检索）；会话原文和技能正文靠模型自己调工具去拿。</text>
+
+  <!-- 常驻 -->
+  <rect x="20" y="60" width="640" height="96" rx="8" fill="var(--blue-bg)" stroke="var(--blue-bd)" stroke-width="0.6"/>
+  <text class="h" x="32" y="80" fill="var(--blue-fg)">① 每轮常驻在系统提示里（不检索，全量）</text>
+  <rect x="32" y="90" width="144" height="54" rx="6" fill="var(--blue-bg)" stroke="var(--blue-bd)" stroke-width="0.5"/>
+  <text class="m" x="40" y="108" fill="var(--blue-fg)">SOUL.md</text>
+  <text class="s" x="40" y="122" fill="var(--blue-sub)">人格 / 语气（人写）</text>
+  <text class="s" x="40" y="135" fill="var(--blue-sub)">始终加载</text>
+  <rect x="184" y="90" width="152" height="54" rx="6" fill="var(--blue-bg)" stroke="var(--blue-bd)" stroke-width="0.5"/>
+  <text class="m" x="192" y="108" fill="var(--blue-fg)">MEMORY.md（≤2200 字符）</text>
+  <text class="s" x="192" y="122" fill="var(--blue-sub)">agent 笔记，冻结快照</text>
+  <text class="s" x="192" y="135" fill="var(--blue-sub)">超限拒写，不自动淘汰</text>
+  <rect x="344" y="90" width="144" height="54" rx="6" fill="var(--blue-bg)" stroke="var(--blue-bd)" stroke-width="0.5"/>
+  <text class="m" x="352" y="108" fill="var(--blue-fg)">USER.md（≤1375 字符）</text>
+  <text class="s" x="352" y="122" fill="var(--blue-sub)">用户画像，冻结快照</text>
+  <text class="s" x="352" y="135" fill="var(--blue-sub)">同 MEMORY.md</text>
+  <rect x="496" y="90" width="152" height="54" rx="6" fill="var(--blue-bg)" stroke="var(--blue-bd)" stroke-width="0.5"/>
+  <text class="m" x="504" y="108" fill="var(--blue-fg)">技能索引（每技能一行）</text>
+  <text class="s" x="504" y="122" fill="var(--blue-sub)">名字 + description ≤60 字</text>
+  <text class="s" x="504" y="135" fill="var(--blue-sub)">按条件过滤后全列</text>
+
+  <!-- 模型 -->
+  <rect x="220" y="176" width="240" height="44" rx="8" fill="var(--neutral-bg)" stroke="var(--neutral-bd)" stroke-width="0.6"/>
+  <text class="h" x="340" y="197" text-anchor="middle" fill="var(--fg)">② 模型读目录 / 记忆后自己判断</text>
+  <text class="s" x="340" y="211" text-anchor="middle" fill="var(--muted)">相关就调工具拿正文；不相关就不调</text>
+  <line x1="340" y1="156" x2="340" y2="174" stroke="var(--muted)" stroke-width="1"/>
+  <polygon points="340,178 335,170 345,170" fill="var(--muted)"/>
+
+  <!-- 两个按需工具 -->
+  <line x1="280" y1="220" x2="200" y2="244" stroke="var(--muted)" stroke-width="1"/>
+  <polygon points="196,246 204,240 206,250" fill="var(--muted)"/>
+  <line x1="400" y1="220" x2="480" y2="244" stroke="var(--muted)" stroke-width="1"/>
+  <polygon points="484,246 474,250 476,240" fill="var(--muted)"/>
+
+  <rect x="40" y="250" width="290" height="66" rx="8" fill="var(--green-bg)" stroke="var(--green-bd)" stroke-width="0.6"/>
+  <text class="h" x="52" y="270" fill="var(--green-fg)">③ skill_view(name)</text>
+  <text class="s" x="52" y="286" fill="var(--green-sub)">把某个技能的 SKILL.md 正文读进来</text>
+  <text class="s" x="52" y="299" fill="var(--green-sub)">索引里只有一行描述，正文不常驻</text>
+  <text class="s" x="52" y="311" fill="var(--green-sub)">模型判断「同类任务」后自己调</text>
+
+  <rect x="350" y="250" width="290" height="66" rx="8" fill="var(--orange-bg)" stroke="var(--orange-bd)" stroke-width="0.6"/>
+  <text class="h" x="362" y="270" fill="var(--orange-fg)">④ session_search(query)</text>
+  <text class="s" x="362" y="286" fill="var(--orange-sub)">搜过去会话原文（state.db：messages + FTS5）</text>
+  <text class="s" x="362" y="299" fill="var(--orange-sub)">中文走 trigram；短词 / 索引不可用兜底 LIKE</text>
+  <text class="s" x="362" y="311" fill="var(--orange-sub)">提示词指引：用户提到过去的事才搜</text>
+
+  <!-- 底部：没有的 -->
+  <rect x="20" y="330" width="640" height="48" rx="8" fill="var(--red-bg)" stroke="var(--red-bd)" stroke-width="0.6"/>
+  <text class="m" x="32" y="350" fill="var(--red-fg)">Hermes 没有：宿主按关键词自动注入记忆 / 向量检索 / 每日日记文件。</text>
+  <text class="s" x="32" y="366" fill="var(--red-sub)">写到 MEMORY.md / USER.md 的改动，要 /new 或压缩后（重建快照）才进下一轮提示。</text>
+</svg>

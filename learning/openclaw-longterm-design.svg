@@ -1,0 +1,89 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="680" viewBox="0 0 680 368" role="img" aria-label="OpenClaw 作为长期生活助手的四块核心设计：常驻 Gateway、会话与记忆分家、到点自己醒、动手先过闸门">
+  <title>OpenClaw 长期生活助手：四块核心设计</title>
+  <desc>渠道消息进入常驻 Gateway，由 bindings 交给某个 agent 的会话；会话是短期工作台，会压缩会重置；记忆是长期档案，压缩前先落盘、新会话整份注入；定时任务到点自己醒；工具调用过策略、沙箱、审批三道闸门。一个 Gateway 不等于一个会话、一个人。</desc>
+  <style>
+    :root {
+      --fg: #1f2328; --muted: #59636e;
+      --neutral-bg: #f6f8fa; --neutral-bd: #d0d7de;
+      --green-bg: #dafbe1; --green-bd: #4ac26b; --green-fg: #1a7f37; --green-sub: #116329;
+      --blue-bg: #ddf4ff; --blue-bd: #54aeff; --blue-fg: #0969da; --blue-sub: #0550ae;
+      --orange-bg: #fff1e5; --orange-bd: #fb8f44; --orange-fg: #bc4c00; --orange-sub: #953800;
+      --red-bg: #ffebe9; --red-bd: #ff8182; --red-fg: #cf222e; --red-sub: #a40e26;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --fg: #e6edf3; --muted: #9198a1;
+        --neutral-bg: #161b22; --neutral-bd: #30363d;
+        --green-bg: #12261a; --green-bd: #3fb950; --green-fg: #7ee787; --green-sub: #aff5b4;
+        --blue-bg: #0c2d6b; --blue-bd: #388bfd; --blue-fg: #79c0ff; --blue-sub: #a5d6ff;
+        --orange-bg: #3d1e00; --orange-bd: #f0883e; --orange-fg: #ffa657; --orange-sub: #ffd8a8;
+        --red-bg: #4d0f13; --red-bd: #f85149; --red-fg: #ff7b72; --red-sub: #ffa198;
+      }
+    }
+    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }
+    .ttl { font-size: 14px; font-weight: 600; }
+    .sub { font-size: 10px; font-weight: 400; }
+    .h { font-size: 11px; font-weight: 600; }
+    .m { font-size: 9.5px; font-weight: 400; }
+    .s { font-size: 8.5px; font-weight: 400; }
+  </style>
+
+  <text class="ttl" x="20" y="24" fill="var(--fg)">OpenClaw 长期生活助手：四块核心设计</text>
+  <text class="sub" x="20" y="42" fill="var(--muted)">一句话：一个常驻进程接住所有渠道；会话管当下、记忆管长期；到点自己醒；动手先过闸门。</text>
+
+  <!-- 渠道 -->
+  <rect x="20" y="64" width="140" height="72" rx="8" fill="var(--neutral-bg)" stroke="var(--neutral-bd)" stroke-width="0.6"/>
+  <text class="h" x="32" y="86" fill="var(--fg)">渠道（20+）</text>
+  <text class="s" x="32" y="104" fill="var(--muted)">Telegram · WhatsApp</text>
+  <text class="s" x="32" y="118" fill="var(--muted)">Slack · iMessage · App</text>
+
+  <!-- 箭头 渠道 -> Gateway -->
+  <line x1="162" y1="100" x2="196" y2="100" stroke="var(--muted)" stroke-width="1"/>
+  <polygon points="200,100 192,95 192,105" fill="var(--muted)"/>
+
+  <!-- Gateway -->
+  <rect x="202" y="64" width="206" height="72" rx="8" fill="var(--blue-bg)" stroke="var(--blue-bd)" stroke-width="0.6"/>
+  <text class="h" x="214" y="86" fill="var(--blue-fg)">① 常驻 Gateway（一个进程）</text>
+  <text class="s" x="214" y="104" fill="var(--blue-sub)">每渠道一个适配器 → 统一入站</text>
+  <text class="s" x="214" y="118" fill="var(--blue-sub)">bindings 决定交给哪个 agent</text>
+
+  <!-- 箭头 Gateway -> 会话 -->
+  <line x1="410" y1="88" x2="452" y2="88" stroke="var(--muted)" stroke-width="1"/>
+  <polygon points="456,88 448,83 448,93" fill="var(--muted)"/>
+  <!-- 箭头 Gateway -> 记忆 -->
+  <line x1="410" y1="120" x2="452" y2="152" stroke="var(--muted)" stroke-width="1"/>
+  <polygon points="456,156 448,152 455,146" fill="var(--muted)"/>
+
+  <!-- 会话 -->
+  <rect x="458" y="60" width="202" height="58" rx="8" fill="var(--green-bg)" stroke="var(--green-bd)" stroke-width="0.6"/>
+  <text class="h" x="470" y="80" fill="var(--green-fg)">② 会话（短期工作台）</text>
+  <text class="s" x="470" y="96" fill="var(--green-sub)">agent:&lt;id&gt;:main / dashboard:&lt;uuid&gt;</text>
+  <text class="s" x="470" y="109" fill="var(--green-sub)">会压缩、会重置；同键串行</text>
+
+  <!-- 记忆 -->
+  <rect x="458" y="140" width="202" height="58" rx="8" fill="var(--orange-bg)" stroke="var(--orange-bd)" stroke-width="0.6"/>
+  <text class="h" x="470" y="160" fill="var(--orange-fg)">③ 记忆（长期档案）</text>
+  <text class="s" x="470" y="176" fill="var(--orange-sub)">MEMORY.md · USER.md · 日记</text>
+  <text class="s" x="470" y="189" fill="var(--orange-sub)">新会话整份注入；压缩前先落盘</text>
+
+  <!-- 会话 <-> 记忆 箭头 -->
+  <line x1="559" y1="120" x2="559" y2="137" stroke="var(--orange-bd)" stroke-width="1"/>
+  <polygon points="559,140 554,132 564,132" fill="var(--orange-bd)"/>
+  <text class="s" x="566" y="133" fill="var(--orange-fg)">落盘</text>
+
+  <!-- 底部两块 -->
+  <rect x="20" y="216" width="310" height="62" rx="8" fill="var(--neutral-bg)" stroke="var(--neutral-bd)" stroke-width="0.6"/>
+  <text class="h" x="32" y="238" fill="var(--fg)">④ 到点自己醒</text>
+  <text class="s" x="32" y="256" fill="var(--muted)">cron / 主动检查：走主会话（连续）或隔离会话（干净）</text>
+  <text class="s" x="32" y="270" fill="var(--muted)">没事回 NO_REPLY，不打扰</text>
+
+  <rect x="350" y="216" width="310" height="62" rx="8" fill="var(--red-bg)" stroke="var(--red-bd)" stroke-width="0.6"/>
+  <text class="h" x="362" y="238" fill="var(--red-fg)">动手前先过闸门</text>
+  <text class="s" x="362" y="256" fill="var(--red-sub)">工具调用：策略 → 沙箱 → 审批（逐层只收紧）</text>
+  <text class="s" x="362" y="270" fill="var(--red-sub)">elevated 是逃生舱；住在你电脑上，所以要有闸门</text>
+
+  <rect x="20" y="294" width="640" height="58" rx="8" fill="var(--neutral-bg)" stroke="var(--neutral-bd)" stroke-width="0.6"/>
+  <text class="m" x="32" y="314" fill="var(--fg)">一个 Gateway ≠ 一个会话、一个人：默认把所有渠道直聊并进主会话 agent:&lt;id&gt;:main；</text>
+  <text class="m" x="32" y="330" fill="var(--fg)">New Session 是独立会话 agent:&lt;id&gt;:dashboard:&lt;uuid&gt;；发送者是渠道内 ID，跨渠道合并要配 identityLinks。</text>
+  <text class="s" x="32" y="345" fill="var(--muted)">所以电脑和手机各自发起的对话，可能是两个会话、两个发送者——这不是 bug，是默认设计。</text>
+</svg>

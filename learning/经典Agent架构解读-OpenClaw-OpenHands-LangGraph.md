@@ -1,6 +1,6 @@
 # 四个经典 Agent 架构解读：OpenClaw · Hermes · OpenHands · LangGraph
 
-> 第一章先立骨架（一个 while 循环、五个部位、每个部位要问的问题）；第二章用同一条推理链（定位 → 任务 → 功能要求 + 硬约束 → 设计 → 代价）对四个样本各走一遍：OpenClaw（常驻个人助手）、Hermes（会自己变强的个人助手）、OpenHands（事件溯源的编码 Agent）、LangGraph（有状态图编排）。第三～五章把三家机制和取舍讲清；第六章横向对照；第七～十二章是架构师面的深水区：失效边界、企业横切、规模翻十倍、开放设计题、自测、够用判据；第十三章补六个框架之下的工程难点：模型调用层、工具失败语义、评测与可观测，另三个压成一张表。
+> 第一章先立骨架（一个 while 循环、五个部位、每个部位要问的问题）；第二章用同一条推理链（定位 → 任务 → 功能要求 + 硬约束 → 设计 → 代价）对四个样本各走一遍：OpenClaw（常驻个人助手）、Hermes（会自己变强的个人助手）、OpenHands（事件溯源的编码 Agent）、LangGraph（有状态图编排）。第三～五章把三家机制和取舍讲清；第六章讲能搬回 TradingAgents 的做法与落盘细节；第七～十二章是架构师面的深水区：失效边界、企业横切、规模翻十倍、开放设计题、自测、够用判据。
 >
 > 事实口径：OpenClaw / OpenHands / LangGraph 均按 2026-12 官方文档；标「推演」「判断」的段落是架构推理，不是官方实现承诺。
 
@@ -102,6 +102,7 @@ for c in calls.values():
 
 一句话：**面试要的最小循环 = 状态、上限、上下文、错误回填，两两不缺**；能主动说出「什么情况会坏、我在哪兜底」，就比只写出 demo 的人高一档。
 
+
 ### 1.2 骨架的五个部位：循环伸出去的五个接口
 
 1.1 的代码是一个「单步视角」：四个接口都在一步之内。把视野拉到整个会话与流程，循环实际伸出去的是**五个接口（五个部位）**——生产系统的代码全堆在这五段上：
@@ -164,10 +165,9 @@ for c in calls.values():
 | 会话键怎么拼                                                 | 表现                             | 代价                                     |
 | ------------------------------------------------------ | ------------------------------ | -------------------------------------- |
 | 键里**含渠道**（agent + channel + peer，如 `...:telegram:123`） | 各渠道各一段会话；换到另一个平台要重新交代上下文       | 语境干净；权限和信任级别能按渠道分级（私聊 ≠ 群聊）            |
-| 键**绑用户 ID**、不含渠道（Hermes 就是这么做的）                        | 同一个人在 Telegram 说一半、切到终端/邮件能接着聊 | 不同平台的语境混在一起；群聊和私聊必须分成两个键，否则隐私和注入风险直接串门 |
+| 键**按用户 ID**拼、不含渠道（例如单机 CLI 会话）                         | 同一个人在 Telegram 说一半、切到终端/邮件能接着聊 | 不同平台的语境混在一起；群聊和私聊必须分成两个键，否则隐私和注入风险直接串门 |
 
 所以准确的句子是：**会话 = 一把键；同一把键的消息进同一段历史、串行处理；不同键互相隔离、可并行。渠道进不进键，是产品选择，不是默认事实。**
-
 
 ### 1.3 每个部位要问的问题：把尺子挂到部位上
 
@@ -188,7 +188,7 @@ for c in calls.values():
 - 人在哪介入 → ④，它和 ② 的交界（确认态）正是 OpenHands 那章的看点（4.6 节）
 - 怎么强制停 → ②（max_turns）、④（权限拒绝）、⑤（recursion_limit）
 
-第三～五章每读一家，就按 ①～⑤ 逐段填这张表；第六章再按同一张表把三家横向摆开。
+第三～五章每读一家，就按 ①～⑤ 逐段填这张表。
 
 **这套问题对谁通用？** 作为「必须被回答的问题」，凡是会自主决策、会调工具的 Agent 都绕不开——但答案可以退化。三种常见退化：
 
@@ -198,7 +198,7 @@ for c in calls.values():
 | 批处理 / 定时任务（无恢复要求）  | ③ 不处理崩溃恢复，工作单元是 job；④ 通常不需要人在场                  |
 | 纯编排框架（如 LangGraph） | 只管 ⑤（以及 ② 的切步）和 ③ 的落盘；① 的渠道、④ 的沙箱审批不管           |
 
-**哪两把不在五段里**（做设计与评估时不能漏）：**成本**（一步花多少、有没有上限——②③ 里埋着线索，但要单独算）与**评测**（怎么知道它做对了——13.3 节）；另外企业级的**治理**（多租户、审计、配额）在第八章。读一家 Agent 时带住五段的问题再加这两项，基本不会漏。
+**哪两把不在五段里**（做设计与评估时不能漏）：**成本**（一步花多少、有没有上限——②③ 里埋着线索，但要单独算）与**评测**（怎么知道它做对了）；另外企业级的**治理**（多租户、审计、配额）在第八章。读一家 Agent 时带住五段的问题再加这两项，基本不会漏。
 
 **如果换成「设计或评估一个 Agent 系统」的视角**，顺序是这样的：
 
@@ -211,115 +211,270 @@ for c in calls.values():
 
 骨架（五个部位）和尺子（每个部位要问的问题）是「零件名」；下一章回答「为什么每一家长成了不同的样子」——从定位出发，把需求链推一遍。
 
+### 1.4 拿 1.3 的表去问 OpenClaw 和 Hermes（2026-12 源码口径）
+
+1.3 的五组问题，这一节逐条填答案：每部位一张表，左列 OpenClaw、右列 Hermes，**表里只放结论**；路径、库、表名集中放在 ③ 的写入表与查询表里，出处列在节末。
+
+#### ① 入口与会话
+
+| 问题 | OpenClaw | Hermes |
+| --- | --- | --- |
+| 消息从哪进来 | 渠道 / CLI / Web / API 统一进 Gateway 的 `agent` RPC；进门先算 `sessionKey` | 平台适配器 → `build_session_key()`，键形 `<ns>:<platform>:<chat_type>:…`；`ns` 只是 profile 命名空间 |
+| 路由：消息归哪个 agent | `bindings` 规则按 channel / account / 聊天对象（peer）绑到 `agentId`，首个命中生效，否则默认 agent；一个 Gateway 可跑多 agent | 一个实例一个主 agent；`gateway_routing` 把 (platform, chat) 映射到会话；多身份靠 profile（多套配置/账号）命名空间 |
+| 什么算「一个会话」 | 一个聊天 = 一个会话桶 `sessionKey`（一直用它）；桶里当前那段对话 = `sessionId`（UUID，重置 / fork 换段不换桶） | 一个聊天 = 一个会话桶 `session_key`；桶里一段对话 = `sessions.id`（压缩时另起子会话行） |
+| 同会话串行还是并行 | 同 key 一次只跑一轮；要并行就换 key，全局容量 `maxConcurrent` 默认 `max(8, CPU×4)` | 同一 `session_id` 同一时刻只跑一轮：抢 `session_turn_leases` 租约，5 秒拿不到就拒收；并发上限 `max_concurrent_sessions`（默认不限） |
+| 干着活又来消息：四种队列模式 | `steer` 插进当前轮（工具批之间生效，默认）/ `followup` 排到下轮（Slack DM 默认）/ `collect` 合并成一批 / `interrupt` 顶掉当前轮 | `interrupt` 顶掉当前轮（默认）/ `queue` 排到当前轮后 / `steer` 注入当前轮 |
+| 会话与记忆一份还是两份 | 两份：会话记录在 SQLite，记忆在 workspace 的 Markdown | 两份：会话记录在 `state.db`，记忆在 `memories/` 的 Markdown |
+
+#### ② 执行循环
+
+| 问题 | OpenClaw | Hermes |
+| --- | --- | --- |
+| 一步怎么切 | 一次模型调用 + 一批工具；OpenAI Responses 协议下模型标 `end_turn:false` 会再请求一次，算同一步 | 一次 API 调用 + 工具；每个回合重置 `IterationBudget`（步数预算） |
+| 流式怎么推、半截输出落不落库 | 模型逐段输出（delta）边到边推给渠道，工具参数拼完才执行；半截输出只在内存，落库的是最终 assistant 消息 | 同：增量每 0.8s（`streaming.edit_interval`）编辑消息推平台；落库只写完整消息 |
+| 多个工具调用并行吗 | 一条 assistant 里的多个 `toolCall` 默认并行；声明不可重叠的工具独占（等前面的完、挡后面的） | 同一批进线程池并行，最多 8 个 worker；需审批 / 交互的调用串行 |
+| 上下文怎么装出来 | 系统提示 = 固定段 + 启动时读入的工作区文件（AGENTS / SOUL / USER / MEMORY / 日记；按字符预算截断，单文件默认 2 万字）+ 运行时上下文；技能清单开工时冻结；工具 schema 顺序固定以命中 prompt cache | `prompt_builder` 拼基础提示 + 记忆全文（MEMORY 2200 字 / USER 1375 字）+ 技能索引 + 平台信息；工具按工具集裁剪 |
+| 每轮看到什么、怎么裁 | 一次 run 开始时，从会话记录拼出初始上下文（压缩摘要 + 保留的近期原文 + 之后的新消息）；run 内新消息只追加到列表尾部；用量到 min(窗口 85%, 窗口−输出预留) 触发压缩，追加边界并按新边界重拼 | 当前消息 + prompt；压缩阈值默认 0.50（窗口 <512K 时抬到 0.75） |
+| 有没有硬上限 | 无步数上限；每次 run 最长 48h；watchdog（看门狗）在 2 分钟无进展时警告、5 分钟强制停这一轮 | 无步数上限（`max_turns` 默认不限）；不活动超时 1800s，可选墙钟 `run_budget_seconds` |
+
+#### ③ 状态与记忆
+
+> 路径：OpenClaw `~/.openclaw/agents/<agentId>/agent/openclaw-agent.sqlite`（每 agent 一个库，下称会话库）、`~/.openclaw/state/openclaw.sqlite`（全局库）、`~/.openclaw/workspace/`（Markdown）；Hermes `~/.hermes/state.db`（一个库存全部）、`~/.hermes/memories/`（Markdown）。
+
+**写入：什么场景写哪个库**
+
+| 场景 | OpenClaw | Hermes |
+| --- | --- | --- |
+| 消息进门、还没开跑 | 会话库 `session_pending_inputs` 表插一行待消费输入（`state` 从 `queued` 起，被那轮吃掉后回填 `consumed_event_id`） | 库 `session_admissions` 表插一行（`intent` = queue / steer / redirect，`status` 从 `queued` 走到 `started`、`terminal`） |
+| 模型回话、工具调用与结果 | 会话库 `transcript_events` 表逐条追加：模型回复（assistant，`tool_calls` 的工具名与参数就在这一条里）**在工具执行前**落盘；每个工具结果（toolResult）各占一行；正文在 `event_json`，压缩后 `event_zstd` | 往 `messages` 表插入：模型回复（assistant 的 `tool_calls` 列存工具名与参数）一行，每个工具结果（role=tool）各占一行；每次工具尝试另记 `tool_attempts` 表 |
+| 压缩上下文 | 同会话追加一条 `compaction` 条目到 `transcript_events`，旧条目不动 | 在 `sessions` 表插一行子会话（`parent_session_id` 指父），往 `messages` 表写一条带 `_compressed_summary` 的消息；父会话收尾 |
+| 压缩保留什么 | 压缩后，**上下文里**仍原样保留最近 ≥2 万 token 原文（`keepRecentTokens`），工具调用与结果成对不拆，旧摘要事实继承；摘要按固定模板分段 | 摘要一条 + 近期消息留在子会话里，后续沿子会话继续 |
+| 开工时冻结什么（快照） | 记开工那一刻的样子、之后不再改。会话库 `session_entry_snapshots` 存三样：`sessionDiffBaseline`（文件路径 + 内容哈希，供 `sessions.diff` 算出这次改了哪些文件）、`skillsSnapshot`、`systemPromptReport`；不是文件内容备份 | 不落表：记忆与技能在构造 prompt 时读入，固定在这一轮 |
+| 工作区有哪些文件 | `AGENTS.md` 规矩 / `SOUL.md` 人格 / `USER.md` 用户画像 / `MEMORY.md` + `memory/YYYY-MM-DD.md` 笔记 / `skills/` 技能说明书 | `memories/MEMORY.md`、`memories/USER.md`（只由 memory 工具改）；`skills/` 按需加载 |
+| 沉淀长期记忆 | 写库外 Markdown：`workspace/MEMORY.md`、`workspace/memory/YYYY-MM-DD.md`（memory 工具写，或压缩前把要点写进记忆文件） | 写库外 Markdown：`memories/MEMORY.md`（2200 字上限）、`memories/USER.md`（1375 字），只由 memory 工具改 |
+| 记路由：会话键 → 当前会话 | 会话库 `session_nodes` 表，`session_key` 是主键，`current_session_id` 指当前那段 | `sessions` 表自带 `session_key`、`chat_id`、`thread_id`；`gateway_routing` 表另存键到会话的映射 |
+
+**查询 / 恢复：什么场景读哪个库**
+
+| 场景 | OpenClaw | Hermes |
+| --- | --- | --- |
+| 消息进来先定位会话 | 读 `session_nodes`：按 `session_key` 取 `current_session_id` | 读 `gateway_routing` 或 `sessions`：按 `session_key` 取 `sessions.id` |
+| 拼这一轮给模型看的上下文 | 读 `transcript_events`：从最新 `compaction` 条目往后取（摘要条目 + 保留的近期原文 + 之后的新消息），更早的留在库里不读 | 读 `messages`，沿压缩链拼：父会话的 `_compressed_summary` 消息 + 子会话的消息 |
+| 崩溃 / 重启后接着干 | 读 `session_pending_inputs` 里没消费的行，按 FIFO 重放；已写进 `transcript_events` 的历史直接沿用；重放不了记 `restart-unrecoverable`；被停止或中断的轮不续跑 | 启动时扫 `sessions` 表里未结束的行，标 `end_reason = startup_orphan_reap`，并对照 `gateway_heartbeats` 表确认原进程是否已死；中断的新鲜会话自动续跑一次，也可 `/resume` 或 `--resume`；子 agent 读 `resumable_subagents` 表重建 |
+| 查旧对话原文 | `sessions_search` 搜索 → `sessions_history` 读 `transcript_events`（可带工具输出） | `session_search` 工具，FTS5 查 `state.db` 的 `messages`（可按 `around_message_id` 取前后文） |
+| 搜得到多远、索引什么 | `session_transcript_fts`（FTS5）只索引 user / assistant 消息，摘要与工具结果不进；默认 `tools.sessions.visibility = all`，跨会话、跨 agent 可搜；记忆另走 `memory_search` 查 workspace Markdown | `messages_fts` 索引全部消息行（含摘要行），按压缩链去重；默认跨会话，排除 subagent / tool 来源与当前 live 上下文；记忆不检索、全量注入 |
+| 看某会话现在有没有人在跑 | 正在跑这一轮的 writer 在会话上记 `activeWriterRunId`；被顶掉的旧 run 想再写会被拒 | 读 `session_turn_leases` 表（谁持有回合租约、何时过期）与 `compression_locks` 表（谁在压缩） |
+
+#### ④ 工具与权限
+
+| 问题 | OpenClaw | Hermes |
+| --- | --- | --- |
+| 工具权限存在哪 | 策略写在配置文件 `~/.openclaw/openclaw.json`：`tools.*`（allow / deny / profile、`tools.exec.mode`）、按 agent 的 `agents.entries.<id>.tools.*`、按渠道覆盖；沙箱在 `agents.defaults.sandbox`。exec 的 allowlist 与默认值存在全局库 `~/.openclaw/state/openclaw.sqlite` 的 `exec_approvals_config` 表（`raw_json` 存整份批准配置，含各 agent 的 allowlist）；`allow-always` 变成的常驻授权在 `operator_approval_standing_grants` 表 | 工具集开关写在配置文件 `~/.hermes/config.yaml`（如 `disabled_toolsets`；工具集定义在 `toolsets.py`）；危险命令 allowlist 是同一份 config 的顶层键 `command_allowlist`，由 `approval/gate.py` 读改写；终端隔离在 `terminal.*` 后端配置 |
+| 工具怎么声明和校验（契约） | 名字 + 描述 + JSON Schema；调用前按 schema 校验参数，结果按 `toolCallId` 回填 `toolResult` 行，超长输出截断后才给模型（全文另存） | 同一套声明式注册（name / description / schema）；结果按 `tool_call_id` 回填，各工具自带输出截断，全文另存 |
+| 注册表：怎么登记、怎么取 | 程序里一张按「工具名」查的表：名字是模型会回的那个字符串（作键，和在代码里给函数起的名字可以不同）；对应的值里记说明、参数格式和指向本地执行函数的引用。登记动作：内置工具在核心清单里声明后由代码构造记录；插件调 `api.registerTool(tool)` 写进去；MCP 连上后按对方返回的工具列表逐个包装后登记。发请求前按配置（套餐 / 黑白名单 / agent / 渠道）筛出能用的，把说明发给模型；模型点名调用时按名字取执行函数。子 agent 另有硬禁用清单 | 工具文件加载时执行 `registry.register(name=…, toolset=…, schema=…, handler=…, check_fn=…)`，记录存进中央表；`toolsets.py` 按组决定某会话 / 平台能用哪些（`disabled_toolsets` 可整组关）；给模型的工具说明和实际调用都查这张表 |
+| 沙箱：命令在哪执行 | `agents.defaults.sandbox.mode` = off 全关 / non-main 除主会话外进沙箱 / all 全进；`tools.fs.workspaceOnly` 圈住文件工具；exec 另有 `safeBins` 白名单与 `elevated` 临时提权开关 | 无独立沙箱策略层；`terminal.backend` 选 local / docker / ssh / modal / daytona，默认 local 即在本机跑 |
+| 风险分级：要不要问人 | `tools.exec.mode` 五档：deny 全拒 / allowlist 只放行白名单 / ask 每次问 / auto 安全项自动放行、其余问 / full 全放；触发后按 allow-once / allow-always / deny 决定，超时过期，allow-always 变常驻授权（下次不再问） | `approval/gate.py` 把命令判成 allow / ask / deny 三档（对照 `command_allowlist` 与危险模式）；ask 时阻塞等 `/approve` 或 `/deny`，always 才落盘 |
+| 审批怎么存：落库还是内存 | 是落库的状态：待决审批写全局库 `operator_approvals` 表（`kind` = exec / plugin / system-agent，`status` 从 pending 到 allowed / denied / expired / cancelled，`decision` = allow-once / allow-always / deny，带 `source_session_key`、`source_run_id`、`expires_at_ms`，`terminal_reason` 里有 `gateway-restart`）；网关内存另有一份 pending 表在等回执，审批挂起期间 attempt 计时暂停 | 也是状态，但只在内存：`approval/gate.py` 的 `_gateway_queues`（session_key → 待决队列，每项一个 `threading.Event`，线程阻塞等 `/approve`、`/deny` 或超时）；「本会话内都允许」的 `_session_approved` 也在内存，只有 `always` 才落盘到 config 的 `command_allowlist`；进程重启后待决与会话级状态都消失，对应那轮也已中断 |
+
+#### ⑤ 编排与恢复、失控怎么停
+
+| 问题 | OpenClaw | Hermes |
+| --- | --- | --- |
+| 派活的工具 | `sessions_spawn`（下面那张图的 7 步管线）；另有 `sessions_send`（给别的会话发消息）、`agents_wait`、`subagents`（看/停子任务）、cron 与 ACP 外部 runtime | `delegate_task`（进程内开线程跑子 agent）；另有 `async_delegations` 账本、Kanban 任务板由 dispatcher 拉起 worker |
+| 一次能派多少 | 同一父会话：**未结束的子任务最多 5 个**，第 6 个直接被拒（`maxChildrenPerAgent`）；**同时执行最多 8 个**，超出排队（`maxConcurrent`）；子还能再派，**最多 5 层**（`maxSpawnDepth`） | **一次最多 10 个并行子**（`delegation.max_concurrent_children`）；**只能一层**，子不能再派（`max_spawn_depth` 默认 1）；每个子步数默认不限、默认无超时 |
+| 有没有图 | 无图，单 ReAct 循环；多步编排靠子 agent + cron / 心跳，不表达依赖边 | 无图；Kanban 任务板让 dispatcher 拉 worker，同样没有条件边（图/条件跳转在 LangGraph，见第五节） |
+| 失控怎么强制停 | 用户 `/stop`：停当前轮 + 清该会话排队消息 + 停它的子 agent；`chat.abort` 按 runId 只停那一轮；系统侧 watchdog 停停滞轮、每次模型调用 48h 超时 | 用户发新消息默认 `interrupt` 顶掉当前轮，或 `/stop`；系统侧 `hard_interrupt()`（超时 / watchdog / 关机 / 丢租约）与 `gateway_timeout`（默认 30 分钟不活动）；`hermes pause` 写 `ESTOP` 标记：只拦新任务，不打断已在跑的 |
+
+**OpenClaw 派子 agent：模型只调一个工具，后面是固定管线（7 步）**
+
+![OpenClaw 派子 agent 的固定管线：模型只调 sessions_spawn，闸门 → 定身份 → 建会话 → 排队 → 回传 → 收尾](openclaw-subagent-spawn.svg)
+
+**一句话对比**：OpenClaw 的状态是「会话库里一条追加的日志 + 工作区里的 Markdown 记忆」，恢复靠重放没消费的输入行，停机靠会话级 abort、全局超时和 watchdog；Hermes 的状态是「`state.db` 里一条压缩链（父会话 → 子会话）」，压缩时换子会话、并发靠租约、恢复靠启动扫描加自动续跑，急停靠 `interrupt` 和只拦新任务的 `ESTOP` 标记。
+
+**出处**：OpenClaw `docs/concepts/agent-loop.md`、`queue.md`、`session-controller.md`、`src/routing/session-key.ts`、`src/config/agent-limits.ts`、`src/config/zod-schema.agent-runtime.ts`、`docs/reference/database-schemas/layout.md`；Hermes `gateway/session.py`、`gateway/turn_lease.py`、`gateway/run_startup.py`、`agent/turn_context.py`、`agent/context_compressor.py`、`agent/conversation_compression.py`、`agent/interrupt_control.py`、`agent/estop.py`、`persistence/sqlite/_schema_ddl.py`、`persistence/housekeeping/maintenance.py`、`hermes_cli/config_defaults.py`、`tools/memory_tool.py`。
+
+### 1.5 同一件事的两种做法：为什么 OpenClaw 压缩，TradingAgents 裁剪 + 指针
+
+同样是不把历史全塞进上下文，两家选了不同方向，原因在**任务有没有终点**。
+
+| 维度 | TradingAgents | OpenClaw |
+| --- | --- | --- |
+| 一次 run 的边界 | 固定管线跑一次、出决策就结束（几十步） | 常驻：同一 `sessionKey` 长期累积，用户随时回来续聊 |
+| 上下文怎么拼 | 按需裁剪：每个角色用私有消息历史 + state 里的报告字段，这次只要哪几块就给哪几块；大结果截断、原文留指针 | 按时间压缩：run 开始时取「摘要 + 最近保留原文 + 新消息」，run 内只追加；用量到阈值追加新边界 |
+| 旧内容去哪 | 原文落本地，state 留指针，随时可读 | 留在 `transcript_events` 不删；压缩后默认不回上下文，`sessions_search` / `sessions_history` 按需取回 |
+| 为什么不换对方的做法 | 改成摘要会把能精确定位的报告字段糊成一段文字，丢精度 | 改成逐条指针，长对话里模型不知道该取哪条，也没法保证每轮取对；摘要兜底更稳 |
+
+**按场景看**：
+
+- **一次性分析**（TradingAgents）：结论产出即结束，中间产物是可枚举的字段（报告、辩论记录、仓位）→ 裁剪能做到「这一步只要哪几块就给哪几块」，上下文小且可复现。
+- **长期助手**（OpenClaw / Hermes）：历史就是对话本身，没有终点，内容不可枚举 → 压缩保住「最近在说什么」，老消息降级为可检索归档。
+- **长任务编码**（OpenHands / LangGraph）：探索过程不可枚举，用折叠摘要（Condensation）或 checkpoint 留状态，而不是逐条指针。
+
+**一句话判断**：任务有终点、中间产物可枚举，用裁剪 + 指针；会话无终点、内容不可枚举，用压缩 + 可检索归档。
+
 ## 二、从定位到设计：四个样本的需求链
 
 第一章立了骨架（五个部位）和每个部位要问的问题；这一章**只讲「为什么」**。方法只有一条：对每个样本，先问「它的设计定位是什么、替谁解决什么」，再问「为完成什么任务」，由此推出「功能要求 + 硬约束」，最后才落到「设计」和「代价」——**一步步推下来**。把这条链走通，后面每个实现你都知道它为什么必须存在。
 
-先分清两个词：**功能要求是「要做什么」，硬约束是「不能怎么做」**（来自物理、成本、安全、人）——设计是在两者的夹缝里被逼出来的，「不这么做会怎样」就是违反约束的后果。下面 2.2～2.5 每家都按这条链走一遍，每家的表都长这样：**任务 → 功能要求 | 硬约束 → 设计 → 不这么做会怎样**。
+|                                                                                                                                                                  |                                                                   |
+| ---------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
+| 先分清两个词：**功能要求是「要做什么」，硬约束是「不能怎么做」**（来自物理、成本、安全、人）——设计是在两者的夹缝里被逼出来的，「不这么做会怎样」就是违反约束的后果。下面 2.2～2.5 都按这条链推一遍：OpenClaw 写成「四块核心设计 + 速查表」，Hermes 列成表（表长这样：\*\*任务 → 功能要求 | 硬约束 → 设计 → 不这么做会怎样\*\*），OpenHands 与 LangGraph 写成「要解决什么问题 → 怎么设计」。 |
 
 ![一条因果链怎么读：需求 → 功能要求 + 硬约束 → 设计 → 后果](requirement-chain-example.svg)
 
 
-
 ### 2.1 四个样本，先一句话说清各是干什么的
 
-| 项目            | 是什么（形态）                        | 官方定位（原话/要点）                                                                                                                                                                                              | 给谁用                                                |
-| ------------- | ------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------- |
-| **OpenClaw**  | 开源应用（TypeScript）               | 「The AI that actually does things. It runs on your devices, in your channels, with your rules.」状态、记忆、凭据都在你的硬件上；一个 Gateway 接到 20+ 聊天渠道                                                                    | 想要一个住在自己电脑上、随时随地找得到的个人（或小团队）助手的人                   |
-| **Hermes**    | 开源应用（Python，MIT，Nous Research） | 「The self-improving AI agent」：内置学习闭环——从经验里造技能、用的时候改技能、自己提醒自己把知识写下来、搜自己过去的对话；「run it on a $5 VPS, a GPU cluster, or serverless… not tied to your laptop」                                                  | 同样要个人助手，但希望它**越用越强**、且跑在任何机器上的人                    |
-| **OpenHands** | 编码 Agent 的 SDK 与平台（Python）     | SDK：「a unified, type-safe framework for building and deploying AI agents… focused on **statelessness**, **composability**, and clear boundaries between research and deployment」；OpenHands 应用是软件工程 Agent | 想让 Agent 自己干完「改仓库、跑测试」这类编码任务的团队，以及拿它搭别的 Agent 的开发者 |
-| **LangGraph** | 给开发者的编排框架，一个库（Python / JS）     | 「Low-level orchestration framework and runtime for long-running, stateful agents」：durable execution、streaming、human-in-the-loop；「does not prescribe prompts or agent architecture」                       | 需要**显式控制状态与控制流**（分支、并行、审批、断点续跑）的开发者                |
+| 项目            | 是什么（形态）                        | 官方定位（原话/要点）                                                                                                                                                                                                                                                  | 给谁用                                                |
+| ------------- | ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------- |
+| **OpenClaw**  | 开源应用（TypeScript，MIT）           | 「Your assistant, on your devices, in your chats」；「Yours, with no catch. State, memory, and credentials live on your hardware.」（README 原话；VISION.md：「the AI that actually does things」）一个 Gateway 接到 20+ 聊天渠道，另有 macOS / iOS / Android / Windows / Linux 原生应用 | 想要一个住在自己电脑上、随时随地找得到的个人（或小团队）助手的人                   |
+| **Hermes**    | 开源应用（Python，MIT，Nous Research） | 「The self-improving AI agent from Nous Research」：README 主打「A closed learning loop」——记忆自动整理 + 定期 nudge、复杂任务后自动造技能、技能越用越改、FTS5 会话搜索；「Runs anywhere, not just your laptop」（六种终端后端，$5 VPS 也能跑）                                                                   | 同样要个人助手，但希望它**把常用套路沉淀成技能**、且跑在任何机器上的人              |
+| **OpenHands** | 编码 Agent 的 SDK 与平台（Python）     | SDK：「a unified, type-safe framework for building and deploying AI agents… focused on **statelessness**, **composability**, and clear boundaries between research and deployment」；OpenHands 应用是软件工程 Agent                                                     | 想让 Agent 自己干完「改仓库、跑测试」这类编码任务的团队，以及拿它搭别的 Agent 的开发者 |
+| **LangGraph** | 给开发者的编排框架，一个库（Python / JS）     | 「Low-level orchestration framework and runtime for long-running, stateful agents」：durable execution、streaming、human-in-the-loop；「does not prescribe prompts or agent architecture」                                                                           | 需要**显式控制状态与控制流**（分支、并行、审批、断点续跑）的开发者                |
 
 为什么是这四个：
 
-- **两个同品类的个人助手（OpenClaw / Hermes）放一起**，才能看清「同样的入口，不同的赌注」会把人带到哪——一个把工程做厚，一个把学习做厚。
+- **两个同品类的个人助手（OpenClaw / Hermes）放一起**，才能看清「同样的入口，不同的侧重」会把人带到哪——OpenClaw 把**治理、检索与长任务**做厚（权限、审计、多 agent、每日笔记与检索、压缩留原文可续），Hermes 把**记忆纪律与技能沉淀**做厚（记忆硬上限、双计数器 nudge、后台复盘、curator）。注意：学习闭环两家机制同构（OpenClaw 的 Skill Workshop 默认也开），真实差别见 2.2 与 2.3。
 - **一个专科编码 Agent（OpenHands）**：长任务、要恢复、要人批准——把「状态与恢复」这一段逼到极致。
 - **一个编排库（LangGraph）**：把「多步流程可控、可暂停、可续跑」做成通用原语。
-- 为什么不是 WorkBuddy：闭源，看不到源码（官方博客公开了 Harness、上下文工程与 checkpoint 的分层设计，可作架构对照，见 3.11）；它和 OpenClaw 同品类（3.10 节有讨论）。为什么不是 OpenAI Agents SDK：和 LangGraph 同一层但更薄（约 800 行的 Runner + 三态 NextStep），被追问「恢复从哪重跑」时 LangGraph 能给的素材更多。
+- 为什么不是 WorkBuddy：闭源，看不到源码（官方博客公开了 Harness、上下文工程与 checkpoint 的分层设计，可作架构对照，见 3.8）；它和 OpenClaw 同品类（3.8 节有讨论）。为什么不是 OpenAI Agents SDK：和 LangGraph 同一层但更薄（约 800 行的 Runner + 三态 NextStep），被追问「恢复从哪重跑」时 LangGraph 能给的素材更多。
 
-### 2.2 OpenClaw：定位是「住在你设备上、在你渠道里、随时待命的助手」
+### 2.2 OpenClaw：一个长期生活助手，靠的是哪四块设计
 
-**① 定位**：官方原话是「yours, with no catch：状态、记忆、凭据都在你的硬件上」「meets you in the channels you already use：Discord、iMessage、Slack、Teams、Telegram、WhatsApp 和 20+ 更多」。翻译成一句话：**不是一个等你打开网页的应用，而是一个住进你生活里的助手**——你在哪个聊天软件里找它都行，它在你自己的机器上跑，规矩你定。
+**① 定位**：官方原话是「yours, with no catch：状态、记忆、凭据都在你的硬件上」「meets you in the channels you already use：Discord、iMessage、Slack、Teams、Telegram、WhatsApp 和 20+ 更多」。一句话：**不是一个等你打开网页的应用，而是一个住进你生活里的助手**——在哪个聊天软件里找它都行，它在你自己的机器上跑。
 
-**② 它要完成的主要任务**：
+**核心问题**：要当「长期生活助手」，得同时做到四件事——随时找得到、长期记得住、一直在线不串台、能主动做事还不出事。OpenClaw 的答案是**一个常驻进程 + 四块设计**：
 
-1. **T1 随时在任一渠道被找到、接着聊**：同一个人的同一段对话，从这个平台换到那个平台不断线。
-2. **T2 替你动手办事**：跑命令、改文件、查网页、发消息；装第三方工具（MCP）、按说明书办事（Skills）。
-3. **T3 到点自己醒**：定时任务、主动检查有没有值得告诉你的事。
-4. **T4 长期记得**：隔天、隔周还记得你、记得项目。
-5. **T5 多人、多会话同时用**：一个 Gateway 接多个会话（家人或团队共用）。
+![OpenClaw 长期生活助手的四块核心设计](openclaw-longterm-design.svg)
 
-**③ 任务 → 功能要求 + 硬约束**
+**1）随时找得到：一个常驻 Gateway 接住所有渠道**
 
-| 任务         | 功能要求（必须能做）             | 硬约束（不能违反）                                            |
-| ---------- | ---------------------- | ---------------------------------------------------- |
-| T1 任一渠道找到它 | 接 20+ 聊天渠道；一个入口统一路由    | 会话、记忆、权限只能有一份；同一人跨平台要认成同一个人                          |
-| T2 替你动手    | 能执行命令、读写文件、发消息；能接入外部工具 | 宿主机就是你的电脑：动作可能不可逆（删错、发错）；输入还可能被注入                    |
-| T3 到点自己醒   | 定时器 + 定时任务 + 会话外的触发    | 自主轮次会烧钱；没人看着时不能乱发消息、乱花钱                              |
-| T4 长期记得    | 跨会话的长期记忆 + 检索          | 上下文窗口有上限；压缩是有损的；会话会被重置（`/new`；开了 daily / idle 策略时也会） |
-| T5 多人多会话   | 同时服务多个会话               | 一个会话的上下文是一条**线性历史**；串行在进程内存里                         |
+- 一个 **Gateway** 进程一直跑在你的机器上；20+ 个聊天渠道各有一个适配器，消息进来先统一成一条入站消息。
+- 交给谁由 `bindings` 决定：按渠道 / 账号 / 对端（peer）匹配到某个 agent；没匹配上走默认 agent。
+- 有多个 agent 时，每个 agent 各有自己的 workspace、记忆库、会话库（`openclaw-agent.sqlite`），互不干扰。
+- **边界**（别理解成「一个入口 = 一个会话、一个人」）：默认 `session.dmScope: "main"` 把该 agent 的所有**渠道直聊**并进主会话 `agent:<id>:main`；Control UI / App 里 New Session 开的是独立会话 `agent:<id>:dashboard:<uuid>`；群聊默认 `groupScope: "per-group"` 独立。发送者身份是渠道内 ID（`sender_id`），跨渠道认人要显式配 `session.identityLinks`。
 
-**④ 硬约束 → 设计**
+**2）长期记得住：会话管当下，记忆管长期（两份分开）**
 
-| 硬约束（来自）               | 设计                                                                                  | 不这么做会怎样                                                              |
-| --------------------- | ----------------------------------------------------------------------------------- | -------------------------------------------------------------------- |
-| 会话、记忆、权限只有一份（T1）      | 所有入口收敛到一个长期运行的 **Gateway**（单内核）：入站 → 路由 → sessionKey → 会话                           | 每个渠道各起一个 bot、各存各的：同一个人跨平台就失忆，权限与审计没法统一                               |
-| 一个会话是一条线性历史（T5）       | 按 sessionKey **分桶**：同桶串行（lane / queue），跨桶并行                                         | 全并行 → 同一会话两条消息交错写历史、互相覆盖；全串行 → 一个人的长任务卡住所有人                          |
-| 上下文有上限、压缩有损、历史会重置（T4） | 会话（JSONL 流水）与记忆（Markdown 长期事实）**分家**；压缩前先静默落盘（memory flush）；压缩产出 9 标题结构化 checkpoint | 混在一起：重置会话把记忆清掉，或长历史挤爆上下文；不绑在压缩前，模型「压完才想起要记」，细节已丢                     |
-| 动作不可逆、输入可被注入（T2）      | 每次工具调用过**三层闸门**：策略 → 沙箱 → 审批（逐层只收紧）；`elevated` 逃生舱；六类信任边界                           | 只靠模型自觉 = 没防线；只有审批 = 疲劳且会被话术绕；只有沙箱 = 业务规则拦不住。三层各拦一类：调不到 / 跑不坏 / 不点头不做 |
-| 自主轮次烧钱（T3）            | 定时任务走隔离上下文；主动检查用主会话、等空闲、没事回 `NO_REPLY`；模型回退                                         | 常驻变成「常驻烧钱 + 常驻打扰」                                                    |
+- **会话**：一次对话的上下文，存在 SQLite；上下文满了就压缩（9 段 checkpoint 摘要，预算 6,000 token，最近 20,000 token 保留原文），`/new` 会重置。
+- **记忆**：Markdown 文件——`MEMORY.md`（长期事实）、`USER.md`（你的偏好）、`memory/YYYY-MM-DD.md`（日记）。写入不设上限、原样留盘；新会话把 `MEMORY.md` / `USER.md` 整份装进上下文（单文件超 2 万字符截断，其余靠检索回查）。
+- **两者怎么接上**：压缩前先静默跑一轮 memory flush，把要记的写进当日笔记；新会话再把长期记忆装回来。**所以上下文清空 ≠ 失忆。**
 
-**⑤ 最厚与代价**：最厚是 ① 入口与会话、④ 工具与权限（③ 的「会话与记忆分家 + 压缩前落盘」也是招牌）。代价：常驻有固定成本（7.1 Q4：30 分钟一次主动检查，20 个 agent 一天 960 轮）；单进程单点是默认形态。
+**3）一直在线不串台：一把 sessionKey 一段历史，同键串行、跨键并行**
+
+- 每条消息先算出自己的 sessionKey（`agent:<id>:main` 或 `agent:<id>:<channel>:direct:<peer>` 等）；同一个 key 的请求排队串行（默认并发 1），不同 key 并行（全局上限 `agents.defaults.maxConcurrent`）。
+- 默认 main 只适合一个人用：多人共用必须把 `dmScope` 改成 `per-channel-peer` 等隔离档，否则所有人的直聊都在同一个会话里。
+
+**4）主动 + 敢动手：到点自己醒，动手先过闸门**
+
+- **到点自己醒**：cron / 主动检查（默认每 30 分钟、用主会话、等空闲再跑）；一次性任务走隔离上下文；没事回 `NO_REPLY`，不打扰。
+- **敢动手**：因为跑在你电脑上、能执行命令改文件，所以工具调用要过三道闸门——策略 → 沙箱 → 审批（逐层只收紧）；`elevated` 是逃生舱。
+
+**速查表**
+
+| 要撑住什么    | 靠什么设计                                     | 一句话                    |
+| -------- | ----------------------------------------- | ---------------------- |
+| 随时找得到    | 常驻 Gateway + 渠道适配器 + `bindings` 路由        | 一个进程接所有渠道；但不等于一个会话、一个人 |
+| 长期记得住    | 会话（SQLite）与记忆（Markdown）分家；压缩前 flush、新会话注入 | 上下文会清空，长期记忆不会          |
+| 一直在线不串台  | sessionKey 分桶；同键串行、跨键并行；`dmScope` 决定分桶粒度  | 默认 main 是单人假设，多人要改隔离档  |
+| 主动 + 敢动手 | cron / 主动检查；工具策略 → 沙箱 → 审批                | 没事不打扰；动手有闸门            |
+
+**⑤ 代价**：常驻有固定成本（30 分钟一次主动检查，20 个 agent 一天 960 轮）；单进程单点是默认形态；默认 main 是单人假设；跨渠道认人靠手工配置。
 
 
-### 2.3 Hermes：定位是「会自己变强的个人助手」——同样的入口，不同的赌注
+### 2.3 Hermes：定位是「会自己变强的个人助手」——同样的入口，押的是另一件事
 
-**① 定位**：官方原话「The **self-improving** AI agent… the only agent with a built-in **learning loop** — it creates skills from experience, improves them during use, nudges itself to persist knowledge, searches its own past conversations, and builds a deepening model of who you are across sessions」。运行位置也不同：「run it on a $5 VPS, a GPU cluster, or serverless… not tied to your laptop — talk to it from Telegram while it works on a cloud VM」。
+**① 定位**：官方原话「The self-improving AI agent… the only agent with a built-in learning loop — it creates skills from experience, improves them during use, nudges itself to persist knowledge, searches its own past conversations…」；运行位置也不同：「run it on a $5 VPS, a GPU cluster, or serverless… not tied to your laptop」。
 
-**和 OpenClaw 一比就看清了：入口、渠道、记忆、技能、定时——六件套一样不少，但赌注换了一条**。OpenClaw 赌「状态、并发、权限的工程化」，Hermes 赌「用得越久越强」（注：这是定位叙事，学习闭环两家机制同构，OpenClaw 的 Skill Workshop 默认同样开着；真实差别见 3.14）。
-
-**② 它要完成的主要任务**：基础四条与 OpenClaw 相同（T1 多渠道找到它、T2 替你办事、T3 定时、T4 跨会话记忆），**外加一条新的**：
-
-- **T5* 干过的活要变成可复用的经验**：复杂任务做完，把步骤、坑、验证方法沉淀成技能，下次直接调；用的时候继续改；过时的要淘汰。轨迹还能导出给下一代模型训练（`batch_runner.py` / `trajectory_compressor.py`）。
-
-**③ 任务 → 功能要求 + 硬约束**
-
-| 任务               | 功能要求（必须能做）                                                                                      | 硬约束（不能违反）                                                      |
-| ---------------- | ----------------------------------------------------------------------------------------------- | -------------------------------------------------------------- |
-| 基础四条（同 OpenClaw） | gateway + 多渠道 + 工具 + cron + 记忆 + 多终端后端（local / Docker / SSH / Modal / Daytona / Vercel Sandbox） | 同左：上下文有限、动作不可逆、单会话线性历史                                         |
-| T5* 经验要沉淀        | Agent 能**自己写/改技能文件**（`skill_manage`）；能搜过去的会话（FTS5）；能在**合适的时机**想起该复盘                             | 自动增长的东西会膨胀、注水、过时；上下文 token 有限（技能索引每次都在系统提示里）；用户在等回复，不能让复盘卡住主流程 |
-| 跑在任何机器           | 同一个 `AIAgent` 服务 CLI / gateway / ACP / API；终端可换后端                                               | 平台与后端差异不能渗进 Agent 核心                                           |
-
-**④ 硬约束 → 设计**
-
-| 硬约束（来自）            | 设计                                                                                                                                                       | 不这么做会怎样                                     |
-| ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------- |
-| 自动长的记忆和技能会膨胀（T5*）  | **记忆硬上限**：`memory_char_limit` 默认 2200、`user_char_limit` 1375（`agent_init.py`）；技能 `description` 限一句话 ≤60 字符（系统提示里的技能索引就靠它）                                | 越写越长：挤爆上下文，技能索引一长就选不中、注意力稀释——「少量精准」好过「大量模糊」 |
-| 不能指望用户提醒复盘（T5*）    | **双计数器 nudge**：`memory.nudge_interval` 默认 10 个用户轮；`skills.creation_nudge_interval` 默认 10 次工具迭代 → 触发后台复盘 → 写记忆 / 写技能（`review_signals.py`、`agent_init.py`） | 没人喂就不学，退化成「人写技能」的 OpenClaw 模式               |
-| 复盘不能卡住回复、也不能每次都破缓存 | 复盘在后台；**Prompt stability**（系统提示不在对话中变，只在 `/model` 等显式操作时变）→ 命中 prompt cache                                                                              | 每轮改提示 = 缓存全 miss，回复更慢更贵                     |
-| 上下文有限              | 可插拔 **ContextEngine**，默认有损摘要（`context_compressor.py`），preflight 检查 >50% 就压；阈值可按模型覆盖；系统提示三层 stable → context → volatile；会话 SQLite + FTS5 检索               | 不压超窗；压了没检索就忘                                |
-| 平台无关（跑任何地方）        | 一个 `AIAgent` 类；平台差异只在入口；多终端后端；多 agent 靠 `hermes -p <name>` 独立 HERMES_HOME / 记忆 / 会话 / PID                                                                | 每加一个入口/后端就写一套循环                             |
-
-**⑤ 同物种的相同部分**（逐段对上）：常驻 gateway + 多平台适配器 + 会话路由；「调模型 → 工具 → 回填」；SQLite 落盘 + 压缩 + prompt caching；Markdown 记忆（`MEMORY.md` / `USER.md` / 日记）+ FTS5；`SKILL.md` + 索引渐进加载 + 社区 hub（ClawHub / Skills Hub，都兼容 agentskills.io）；cron、子 agent（`agent/subagents/` + `delegate_task`）、MCP、危险命令审批与配对。
-
-**⑥ 代价**：记忆硬上限牺牲广度（放不下的只能靠 FTS5 检索兜底）；自动写技能有质量风险（所以要 `curator_backup`、要 review）；工程气质更偏研究型产品（`evals/` 下 83 个场景目录、约 7 万测试 / 9.4k 个文件，轨迹回流训练）。
-
-**⑦ 两个有意思的补充**：Hermes 自带 `hermes import-agent openclaw`，能把 OpenClaw 的 `SOUL.md`、`MEMORY.md`/`USER.md`、技能、命令白名单、平台配置甚至 allowlist 里的 API key 导入过来——两家同物种，还在互相抄作业。体量上，OpenClaw 是 TS 大工程的「平台工厂」（69,835 个文件、`src/` 31.5k 个 TS 文件、13.4k 个测试文件、`docs/` 1,328 篇、多 agent runtime 适配、OTel / Prometheus / Postgres、组织级 delegate）；Hermes 是 Python 的「研究型产品」（约 1.43 万 Python 文件）。两份仓库 2026-12-21 浅克隆实测（`~/quant/agent-src/`，HEAD：openclaw `3cbaea1e5`、hermes-agent `4f81c377`）。
-
-**⑧ 展开：学习闭环具体怎么设计（源码级，2026-12 仓库口径）**
-
-前面说 Hermes「会自己变强」，放到机制上是四步加一层维护——每一步都在回答一个具体的工程问题。
+**核心问题**：和 OpenClaw 一样要当长期助手——多渠道、记忆、定时都做——Hermes 多押了一件事：**干过的活要变成下次直接能用的经验**。复杂任务做完，把步骤、坑、验证方法沉淀成技能，下次直接调，用的时候继续改，过时的淘汰。它把最厚的一块放在这里：
 
 ![Hermes 学习闭环：干活计数 → 触发 → 后台复盘 → 写回技能与记忆](hermes-learning-loop.svg)
 
-| 步    | 机制                                                        | 关键数值 / 源                                                                                                                                                                                   | 解决什么                                                 |
-| ---- | --------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------- |
-| ① 计数 | 主对话在每轮结束时更新两个计数器（`review_signals.py`）                     | 用户轮距上次记忆复盘；工具迭代距上次技能复盘                                                                                                                                                                     | 记数成本几乎为零，不用扫描历史判断该不该复盘                               |
-| ② 触发 | 计数到了 nudge（默认各 10）→ 后台复盘；另有 `/learn` 用户主动要沉淀；curator 空闲维护 | `memory.nudge_interval` / `skills.creation_nudge_interval` 默认 10（`agent_init.py`）                                                                                                          | 「该复盘了」是系统算出来的，不靠用户提醒                                 |
-| ③ 复盘 | 后台线程 fork 一个 `AIAgent`，带本次会话快照，问「有没有技能 / 记忆该存或改」          | `background_review.py`；fork 继承父的 provider、model、凭据、缓存提示；工具白名单只有 `memory` + `skills`；写回不进主对话                                                                                                | 复盘不打断正在等我回复的用户、不动主会话与提示缓存；可取消（用户新消息一来就抢占）            |
-| ④ 写回 | 复盘通过 `skill_manage(action=create/patch/...)` 写技能、写记忆文件    | `skill_manage` 原子批量（失败整体回滚）、`_skill_mutation_lock`、写前门禁、`skill_ledger` JSONL 账本（前后快照）、`skill_usage` 计数；背景写的技能打 `agent-created` 标记                                                          | 写坏了能回滚、能审计；知道哪些技能是「自己长的」，供后续清                        |
-| ⑤ 维护 | curator：空闲触发（不是 cron 守护进程），按活动时间流转技能生命周期                  | `curator.py`：默认 7 天间隔、最短空闲 2 小时；active → 14 天没动 stale → 30 天没动 archived（移进 `.archive/` 可恢复）；pinned 跳过全部自动流转；**只动 curator 管的（`created_by: agent`）**；**永不硬删**；合并（consolidate）opt-in（默认关）、走备份 | 技能不会越长越多；误伤的能 `hermes curator restore` 回来；用户自己写的技能不碰 |
-| ⑥ 读回 | 下次会话：技能索引（每个技能一行，`description` ≤60 字符）自动进系统提示；同类任务直接加载    | `learn_prompt.py` 的 HARDLINE 规范；`SKILL_PROMPT_DESC_LIMIT`                                                                                                                                  | 闭环要闭合：写完要能被检索到并选对                                    |
+**1）会自己学：计数器到点，后台复盘写回**
+
+- **两个独立计数器，各数各的，默认都是 10**：
+  - **记忆线**数**用户轮**：`_turns_since_memory`，每来一条用户消息（turn 开始）+1（`turn_context.py:933`），到 `memory.nudge_interval`（默认 10，`agent_init.py:1152`）触发记忆复盘并清零；中途调用了 `memory` 工具也会清零（`tool_executor.py:729`）。
+  - **技能线**数**模型迭代**：`_iters_since_skill`，agent 循环里每调一次模型 +1（`turn_iteration_prep.py:171`），到 `skills.creation_nudge_interval`（默认 10，`agent_init.py:1194`；配置示例写 15）触发技能复盘并清零；中途调用了 `skill_manage` 也会清零（`tool_executor.py:731`）。
+  - 一次用户轮里模型可能迭代好几轮，所以**技能线通常比记忆线更早到点**。一条到点只审那条，两条同时到点合成一次复盘（`_COMBINED_REVIEW_PROMPT`）；复盘在轮末起后台线程 fork 的 `AIAgent`（`background_review.py`），工具白名单只有 memory / skills。
+- 到点后起一个后台线程 fork 的 `AIAgent`（`background_review.py`）：继承同样的模型与缓存前缀，工具白名单只有 memory + skills，不打断你、不动主对话。
+- 复盘写两样：`MEMORY.md` / `USER.md`（陈述性，≤2200 / 1375 字符）和 `SKILL.md`（程序性，步骤 / 适用条件 / 坑点）。判据一句话：**世界的事进 MEMORY，人的事进 USER，活的事进 SKILL**。
+- 用不上的自动退场：curator 空闲触发（默认 7 天一次、最少空闲 2 小时）；14 天没动 → `stale`，30 天 → `archived`（移进 `.archive/` 可恢复）；只动 agent 自己建的技能，永不硬删。
+
+**2）记忆管住写入：硬上限，超了拒写**
+
+- `MEMORY.md` 上限 2200 字符、`USER.md` 1375 字符（`agent_init.py`）；写超了直接拒写，由 agent 自己删改（`write_approval` 可再拦成人工确认）。
+- 为什么：记忆每次会话都整份注入系统提示，**写进来就贵**——「少量精准」好过「大量模糊」。
+- 会话全文不在记忆里，在 `state.db`（SQLite + FTS5）；`session_search` 纯词法检索（trigram 支持中文），零 LLM。
+
+**3）技能不设数量上限，靠索引预算和生命周期收敛**
+
+- 技能索引每轮一行进系统提示（`description` ≤60 字符），正文按需 `skill_view` 加载——**留在索引里才贵**，所以没人用就退出索引。
+- 技能没有「最多 N 个」的硬闸，只有单条大小限制（正文 ≤100,000 字符）。
+
+**4）跑在哪都行：六种终端后端**
+
+- local / Docker / SSH / Modal / Daytona / Vercel Sandbox；$5 VPS 也能跑，serverless 空闲休眠。
+- 同一个 `AIAgent` 服务 CLI / gateway / ACP / API；多实例靠 `hermes -p <name>`，各自独立的 HERMES_HOME / 记忆 / 会话。
+
+**代价**：记忆硬上限牺牲广度（放不下的只能靠检索兜底）；自动写技能有质量风险（靠 review、账本、curator 备份兜底）；复盘阈值设高会漏、设低会烧钱。
+
+**速查表**
+
+| 要撑住什么 | 靠什么设计                                                      | 一句话            |
+| ----- | ---------------------------------------------------------- | -------------- |
+| 越用越熟  | 双计数器 nudge → 后台复盘 → 写记忆 / 技能                               | 到点自己复盘，不靠用户提醒  |
+| 记忆不膨胀 | `MEMORY.md` 2200 / `USER.md` 1375 字符硬上限，超限拒写               | 写进来就贵，所以先拒写    |
+| 技能不膨胀 | 索引每轮一行（description ≤60）；curator 14 天 stale / 30 天 archived | 留在索引里才贵，没人用就退场 |
+| 到处能跑  | 六种终端后端；`hermes -p` 多实例                                     | 平台差异只在入口       |
+
+**展开：源码级细节（按需查）**
+
+**A. 学习闭环具体怎么设计（源码级，2026-12 仓库口径）**
+
+前面说 Hermes「会自己变强」，放到机制上是四步加一层维护——每一步都在回答一个具体的工程问题。
+
+| 步    | 机制                                                                            | 关键数值 / 源                                                                                                                                                                                                               | 解决什么                                                   |
+| ---- | ----------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------ |
+| ① 计数 | 两个独立计数器：记忆线数**用户轮**（`_turns_since_memory`）；技能线数**模型迭代**（`_iters_since_skill`） | 默认各 10（`agent_init.py:1152/1194`；配置示例技能线写 15）；调 `memory` / `skill_manage` 工具会各自清零（`tool_executor.py:729/731`）                                                                                                          | 记数成本几乎为零，不用扫描历史判断该不该复盘                                 |
+| ② 触发 | 计数到了 nudge → 轮末起后台复盘；另有 `/learn` 用户主动要沉淀；curator 空闲维护                         | 记忆线在 `turn_context.py:933` +1，技能线在 `turn_iteration_prep.py:171` +1；一条到点只审那条，两条同时到点合成一次（`_COMBINED_REVIEW_PROMPT`）                                                                                                      | 「该复盘了」是系统算出来的，不靠用户提醒                                   |
+| ③ 复盘 | 后台线程 fork 一个 `AIAgent`，带本次会话快照，问「有没有技能 / 记忆该存或改」                              | `background_review.py`；fork 继承父的 provider、model、凭据、缓存提示；工具白名单只有 `memory` + `skills`；写回不进主对话                                                                                                                            | 复盘不打断正在等我回复的用户、不动主会话与提示缓存；可取消（用户新消息一来就抢占）              |
+| ④ 写回 | 复盘通过 `skill_manage` 写技能、`memory` 工具写记忆文件                                      | `skill_manage` 动作：`create` / `patch`（优先）/ `write_file` / `remove_file` / `delete`；一次 `operations` 数组原子批量（失败整体回滚）；`_skill_mutation_lock`、写前门禁、`skill_ledger` JSONL 账本（前后快照）、`skill_usage` 计数；背景写的技能打 `agent-created` 标记 | 写坏了能回滚、能审计；知道哪些技能是「自己长的」，供后续清                          |
+| ⑤ 维护 | curator：空闲触发（不是 cron 守护进程），按活动时间流转技能生命周期                                      | `curator.py`：默认开（`enabled` 默认 true）；7 天间隔、最短空闲 2 小时；active → 14 天没动 stale → 30 天没动 archived（移进 `.archive/`，`hermes curator restore` 可恢复）；`pinned` 跳过；**只动 agent 自己建的技能**；**永不硬删**；合并（consolidate）默认关                   | 技能没有数量上限，但索引每轮一行都占上下文——靠 curator 把没人用的技能请出索引；用户手写的技能不碰 |
+| ⑥ 读回 | 下次会话：技能索引（每个可见技能一行 `名字: description`）自动进系统提示；模型读目录后调 `skill_view(name)` 读正文   | 过滤条件见下；`description` 按 `skills.index_desc_limit` 截断（默认 60，范围 60–1024）；`SKILL_PROMPT_DESC_LIMIT = 60`（`skill_utils.py:811`）                                                                                             | 闭环要闭合：写完要能被检索到并选对                                      |
+
+**① 双计数器 nudge：数什么、什么时候清零**
+
+- 记忆线数**用户轮**：每来一条用户消息（turn 开始）+1（`turn_context.py:933`），到 `memory.nudge_interval`（默认 10，`agent_init.py:1152`）触发记忆复盘并清零；中途调用了 `memory` 工具也会清零（`tool_executor.py:729`）。
+- 技能线数**模型迭代**：agent 循环里每调一次模型 +1（`turn_iteration_prep.py:171`），到 `skills.creation_nudge_interval`（默认 10，`agent_init.py:1194`；配置示例写 15）触发技能复盘并清零；中途调用了 `skill_manage` 也会清零（`tool_executor.py:731`）。
+- 一次用户轮里模型可能迭代好几轮，所以**技能线通常比记忆线更早到点**。
+- 到点后在该轮末尾起后台线程 fork 的 `AIAgent`（`background_review.py`）复盘：一条到点只审那条（`_MEMORY_REVIEW_PROMPT` / `_SKILL_REVIEW_PROMPT`），两条同时到点合成一次（`_COMBINED_REVIEW_PROMPT`）；工具白名单只有 `memory` / `skills`（只审技能时只有 `skills`）。
+
+**④ skill_manage：agent 写技能的那只手**
+
+- Hermes 有三个技能工具：`skills_list`（列）、`skill_view`（看）、`skill_manage`（写，唯一写入口）。
+- `skill_manage` 的动作：`create` 新建、`patch` 定点改（`old_string` / `new_string`，优先）、`write_file` / `remove_file` 增删附属文件（`references/`、`templates/`、`scripts/`、`assets/`）、`delete` 删除（只能单独调）。
+- 一次调用是一个 `operations` 数组，**原子批量**：任何一步失败，动过的技能整体回滚。
+- 规则：`description` ≤60 字符；改已有技能前要先 `skill_view` 重读，否则拒写；写的是「教训」不是「日志」。
+- 为什么用了它就把技能计数器清零：计数器是提醒「该复盘看看要不要更新技能了」的；agent 刚自己调了 `skill_manage`，说明它已经在做了，于是清零重新数。
+
+**⑤ curator：技能管理员**
+
+- 默认开（`curator.enabled` 默认 true）；不靠 cron 守护进程，靠空闲触发：至少空闲 2 小时、且距上次运行 ≥ 7 天（`DEFAULT_INTERVAL_HOURS = 24*7`、`DEFAULT_MIN_IDLE_HOURS = 2`）；状态存 `.curator_state`。
+- 按最后活动时间流转：active → **14 天没动** → `stale` → **30 天没动** → `archived`（移进 `.archive/`，`hermes curator restore` 可恢复）。
+- 只动 curator 管理的技能（agent 自己建的）；用户手写的不碰；`pinned` 跳过全部自动流转；**永不硬删，只归档**；被 cron 任务引用的技能不动。
+- 让 aux 模型 fork 一个 AIAgent 做技能合并（consolidate）默认关闭（opt-in，走备份）；默认只跑确定性的状态流转，不花 LLM 调用。
+
+**⑥ 读回：技能索引怎么进上下文**
+
+- 先决条件：会话有 `skills_list` / `skill_view` / `skill_manage` 工具，否则整块不出现（`agent/system_prompt.py:_skills_prompt`）。
+- 扫所有技能：本地 `~/.hermes/skills`、项目目录、`skills.create_dir`、`skills.external_dirs`、插件注册的技能；同名按 `project > local > create_dir > external_dirs` 解析，同层重复标 shadowed 不列。
+- 过滤掉「当前不可见 / 不可用」的（frontmatter 条件，`_skill_should_show` / `_CONDITION_KEYS`）：
+  - `platforms`：操作系统不对（比较 `sys.platform`，如 `[linux, macos]` 在 Windows 不列）；`session_platforms`：聊天渠道不对（如只限 telegram）。
+  - `requires_toolsets` / `requires_tools`：当前会话没启用它需要的工具集或工具（如 `terminal`、`files`、`web`）→ 不列（列了也用不了）。
+  - `fallback_for_toolsets` / `fallback_for_tools`：主工具已可用 → 不列（降级技能）。
+  - `requires_apps`：宿主没装对应 app；被配置禁用的技能。
+- 剩下的**全部**列出，没有数量上限、不做相关性排序：每个技能一行 `- 名字: description`，`description` 按 `skills.index_desc_limit` 截断（默认 60，范围 60–1024）；coding posture 下非编码类别退成 `[names only]` 一行（只列名字，不隐藏）。
+- **不是检索**：系统只给目录（名字 + 一行描述），全部塞进系统提示；模型读完目录自己判断，相关的调 `skill_view(name)` 把正文读进来。
 
 **三条护栏，缺一条闭环就会出事**：
 
@@ -329,138 +484,44 @@ for c in calls.values():
 
 **为什么不能照抄成「每轮都复盘」**：成本翻倍（每轮多一次 LLM 调用）、延迟、还会因反复改记忆而污染上下文；所以 Hermes 用**计数器 + 阈值**来摊薄。也不能「只存在内存里」：状态落到 `~/.hermes` 的 SQLite + Markdown 文件，进程重启仍在。它的代价也在这：阈值设太高会漏（用户一句话就改的偏好没进记忆），设太低会频繁复盘烧钱——这是一个需要拿「记忆命中率 / 复盘成本」来调的经验参数。
 
-**⑨ 存储与记忆分层：Hermes 是三层，不是两层（2026-12 仓库文档口径）**
+**B. 存储与记忆分层：Hermes 是三层，不是两层（2026-12 仓库文档口径）**
+
+**先回答：Hermes 到底有几个记忆文件？**
+
+- **真正由 agent 写、由 `memory` 工具管理的只有 2 个**：
+  - `~/.hermes/memories/MEMORY.md` —— agent 的笔记（环境事实、约定、教训），≤2200 字符
+  - `~/.hermes/memories/USER.md` —— 用户画像（身份、偏好），≤1375 字符
+- 其它会被读进上下文、但**不叫「记忆」**&#x7684;文件：
+  - `~/.hermes/SOUL.md` —— 人格 / 语气（人写，始终加载，system prompt slot #1）
+  - 项目上下文文件（**每会话只取一种**，按优先级）：`.hermes.md` / `HERMES.md`（从 cwd 向上找到 git root）→ `AGENTS.md` 链（git root → cwd 逐目录合并）→ `CLAUDE.md`（cwd）→ `.cursorrules` / `.cursor/rules/*.mdc`（cwd）。这是给模型看的项目说明，不是 agent 的记忆
+  - `~/.hermes/skills/**/SKILL.md` —— 技能（程序性记忆；索引每轮一行，正文按需 `skill_view`）
+  - `~/.hermes/state.db` —— 会话原文（episodic；SQLite + FTS5）
+  - `~/.hermes/config.yaml` —— 配置，不是记忆
+
+**所以**：下面说的「三层」是**按角色分层**（指令 / 人格、curated 记忆、episodic 会话），不是说 Hermes 有 4 个记忆文件。真正算「记忆」的文件是 2 个（`MEMORY.md`、`USER.md`）；`SKILL.md` 是程序性记忆；`SOUL.md` 与项目上下文是人写的规则；`state.db` 是会话存档。
 
 别把「2 个记忆文件」当成「2 层记忆」。按层数：Hermes 有 **3 层记忆**（对应 OpenClaw 四层里的前三层），**没有** OpenClaw 的 Prospective（事件条件触发的 standing intents）：
 
-| 层                   | Hermes 载体（位置）                                                                                                                                                                                             | 关键点                                                                                                             |
-| ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
-| ① 指令 / 人格层（人写）      | `~/.hermes/SOUL.md`（始终加载，system prompt slot #1）；项目级 `.hermes.md` → `AGENTS.md` → `CLAUDE.md` → `.cursorrules`（**每会话只取一个**，优先级从高到低，从 cwd 向上发现到 git root）；`~/.hermes/config.yaml`（上限、`write_approval`、工具开关） | **规则与人格不在 MEMORY.md / USER.md 里**——这两个文件是 agent 自己写的记忆，不承担治理                                                    |
-| ② Curated 记忆层       | `~/.hermes/memories/MEMORY.md`（2200 字符）、`USER.md`（1375 字符）                                                                                                                                                | agent 用 `memory` 工具写；**超限拒写**，由 agent 自己删改；**会话启动时冻结快照**注入，`/new` 或压缩才重建（保 prefix cache）；可开 `write_approval` 闸门 |
-| ③ Episodic（会话 + 检索） | `~/.hermes/state.db`（SQLite，WAL）：`sessions`、`messages`（全文，含 tool_calls）、`messages_fts`、`messages_fts_trigram`                                                                                             | 一个库装下会话与索引；`session_search` 纯 FTS5（含 trigram，中文可搜，约 20ms、零 LLM）；**没有 OpenClaw 那种每日日记 markdown**                 |
-| ④ Prospective       | **无**                                                                                                                                                                                                     | 没有 standing intents 表；定时 / 主动靠 cron 与 nudge（复盘、写技能）                                                             |
+| 层                   | Hermes 载体（位置）                                                                                                                                                                                             | 关键点                                                                                                                                                                                                                                     |
+| ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| ① 指令 / 人格层（人写）      | `~/.hermes/SOUL.md`（始终加载，system prompt slot #1）；项目级 `.hermes.md` → `AGENTS.md` → `CLAUDE.md` → `.cursorrules`（**每会话只取一个**，优先级从高到低，从 cwd 向上发现到 git root）；`~/.hermes/config.yaml`（上限、`write_approval`、工具开关） | **规则与人格不在 MEMORY.md / USER.md 里**——这两个文件是 agent 自己写的记忆，不承担治理                                                                                                                                                                            |
+| ② Curated 记忆层       | `~/.hermes/memories/MEMORY.md`（2200 字符）、`USER.md`（1375 字符）                                                                                                                                                | agent 用 `memory` 工具写；**超限拒写**，由 agent 自己删改（没有 LRU / TTL 自动淘汰：满了返回 `over_budget` + 现有条目，让模型在一个 `operations` 批量里删/缩短旧的再加新的）；**会话启动时冻结快照**注入，`/new` 或压缩才重建（保 prefix cache）；可开 `write_approval` 闸门。被移出的细节退到 `session_search`（会话全文 FTS5）和技能里 |
+| ③ Episodic（会话 + 检索） | `~/.hermes/state.db`（SQLite，WAL）：`sessions`、`messages`（全文，含 tool_calls）、`messages_fts`、`messages_fts_trigram`                                                                                             | 一个库装下会话与索引；`session_search` 纯 FTS5（含 trigram，中文可搜，约 20ms、零 LLM）；**没有 OpenClaw 那种每日日记 markdown**                                                                                                                                         |
+| ④ Prospective       | **无**                                                                                                                                                                                                     | 没有 standing intents 表；定时 / 主动靠 cron 与 nudge（复盘、写技能）                                                                                                                                                                                     |
 
-**存储的两个细节**：
+**C. Hermes 怎么检索：只有会话原文需要查（2026-12 源码口径）**
 
-- **压缩是「代际归档」，不是删**：in-place compaction 把旧行标 `active=0, compacted=1`、把保留上下文写成新的 `active=1` 行（generation 计数只增）；原行仍在库里，只是默认读 `active=1`。
-- **保留期可配**：`sessions.auto_archive` 空闲归档是开关；清理入口 `maintenance.prune_sessions(older_than_days=…)`（文档示例 90 天）。会话全文与 `MEMORY.md` / `USER.md` 仍是两条线。表结构与三层清理（归档 / prune / VACUUM）见下。
+![Hermes 检索：常驻什么、按需查什么](hermes-retrieval.svg)
 
-**`state.db` 里长什么样、怎么清（2026-12 源码口径）**
+一句话：**Hermes 几乎不「检索」——该常驻的全量常驻在系统提示里，只有两样东西要模型自己调工具去拿。**
 
-一个库装下会话、索引和运行状态，没有第二个文件：
+- **不检索（每轮全量在系统提示里）**：`SOUL.md`、`MEMORY.md`、`USER.md`、技能索引（每技能一行 `名字: description`）。记忆是会话启动时**冻结的快照**，中途写进去的本次会话看不到，要 `/new` 或压缩后重建（为保 prefix cache）。
+- **按需调工具拿的只有两样**（宿主不会自动注入，全靠模型自己判断）：
+  - `skill_view(name)`：把某个技能的 `SKILL.md` 正文读进来——索引里只有一行描述，正文不常驻。
+  - `session_search(query)`：搜 `state.db` 里的会话原文。**纯词法检索、零 LLM**，是一条降级链：`fts5`（`unicode61` 分词，英文词项 / 报错串最准）→ `trigram`（含中文时的三元字符子串索引，每个词 ≥3 字）→ `LIKE` 全表扫（短词、索引过期时的兜底，最慢但一定命中）。源码注释即写明这三条路由（`hermes_cli/config_defaults.py:2244`：`fts5 / trigram / like_scan`）。提示词只给一句指引——「用户提到过去的事、或你怀疑有跨会话上下文时，先搜再问」（`SESSION_SEARCH_GUIDANCE`，`agent/prompt_builder.py:245`）。
+- **没有的**：向量 / 语义检索、相关性排序、每日日记文件、宿主按关键词自动注入记忆。所以 Hermes「记得住」靠的是**记忆常驻 + 写入端硬上限拒写**，不是「存得多 + 检索得准」；代价是放不下的事实只能退到 `session_search`（要模型自己想起来去搜）或技能里。
 
-| 组 | 表 | 存什么 |
-| --- | --- | --- |
-| 会话与原文 | `sessions` · `messages` · `tool_attempts` · `session_model_usage` · `system_prompts` | 一行一个会话 / 一条消息或工具调用；`sessions` 带 `source`、`ended_at`、`message_count`、`archived`、`pinned`、`parent_session_id`（压缩血缘）；`messages` 带 `role`、`content`、`tool_calls`、`active` / `compacted`、`message_uid` |
-| 全文检索 | `messages_fts` · `messages_fts_trigram`（+ `*_src` 视图） | external-content 虚表：`content='messages_fts_src'`、`content_rowid='id'`，正文不存第二份，靠触发器 + 重建游标同步；tool 输出只取前 8192 字符；trigram 排除 `cron` / `subagent` 与 delegate 会话 |
-| 队列与收据 | `session_admissions` · `worker_executions` · `worker_receipts` · `state_meta` | 幂等收据；`last_auto_prune` / `last_vacuum` 这类节流键也在这里 |
-| 网关与租约 | `gateway_routing` · `gateway_heartbeats` · `conversation_generations` · `session_turn_leases` · `compression_locks` · `async_delegations` · `resumable_subagents` · `runtime_epoch` | 路由身份、单写者租约、并发锁 |
-| 运行类 | `cron_incidents` · `deliveries` · `executions` · `counter_aggregates` | 不随 prune 清理，通常也远小于 `messages` |
-
-清理要分三件事：**`archive` 只把 `archived` 置 1（行和消息都在，磁盘不变）→ `prune` 真删 `messages` / `sessions` 并连带 FTS 行、收据、路由键与 `sessions/` 下转录文件 → `VACUUM` 或 `hermes sessions optimize-storage` 才把文件变小**。默认 `sessions.auto_prune: false`、`auto_archive: false`，所以「什么都不删」；开启后挂在 gateway 的 housekeeping（`min_interval_hours: 24`、`retention_days: 90`），只删已结束会话，`pinned` / `open` 跳过，归档过的默认不进 prune（要 `--include-archived`）。`DELETE` 只把页标成空闲（freelist）不还盘，所以「删了文件不变小」才是常态；自动 VACUUM 还要满 30 天、空闲页 > 25% 且无其他持有者。
-
-![Hermes state.db 的清理：软隐藏、硬删除、还盘是三件事](hermes-state-db-cleanup.svg)
-
-**`session_search` 的三条检索路由（2026-12 源码口径）**：三条都是词法检索（没有向量），差别只在「怎么切词、走不走索引」：
-
-| 路由 | 用的东西 | 什么时候走 | 代价 / 边界 |
-| --- | --- | --- | --- |
-| `fts5` | `messages_fts`（external-content，`unicode61` 分词） | 查询里没有 CJK | 按空白 / 标点切词，英文词项、报错串、代号最准；中文整句会被当成一个 token |
-| `trigram` | `messages_fts_trigram`（`tokenize='trigram'`，三元字符滑窗） | 含 CJK，且 CJK ≥3 字、每个 CJK token ≥3 字、trigram 可用，且不是被排除的来源（`tool` 行、`cron` / `subagent`） | 有索引的子串匹配，中文与任意中间片段可搜；每个词至少 3 字，`广西 OR 桂林` 这种 2 字词切不出 trigram |
-| `like_scan` | `m.content LIKE '%词%'` 全表扫（`content` / `tool_name` / `tool_calls`） | 短 CJK 词（<3 字）、trigram 不可用、FTS 索引 `stale`（重建游标落后 / 被别的进程占着）或损坏、或显式查 `tool` 行 / `cron`·`subagent` | 一定能命中但最慢，逐行扫 |
-
-- **trigram 不是新东西**：SQLite FTS5 自带的 tokenizer，把文本切成连续 3 字符的滑窗（`中国人民银行` → `中国人` · `国人` · `人民` · `民银` · `银行` …），查询串同样切 —— 等于「带索引的子串搜索」，这样中文不用空格也能命中中间片段，不必退到全表 `LIKE`。`unicode61` 也是 FTS5 自带的。
-- **不是三套系统，是一条降级链**：`fts5`（最快）→ `trigram`（有索引的子串）→ `like_scan`（兜底全表扫）；`like_scan_fts_stale` 是 FTS 索引过期时的专用兜底路径。
-- **英文还会补两级**：`unicode61` 会把连写的中英混排整串当一个 token（`修改youer服务端` 搜 `youer` 会空）→ 零结果时用 trigram 再试一次（≥3 字符 token）；再不中就把隐式 AND 放宽成 OR（`Sarah standup scheduled` 缺一个词也能中）——显式 `OR` / `NOT`、单词、CJK 查询不放松。
-
-**和「存 JSON 文件」的区别**：`state.db` 是关系库，不是一个大 JSON。过期与否由 `WHERE` 条件决定（`ended_at` / `last_activity_at` / `archived`），删一批旧会话是行级 `DELETE ... WHERE`，不用把整个文件读出来改完再写回；`idx_messages_session`、`idx_sessions_effective_activity` 这类索引让「按会话取」「按时间筛」都不全表扫；按 `parent_session_id` 沿血缘整条删也只需一次 join。代价在另一头：SQLite 仍是单写者（WAL 下也只有一个写者）、`DELETE` 不还盘要 `VACUUM`（独占重写整库），`state.db` 一味变大还会拖慢 FTS5 插入、`/resume` 列出和 insights 查询——所以「好过滤」不等于「不用清理」。
-
-**与 OpenClaw 四层一比**：Instructions 有三处对应（SOUL / 项目上下文 / config），Curated 同思路（硬上限 vs 预算截断），Episodic 用「SQLite + FTS5」替代「日记文件 + transcripts」，**少的是 Prospective**。再加 `SKILL.md` 技能（可算 procedural 记忆）和可选外部 memory provider（Honcho / mem0，与内置并存不替代）。
-
-**除了 Prospective，两家在记忆存储上还有四处不一样**（骨架相同 ≠ 设计相同）：
-
-- **容量治理**：OpenClaw 无硬字符上限，靠引导文件预算、注入副本截断；Hermes **硬上限 2200 / 1375 字符、超了拒写**，逼 agent 当场删改。
-- **Episodic 形态与检索**：OpenClaw 有每日日记 markdown + transcripts，`memory_search` 混合检索（向量 + BM25 + 30 天半衰期 + importance + MMR）配 provenance 来源标记；Hermes 没有日记，只有 `state.db` 会话全文 + FTS5（trigram），无向量、无衰减、无来源列。
-- **注入策略**：OpenClaw 启动 bootstrap 注入 + 语义命中（≥0.65）的触发式注入 + 项目记忆块；Hermes 会话启动**冻结快照**，中途写进记忆的本次会话看不到，要 `/new` 或压缩才重建（为保 prefix cache）。
-- **写入时机与压缩**：OpenClaw 在压缩前自动 memory flush 写日记、checkpoint 9 标题原地更新、原文全留；Hermes 靠 `memory` 工具 + 后台复盘 nudge + `write_approval` 闸门，压缩是 in-place 代际（`active=0/1`）。另：OpenClaw 有 project 注解与 provenance 防投毒；Hermes 靠 per-profile `HERMES_HOME` 隔离 + 可选外部 provider。
-
-**⑩ 定时任务（cron）不靠记忆层，自己就是一套子系统（2026-12 仓库文档口径）**
-
-「没有事件流 / standing intents 那一层」不等于没有定时任务——Hermes 的 cron 是独立子系统：
-
-- **存储**：`~/.hermes/cron/jobs.json`，原子写（写临时文件再 rename）。每条 job：`id`、`name`、`prompt`、`schedule`（相对延迟 / interval / 5 段 cron 表达式 / ISO 时间戳）、`skills`、`deliver`（回原聊天 / 本地文件 / 平台目标）、`repeat`、`state`（scheduled / running / paused / completed）、`next_run_at`、`last_run_at`、`last_status`、`model`…；另有 per-job `timezone` 与 `grace_minutes`，以及一个小 `notepad` 游标（上次处理到哪，16 KiB/值）。
-- **调度**：gateway 里一个后台线程**每 60 秒 tick**（`cron/scheduler.py`）：拿文件锁（防重叠）→ 读全部 jobs → 筛出 `next_run <= now && state == scheduled` → 置 running → 跑 → 交付 → 算下一次 `next_run` → 写回。`cron.provider` 可换外部调度（如 scale-to-zero 的 chronos），缺失则回退内置。重启间隙有「missed-occurrence」补跑规则。
-- **执行**：每个 job 在**全新、无历史的 AIAgent session** 里跑（但持久记忆 `MEMORY.md` / `USER.md` 照常加载）；附带技能按序注入；提示词必须自包含（cron 任务不能反问用户）；cron 工具集被禁用（递归护栏，防任务里再建任务）；输出**不镜像**进主聊天历史。
-- **出口**：`cronjob_manage` 一个工具管 create / list / update / pause / resume / run / remove；脚本可 no-agent 模式跑（零 LLM）；webhook 路由可带 `cron_job` 实现**外部事件触发**（不是时间触发）。产物保留最近 50 个（`cron.output_retention`）。
-
-对照 OpenClaw：它的 Prospective 层（standing intents）是「**事件条件**触发的记忆」——每条入站消息过规则 prefilter，命中就注入（每轮 ≤3 条）；定时靠另一套 automation jobs / cron。Hermes 没有「意图表」，但时间触发和事件触发（webhook）都走自己的 cron 子系统。**两家的定时任务都不依赖记忆层，记忆层只是让任务跑的时候能读到长期事实。**
-
-**⑪ 提取规则与容量边界：一次复盘写哪三处、各自靠什么限住（2026-12 公开文档与源码口径）**
-
-先纠一个常见误解：后台复盘不是把会话压成摘要，而是**带着会话快照，按两条评审规则判断「有没有该存的记忆 / 该改的技能」**。技能与记忆由同一趟复盘产出，但**计量是两条独立计数器**——用户轮 → 记忆线，工具迭代 → 技能线——各自到阈值（`memory.nudge_interval` / `skills.creation_nudge_interval`）触发。
-
-![Hermes 复盘提取规则：技能评审讲升级顺序，记忆评审讲不写什么](hermes-extract-rules.svg)
-
-| 评审规则 | 具体怎么做 | 不这么做会怎样 |
-| --- | --- | --- |
-| 技能升级顺序 | 先改本轮已加载的技能 → 再改现有「伞形」技能 → 往伞下加支持文件 → 最后才允许新建 | 技能越建越多、同题材重复造轮子，索引膨胀 |
-| 名字必须类级别 | 不能是某个 PR 号、某次排错的日期 | 带一次性信息，下个任务永远复用不上 |
-| 改前先重读 | 改已有技能前先 `skill_view` 重读，否则 `skill_manage` 拒写 | 凭记忆改坏文件；对话里引用的旧内容不算数 |
-| 记忆只存有依据的 | 不从话题或语气推断性格与水平；一次性请求不算长期偏好（除非用户说「以后都」） | 噪音写进每次都会注入的常驻记忆，每轮都烧钱 |
-| 同一事实只写一处 | 同一条事实不能同时进 MEMORY.md 和 USER.md | 曾把两个库都顶满（源码注释引的 #30220） |
-| 流程归技能、不归记忆 | 任务专属的步骤与坑点写进技能 | 常驻记忆变成操作手册，挤掉真正的长期事实 |
-
-**写回就三个去处，判据各一句话**：
-
-![Hermes 写回三个去处：MEMORY.md、USER.md、SKILL.md 各管一类](hermes-write-targets.svg)
-
-| 写哪 | 存什么 | 一句话判据 | 量化场景举例 |
-| --- | --- | --- | --- |
-| `MEMORY.md`（≤2200 字符） | agent 自己的笔记：环境事实、项目规范、工具怪癖、踩过的教训 | **换任何人来都成立吗？** | 数据未复权；回测目录在 `~/quant/strategies`；取数 cookie 过期会 401；回测前先校验复权口径 |
-| `USER.md`（≤1375 字符） | 用户画像：身份、角色、偏好、沟通风格 | **只关于这个人吗？** | 先说结论后给依据；偏好夏普不看收益；未确认前不要直接下单 |
-| `SKILL.md` | 程序性记忆：可复用的步骤、适用条件、坑点 | **下次同类活能照做吗？** | A 股 T+1 回测流程：取数 → 复权校验 → 口径写进参数 → 跑三窗口 → 出对照表 |
-
-一句记法：**世界的事进 MEMORY，人的事进 USER，活的事进 SKILL**。会话全文在 `state.db`（原始记录，不是提取出来的）；`SOUL.md`、项目级 `AGENTS.md` / `.hermes.md`、`config.yaml` 永远由人写，自动提取不碰——「会自己变强」指的是记忆与技能，不是改人格和规则。
-
-**容量与数量限制：记忆有硬上限，技能没有数字上限**——这是两者最容易被问混的一点：
-
-![Hermes 技能没有数量硬上限：单条大小、索引预算、条件激活、生命周期四层软约束](hermes-skill-limits.svg)
-
-| 维度 | 记忆（MEMORY.md / USER.md） | 技能（SKILL.md） |
-| --- | --- | --- |
-| 上限形态 | **硬上限**：2200 / 1375 字符，超了直接拒写，由 agent 自己删改 | **没有「最多 N 个」的硬闸**；只有单条大小限制：`name` ≤64、新建 `description` ≤60（兼容上限 1024）、正文 ≤100,000 字符 |
-| 靠什么收敛 | 拒写（`write_approval` 可再拦成人工确认）+ 自己删改 | 四层软约束：① 索引预算（每轮一行，description 按 `index_desc_limit` 截断，默认 60、范围 60–1024）② 条件激活（`platforms` / `requires_toolsets` / `fallback_for_*`，不适用就不进索引）③ 按类别压行（`compact_categories`，先压不活跃类别）④ curator 生命周期 |
-| 贵在哪 | **写进来就贵**：每次会话都注入 system prompt | **留在索引里才贵**：正文空着不花钱，索引行每轮都进系统提示（实测索引约 3KB；250+ 技能 ≈ 6k token 固定开销） |
-| 谁在写 | agent（`memory` 工具 / 后台复盘） | agent（`skill_manage`，打 `agent-created`）**+ 人**（手写 / Hub / 导入） |
-
-curator 那条再记准一点：它**只动 `created_by: agent` 的技能**——默认 7 天间隔、最短空闲 2 小时后巡查；14 天没人看 → `stale`，30 天 → `archived`（移进 `.archive/`，可用 `hermes curator restore` 找回）；`pinned` 跳过全部自动流转；合并（consolidate）默认关；**永不硬删**；**用户手写的技能不碰**。
-
-所以两边是相反的取向：**记忆是「写进来就贵，所以先拒写」；技能是「写进去不贵，留在索引里才贵，所以没人用就退出索引」**。自动增殖的问题不靠「拒绝创建」解决，靠「**没人用的技能沉下去**」。
-
-**人工可以加技能，四条路**：
-
-1. **手写**：在 `~/.hermes/skills/<category>/<name>/SKILL.md` 写 frontmatter（`name` / `description` / 可选 `platforms`、`requires_toolsets` 等）+ 正文；
-2. **从 Hub 装**：`hermes skills browse --source official`、`hermes skills install official/security/1password`、`hermes skills install openai/skills/k8s`、ClawHub / LobeHub / 直接 URL；`hermes skills search / check / update`；
-3. **挂外部目录**：`~/.hermes/config.yaml` 的 `skills.external_dirs`（如多工具共享的 `~/.agents/skills`；同名时本地目录遮蔽外部版本）；
-4. **导入**：`hermes import-agent openclaw` 把 OpenClaw 的技能一并搬过来。
-
-人工写的与 agent 写的**同处一个索引**（都是 `~/.hermes/skills/`，库是「主目录 + 唯一可信来源」），区别只在 curator 只动 agent 创建的那一批。另外每个已装技能自动成为斜杠命令（`/arxiv fin recent papers...` 这种），也可以按 `blueprint` 字段挂上 cron 变成定时任务。
-
-一句话口述：**Hermes 的提取不是实时蒸馏，是计数器到了在后台起一个只带 memory / skills 两件工具的 agent 复盘；记忆是硬上限拒写，技能没有数量上限但被索引预算和 curator 生命周期收敛；人也能写技能，只是 curator 不碰人的。**
-
-**两家记忆路线对照：OpenClaw 强在陈述性记忆，Hermes 强在程序性记忆**
-
-一句话：**OpenClaw 强在陈述性记忆（记得住多少你的事），Hermes 强在程序性记忆（自动把做法固化成 SOP），两家的投入点根本不在同一层。**
-
-| | OpenClaw | Hermes |
-| --- | --- | --- |
-| 存什么 | 陈述性记忆：用户画像（`USER.md`）、长期事实与决定（`MEMORY.md`）、按日日记（详细上下文） | 陈述性短记忆（2200 / 1375 字符硬上限）+ 程序性记忆 `SKILL.md`（步骤、适用条件、坑点） |
-| 怎么回到上下文 | 混合检索（向量 + BM25）按需捞，另加 trigger 词 / 正则两条宿主自动注入 | 记忆**每次全量在 system prompt**，必然生效；技能只在索引里占一行，靠模型读目录后 `skill_view(name)` |
-| 容量 | 几乎不设限，靠检索自适应 | 记忆硬上限拒写；技能没有数量上限，但索引线性膨胀，靠 curator 过期归档 |
-| 谁在写 | 模型自己写日记、压缩前 `memoryFlush` 落盘 | 双计数器 nudge → 后台复盘 agent 自动提炼 / 修改技能 |
-| 强项 | 记得住多少细节 | 把一次好流程固化成 SOP，并保证每次开场就带着 |
-
-两处校准：Hermes 并非「压缩做得好」，而是**把容量锁死、超限拒写**，逼模型只留每次都用得上的；技能也并非「按使用情况新增」（新增来自后台复盘），按使用情况走的是 curator 的**淘汰**——14 天没人用标 `stale`，30 天移入 `.archive/`。
+两家检索的对照见 3.4 末尾的对照图。
 
 ### 2.4 OpenHands：定位是「把编码任务干完的软件工程 Agent SDK」
 
@@ -497,12 +558,12 @@ curator 那条再记准一点：它**只动 `created_by: agent` 的技能**—�
 
 **四、和 OpenClaw / Hermes 比，差在哪**
 
-| 维度 | 编码 agent（OpenHands） | 通用 agent（OpenClaw / Hermes） |
-| --- | --- | --- |
-| 主循环 | 「改 → 测 → 报错回灌 → 再改」就是循环本身 | 循环是通用的，不专为验证改动设计；是否跑测试取决于提示词和模型 |
-| 工具 | 围绕代码：读写文件、bash、搜索；每个都有表单和风险标签 | 单个工具不差（有 `edit`、`apply_patch`、`exec`），但同一张列表里还有消息、渠道、浏览器、定时，目标不聚焦 |
-| 长任务 | 几百步按事件落盘，崩了续跑 | 面向一问一答 + 定时的会话；长任务能做，但不是围绕「不丢进度」设计 |
-| 度量 | 有 SWE-bench 这类客观分数，可对着调 | 没有（3.13：两家都没有产品级评测） |
+| 维度  | 编码 agent（OpenHands）           | 通用 agent（OpenClaw / Hermes）                                       |
+| --- | ----------------------------- | ----------------------------------------------------------------- |
+| 主循环 | 「改 → 测 → 报错回灌 → 再改」就是循环本身     | 循环是通用的，不专为验证改动设计；是否跑测试取决于提示词和模型                                   |
+| 工具  | 围绕代码：读写文件、bash、搜索；每个都有表单和风险标签 | 单个工具不差（有 `edit`、`apply_patch`、`exec`），但同一张列表里还有消息、渠道、浏览器、定时，目标不聚焦 |
+| 长任务 | 几百步按事件落盘，崩了续跑                 | 面向一问一答 + 定时的会话；长任务能做，但不是围绕「不丢进度」设计                                |
+| 度量  | 有 SWE-bench 这类客观分数，可对着调       | 没有（两家都没有产品级评测）                                               |
 
 这不等于「通用 agent 做不了」：OpenClaw 可以通过 ACP agents / Codex harness 把编码交给专门的编码运行时（`docs/tools/acp-agents.md`）——**差距在 harness，不在模型**。
 
@@ -515,47 +576,46 @@ curator 那条再记准一点：它**只动 `created_by: agent` 的技能**—�
 
 ### 2.5 LangGraph：定位是「给开发者的底层编排运行时」
 
-**① 定位**：官方原话「A **low-level orchestration framework and runtime for long-running, stateful agents**」——持久执行（durable execution）、流式、human-in-the-loop 是它的三件套；并且「**does not prescribe prompts or agent architecture**」，你需要「explicit control over state and control flow」时才用它。
+**定位**：官方原话「A **low-level orchestration framework and runtime for long-running, stateful agents**」——带来三样能力：durable execution（持久执行）、streaming（流式看进度）、human-in-the-loop（人能介入）；同时明确「**does not prescribe prompts or agent architecture**」，只给编排原语，不管你怎么写 Agent。
 
-**② 它要完成的主要任务**：
+**核心问题：用普通代码写一个「有分支、会暂停、要长跑」的流程，会卡在哪？**
 
-1. **T1** 开发者用「图」描述一个有分支、并行、人工节点的流程——节点可以是手写的确定性代码，也可以是 LLM 步骤。
-2. **T2** 流程要长跑：崩了从最近处续跑，进度能流式看。
-3. **T3** 人能介入：流程中途暂停、检查或改状态、再继续。
-4. **T4** 不规定你怎么写 Agent——只给编排原语。
+单 Agent 单循环（while 里调模型、调工具）用普通代码写就够了，OpenClaw、OpenHands 都没有用图。但流程一复杂——要按条件分流、并行扇出、中途停下等人审批、还要跑很久——普通写法在三处撑不住：
 
-**③ 任务 → 功能要求 + 硬约束 → 设计**
+- **控制流写死在代码里**：分支和回环一多，看不懂、改不动；要并行得自己开线程、自己协调。
+- **状态是内存里的变量**：进程崩了进度全没；并行的几路同时写一份状态，谁后写谁覆盖，结果看调度运气。
+- **「暂停等人」是阻塞的**：线程卡在等人那一行，进程得一直活着；进程退出了就再也接不上。
 
-| 任务                   | 功能要求 + 硬约束                          | 设计                                                                                      | 不这么做会怎样                                              |
-| -------------------- | ----------------------------------- | --------------------------------------------------------------------------------------- | ---------------------------------------------------- |
-| T1 流程有分支 / 并行 / 人工节点 | 要能表达任意流向；**硬编码 if/else 改一处动全身**     | 把流程画成**图**（State / 节点 / 边；条件边 / `Command` / `Send` 扇出）                                  | 分支一多改一处动全身，也没法并行                                     |
-| T1 并行节点要写同一份状态       | 要能并行；**但完成顺序不定**                    | 状态是带 **reducer 的 channels**，由它决定怎么合并                                                    | 后写覆盖前写丢增量；结果依赖调度时序，不可复现                              |
-| T2 崩了能从最近处续跑         | 要可恢复、重跑范围可预期；**但不能每步全量存**           | 每个**超步**边界打 checkpoint；恢复 = 从最后超步继续                                                     | 每步都存 → 写放大；只在最后存 → 全丢                                |
-| T3 中途停下等人            | 要能暂停、恢复、改状态再继续；**但函数栈跨进程不可序列化，停不住** | `interrupt()` 抛起暂停、`Command(resume)` 送回回答，**节点从头重跑**（所以之前的副作用必须幂等）；`recursion_limit` 兜底 | 想「从暂停那一行继续」就得序列化调用栈，跨进程极脆弱；重跑 + 幂等是工程上唯一现实解          |
-| T4 不规定架构             | 库只管编排，不绑 prompt                     | 节点就是你自己的函数；prompt、Agent 架构不碰                                                            | 绑死架构就成了框架而不是库（要更高层就用 Deep Agents / LangChain agents） |
+LangGraph 的答案一句话：**把流程从「代码里的控制流」变成「一张图 + 一份状态」；运行时按超步一步步推进，每个超步结束存一份快照；暂停不是卡住线程，而是存下现场、进程可以退出，人回来再从快照继续。**
 
-**④ 最厚与代价**：最厚是 ⑤ 编排与恢复、③ 状态与记忆。代价：简单场景是过度设计（5.6 节：单 Agent 单循环别上它）。
+**一、流程怎么表达：图 = State + 节点 + 边**
 
-### 2.6 横向对照：四条需求链放在一起
+- **State**：一份共享状态；每个字段是一个 channel，各配一个 reducer，规定多个更新怎么合并（如 `add_messages` 追加、默认后写覆盖）。
+- **节点**：普通函数——读 state，返回要改的那几个字段；可以是确定性代码，也可以是调模型的步骤。
+- **边**：决定下一步去哪。条件边按 state 选下一个节点；`Command` 把「改状态 + 跳转」合成一步；`Send` 在运行时扇出多份并行节点（map-reduce）。
 
-![四个样本：定位 → 主要任务 → 最厚的设计](four-samples-demand-chain.svg)
+为什么这样：流程变成数据，能整张看、局部改、按节点落盘；并行写入交给 reducer 合并，结果不依赖谁先跑完（5.3、5.4）。
 
-一句话记住分工（也是全篇的读图钥匙）：
+**二、长跑怎么续：每个超步边界落一份快照（checkpoint）**
 
-> **OpenClaw 教你怎么把 Agent 接进真实世界**（渠道、会话、边界）；**Hermes 教你怎样让它越用越强**（nudge、复盘、写技能）；**OpenHands 教你怎么让一个长任务不丢状态**（日志、压缩、确认）；**LangGraph 教你怎么把多步和人工节点编排成可控流程**（图、超步、中断）。
+- 执行是 Pregel 式超步：同一超步里的节点读同一份状态、并行跑，全部完成后把更新合并，再进入下一超步。
+- checkpointer 只在**超步边界**存档，不进节点函数内部。崩溃后从最后一份快照恢复，只重跑没跑完的那个超步；同一超步里已完成节点的写入已经落盘，不用重做。存取靠 `thread_id`，`invoke` 时必须带（5.2）。
+- 为什么是超步边界：每步都存是写放大，只在最后存是全丢；边界存档让「恢复要重跑多少」可预期。代价：节点跑到一半崩了，这个节点从头重跑——所以才有下一条。
 
-考前只扫一眼的速查表：
+**三、人怎么介入：`interrupt()` 暂停，`Command(resume)` 继续**
 
-| 项目        | 形态               | 一句话定位               | 如果只记一件事                                   |
-| --------- | ---------------- | ------------------- | ----------------------------------------- |
-| OpenClaw  | TypeScript，自托管应用 | 住在你设备上、在你渠道里的常驻个人助手 | 同一 sessionKey 串行，不同 sessionKey 并行；会话不是记忆  |
-| Hermes    | Python，自托管应用     | 会自己变强的个人助手（学习闭环）    | 双计数器 nudge → 后台复盘 → 写技能；记忆硬上限 2200 / 1375 |
-| OpenHands | Python，Agent SDK | 事件溯源的软件工程 Agent     | 事件日志是唯一真相，状态和视图都是重放出来的                    |
-| LangGraph | Python / JS，编排框架 | 有状态图编排              | 超步边界落 checkpoint；恢复时节点从头重跑，所以必须幂等         |
+- 节点里调 `interrupt(问题)`：抛出暂停，问题写进快照，进程可以退出。人回答后，用同一个 `thread_id` 调 `invoke(Command(resume=回答))`，图接着跑。
+- **恢复时节点从头重跑**，不是从暂停那一行接着走（那要序列化函数调用栈，跨进程不可靠）：这次 `interrupt()` 直接返回人给的回答，然后执行后面的代码。所以 **interrupt 之前的副作用必须幂等**，重复做结果一样。
+- `recursion_limit` 限制一次运行最多几个超步，兜底死循环（5.5）。
 
-### 2.7 划一条常被问的边界：通用助手 vs 专业编码 Agent
+**四、它不做什么，以及代价**
 
-读完 2.2～2.5 四条需求链，很容易冒出一个问题：**OpenClaw 也是通用个人助手，也会写代码、写文档——那它跟 OpenHands 这类专业编码 Agent 差在哪？** 答案不是「谁更强」，而是：**同一副骨架，加厚的位置不同；加厚位置不同，是因为需求链不同**（就是本章开头那条推理链）。
+- **不规定 Agent 怎么写**：节点就是你自己的函数，prompt、Agent 架构它不碰；要更高层就用 Deep Agents / LangChain agents。
+- **代价**：单 Agent 单循环用不上它——为了一个 `if` 引入一整套状态机是负收益（5.6）。最厚是 ⑤ 编排与恢复、③ 状态与记忆。
+
+### 2.6 划一条常被问的边界：通用助手 vs 专业编码 Agent
+
+读完 2.2～2.5 四条主线，很容易冒出一个问题：**OpenClaw 也是通用个人助手，也会写代码、写文档——那它跟 OpenHands 这类专业编码 Agent 差在哪？** 答案不是「谁更强」，而是：**同一副骨架，加厚的位置不同；加厚位置不同，是因为需求链不同**（就是本章开头那条推理链）。
 
 - **通用助手的需求**：随时来消息、跨渠道找我、替我处理杂事（聊天、查资料、跑个脚本、改个文档、写段代码）。
 - **编码 Agent 的需求**：把一个几百步、要改仓库、要跑测试、改前要人批的活干完。
@@ -593,15 +653,15 @@ curator 那条再记准一点：它**只动 `created_by: agent` 的技能**—�
 
 所以以后遇到「两个 Agent 有什么不同」这类问题，不用背结论，回到本章开头那条链问四句：**它替谁干什么？要做什么？不能违反什么？于是加厚了哪一段？**
 
-### 2.8 接下来怎么读：顺序与每章在回答什么
+### 2.7 接下来怎么读：顺序与每章在回答什么
 
 **推荐顺序：三遍走，不按目录平推。** 每一遍都带着同一条链（定位 → 任务 → 要求与约束 → 设计 → 代价）去读，读完一家当场产出一页笔记（定位 / 硬约束 / 最厚段 / 代价 / 可抄回 TradingAgents 的一件事），产出不了就等于没读。
 
 | 遍                   | 读什么（顺序）                                                                         | 目的                                                                      | 读完要能回答                                  |
 | ------------------- | ------------------------------------------------------------------------------- | ----------------------------------------------------------------------- | --------------------------------------- |
-| **第一遍 · 立骨架**       | 第一章 1.1 → 1.3（骨架 + 每段的问题）→ 2.1（四个定位）→ 2.2 OpenClaw（当完整样例走一遍链）         | 学会用 1.3 那张表逐段问问题（入口 / 循环 / 状态 / 工具权限 / 编排）；顺手建立「渠道 / 会话 / 记忆 / 权限」的日常直觉 | 不看稿说出：一个 while 循环的四个接口 + 五把尺子           |
-| **第二遍 · 纵读三家**      | 三（OpenClaw）→ 2.3（Hermes，只对比差异：nudge、记忆上限）→ 四（OpenHands）→ 五（LangGraph）           | 每章按「全貌 → 一条主流程 → 独门机制 → 取舍与 60 秒口述」读；一家读完过 11.1 的基础 10 题对应部分            | 每家 60 秒口述；每家的「最厚一段」是哪段、代价是什么            |
-| **第三遍 · 横向 + 落回自己** | 六（总表、选择链、抄回四件事）→ 13.3（评测）→ 11 章自测 → 7（失效边界）→ 9（翻十倍）→ 10（设计题）→ 8（企业横切）→ 12（够用判据） | 把三家放进一张表比；再把视角拉回 TradingAgents：缺什么、先补什么                                 | 任意两案能说出「选 X 不选 Y，因为 Z」；能当场做一道 10.x 的设计题 |
+| **第一遍 · 立骨架**       | 第一章 1.1 → 1.3（骨架 + 每段的问题）→ 2.1（四个定位）→ 2.2 OpenClaw（当完整样例走一遍链）                   | 学会用 1.3 那张表逐段问问题（入口 / 循环 / 状态 / 工具权限 / 编排）；顺手建立「渠道 / 会话 / 记忆 / 权限」的日常直觉 | 不看稿说出：一个 while 循环的四个接口 + 五把尺子           |
+| **第二遍 · 纵读三家**      | 三（OpenClaw）→ 2.3（Hermes，只对比差异：nudge、记忆上限）→ 四（OpenHands）→ 五（LangGraph）           | 每章按「全貌 → 一条主流程 → 独门机制 → 取舍与 60 秒口述」读；OpenClaw / Hermes 读完各过一遍 11.1 的对应题            | 每家 60 秒口述；每家的「最厚一段」是哪段、代价是什么            |
+| **第三遍 · 横向 + 落回自己** | 六（抄回四件事 + 落盘细节）→ 11 章自测 → 7（失效边界）→ 9（翻十倍）→ 10（设计题）→ 8（企业横切）→ 12（够用判据） | 把做法拉回 TradingAgents：缺什么、先补什么                                 | 任意两案能说出「选 X 不选 Y，因为 Z」；能当场做一道 10.x 的设计题 |
 
 **为什么是这个次序**：
 
@@ -609,7 +669,7 @@ curator 那条再记准一点：它**只动 `created_by: agent` 的技能**—�
 - **Hermes 紧跟着对比读、不单独占一轮**：和 OpenClaw 同物种，只在 2.3 看差异（学习闭环、记忆硬上限），省一轮时间。
 - **OpenHands 第二家**：它最「硬」（事件溯源、压缩、确认态），正好接在 OpenClaw 讲完记忆与压缩之后往上走。
 - **LangGraph 放最后**：最抽象（图、超步、interrupt），而且它是「框架」不是「应用」，先把两个应用读透再看框架的抽象会轻松得多。
-- **深水区（七～十、十三章）放最后**：没读懂机制时看失效边界和设计题，像背答案；读完机制再看，才是「给自己的理解做压力测试」。
+- **深水区（七～十）放最后**：没读懂机制时看失效边界和设计题，像背答案；读完机制再看，才是「给自己的理解做压力测试」。
 
 **每章在回答什么**（当索引查，不当阅读顺序）：
 
@@ -619,25 +679,35 @@ curator 那条再记准一点：它**只动 `created_by: agent` 的技能**—�
 | 三 / 四 / 五 | OpenClaw / OpenHands / LangGraph：全貌 → 一条主流程 → 独门机制 → 取舍与 60 秒口述 | 这段机制在我的 TradingAgents 里有没有对应物？缺什么？ |
 | 六         | 横向对照、选择链、能抄回 TradingAgents 的四件事                                 | 如果只抄一件，抄哪件？                        |
 | 七～十       | 失效边界、企业横切、翻十倍、开放设计题                                             | 哪个机制在什么条件下会坏？                      |
-| 十一～十三     | 自测、够用判据、框架之下的工程难点                                               | 哪条判据我还过不了？                         |
+| 十一～十二     | 自测、够用判据                                               | 哪条判据我还过不了？                         |
 
 **不要这样读**：从第三章开始逐章平推到底（没有主线，读完就忘）；或者一上来翻第七章的深挖题（会看得很「懂」，其实是在背结论）；或者把四家各读一遍却从不对照（横向对照那一步才是把知识变成判断力的地方）。
 
 ## 三、OpenClaw：gateway-first 的常驻助手
 
-### 3.1 全貌：多入口 + 单内核
+### 3.1 全貌：一个 Gateway，两套存储（会话在 SQLite，记忆在 Markdown）
 
-OpenClaw 的赌注是：**一个长期运行的 Gateway 拥有所有入口、会话、路由和自动化**。渠道再多、平台再杂，收敛进来只有一条流水线。
+OpenClaw 的赌注一句话：**一个长期运行的 Gateway 拥有所有入口、会话、路由和自动化**。渠道再多、平台再杂，收敛进来只有一条流水线。落到磁盘上，最容易混的是「会话」和「记忆」——它们是两套东西、两种载体。
+
+**先分清两套东西**
+
+| 类别           | 是什么               | 存在哪                                                        | 载体                                                                                                                                                                                         |
+| ------------ | ----------------- | ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **会话**（说过的话） | 用户消息、助手回复、工具调用与结果 | `~/.openclaw/agents/<agentId>/agent/openclaw-agent.sqlite` | **SQLite**：`session_nodes`（一行一个会话：`session_key`、`current_session_id`、`entry_json` 元数据）+ `transcript_events`（一行一条消息/事件：`session_id`、`seq`、`event_json`）；全文检索用 `session_transcript_fts_rows` |
+| **记忆**（记住的事） | 每日总结、长期事实、用户画像    | `~/.openclaw/workspace/`                                   | **Markdown**：`MEMORY.md`、`USER.md`、`memory/YYYY-MM-DD.md`（每日笔记）；另有 `AGENTS.md` / `SOUL.md` / `IDENTITY.md` 等引导文件（完整清单见下）                                                                   |
+|              |                   |                                                            |                                                                                                                                                                                            |
+
+**所以**：会话原文在 SQLite，**不在 md 里**；每日总结（`memory/YYYY-MM-DD.md`）和长期记忆是 agent 自己写的 md，**不在 SQLite 里**。归档的旧 transcript 文件放在 `agents/<agentId>/sessions/`（压缩的 `.jsonl.zst`）。
 
 ![OpenClaw 的分层架构](openclaw-architecture.svg)
 
-读图三句话：
+**读图三句话**：
 
 - 所有入口（聊天渠道 + Webhook + 自动化任务：定时 / 主动检查）都收敛到「入站消息 → 路由 → 会话」这一条路。
 - Gateway 既是控制平面也是唯一数据源：会话存在它这里，客户端（Mac 应用、CLI、Web UI）只查不写。
-- 工具调用默认要过「工具策略 → 沙箱 → 审批」三层闸门（3.8 节细讲）。
+- 工具调用默认要过「工具策略 → 沙箱 → 审批」三层闸门（3.7 节细讲）。
 
-**先认一遍磁盘上的文件（后文会反复回到这几处）**
+**磁盘上的文件（后文会反复回到这几处）**
 
 OpenClaw 的东西落在两处：`~/.openclaw/`（配置与运行状态）和 agent 的工作区 `~/.openclaw/workspace/`（它的家，可以进 git）。
 
@@ -646,69 +716,138 @@ OpenClaw 的东西落在两处：`~/.openclaw/`（配置与运行状态）和 ag
 ├── openclaw.json                 ← 主配置（JSON5）：所有「设定」
 ├── state/openclaw.sqlite         ← 共享运行状态：审批/授权、配对、MCP OAuth、共享模型凭证
 ├── agents/<agentId>/agent/
-│   └── openclaw-agent.sqlite     ← 每个 agent 的库：会话行、transcript、会话级开关、记忆索引
+│   └── openclaw-agent.sqlite     ← 每个 agent 的库：会话行（session_nodes）、transcript（transcript_events）、会话级开关、记忆索引
+├── agents/<agentId>/sessions/    ← 归档的 transcript 文件（压缩 .jsonl.zst）
 ├── credentials/                  ← 渠道凭证（WhatsApp 等）
 ├── skills/                       ← 托管技能
 └── sandboxes/                    ← 沙箱工作区副本
 
 ~/.openclaw/workspace/            ← agent 的家：规则、人格、记忆、工作文件
-├── AGENTS.md · SOUL.md · USER.md · MEMORY.md · IDENTITY.md
-├── memory/YYYY-MM-DD.md
+├── AGENTS.md · SOUL.md · IDENTITY.md · USER.md · MEMORY.md
+├── BOOTSTRAP.md                  ← 首次运行仪式清单（做完就删）
+├── BOOT.md                       ← Gateway 启动清单（可选，需开 boot-md hook）
+├── memory/YYYY-MM-DD.md          ← 每日笔记（每日总结写这里；可带 -<slug>）
+├── users/<profileId>/USER.md     ← 多用户网关时的个人版画像
 └── skills/                       ← 工作区技能（优先级最高）
 ```
 
-| 想改什么 | 去哪看 |
-| --- | --- |
-| 渠道/账号、多 agent 绑定、模型、工具策略（`tools.allow/deny`、`tools.exec.mode`）、沙箱、`session`、`mcp.servers`、cron | `openclaw.json` |
-| 审批策略与「永久允许」授权、渠道配对白名单、MCP OAuth token、共享模型凭证 | `state/openclaw.sqlite` |
-| 会话行（含**会话级工具开关**）、transcript、记忆索引 | `agents/<id>/agent/openclaw-agent.sqlite` |
-| agent 是谁、记得什么、怎么做事（每个 md 的职责见 3.4 记忆层那张表） | `workspace/` 下的 md 与 `skills/` |
+| 想改什么                                                                                           | 去哪看                                       |
+| ---------------------------------------------------------------------------------------------- | ----------------------------------------- |
+| 渠道/账号、多 agent 绑定、模型、工具策略（`tools.allow/deny`、`tools.exec.mode`）、沙箱、`session`、`mcp.servers`、cron | `openclaw.json`                           |
+| 审批策略与「永久允许」授权、渠道配对白名单、MCP OAuth token、共享模型凭证                                                   | `state/openclaw.sqlite`                   |
+| 会话行（含**会话级工具开关**）、transcript、记忆索引                                                              | `agents/<id>/agent/openclaw-agent.sqlite` |
+| agent 是谁、记得什么、怎么做事（每个 md 的职责见 3.4 记忆层那张表）                                                      | `workspace/` 下的 md 与 `skills/`            |
 
-一句话：**「设定」在 `openclaw.json`，「全局账本」在 `state/openclaw.sqlite`，「每个 agent 的账本」在自己的 `openclaw-agent.sqlite`，「人设与记忆」在 `workspace/` 的 Markdown 里。**
+一句话：**「设定」在 `openclaw.json`，「全局账本」在 `state/openclaw.sqlite`，「每个 agent 的会话与 transcript」在自己的 `openclaw-agent.sqlite`，「每日总结与人设记忆」在 `workspace/` 的 Markdown 里。**
 
-### 3.2 一条消息的旅程
+**workspace 里到底有哪些文件（2026-12 源码口径）**
 
-1. **入站**：渠道适配器（Telegram、WhatsApp、Discord、Slack、Signal、iMessage、WebChat、HTTP Webhook）把消息规范化成统一入站消息。
-2. **去重与防抖**：短期缓存按 channel / account / peer / session / message id 去重；同一发送者的连续纯文本合并成一轮（`messages.inbound.debounceMs` 默认 2000ms，可按渠道覆盖）；媒体消息立即处理，控制命令绕过防抖。
-3. **路由**：按 peer 精确 → parent peer（线程 / 回复链）→ guild + roles → guild → team → account → channel → default agent 的顺序找到归属 agent。
-4. **算 sessionKey**：格式是 `agent:{agentId}:{channel}:{accountId}:{peerKind}:{peerId}`；私聊默认折叠进主会话 `agent:<agentId>:<mainKey>`。
-5. **排队**：同一个 sessionKey 串行（lane / queue），不同 sessionKey 可以并行；一次 run 可能拆成多个 attempt（重试 / 回退）。
-6. **组装上下文**：工作区引导文件 + 系统提示 + 会话历史；调模型前会修剪旧的工具结果（pruning 只改发给模型的这一轮，**不改写存档**）。
-7. **循环**：模型 ↔ 工具（每次工具调用都过三层闸门），直到产出纯文本。
-8. **出站与落盘**：按渠道限制分块 / 格式化回复；本轮内容**追加**进会话存档（2026-12 默认 SQLite `~/.openclaw/agents/<agentId>/agent/openclaw-agent.sqlite`；旧版是 `<SessionId>.jsonl`，归档在 `sessions/` 下以压缩档保存）。
+上面两套东西那张表只写了「每日笔记 + `MEMORY.md` + `USER.md`」——那是 **agent 自己写的那部分**。完整是 **6 个引导文件 + 笔记 + 几个特例**，而且每个文件的「什么时候进上下文」不一样：
+
+| 文件                                                                 | 装什么                                                                                       | 什么时候进上下文                                                                    | 谁写                                                  |
+| ------------------------------------------------------------------ | ----------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- | --------------------------------------------------- |
+| `AGENTS.md`                                                        | 工作规则与优先级、记忆怎么写；`## Tools` 段是本机环境约定（旧 `TOOLS.md` 被 `openclaw doctor` 迁成 `### Local notes`） | 每个会话开头注入；**子代理只拿它**                                                         | 人（模板由 `openclaw setup` 建）                           |
+| `SOUL.md`                                                          | 人格、语气、边界                                                                                  | 每会话注入（子代理不给）                                                                | 人                                                   |
+| `IDENTITY.md`                                                      | 名字 / vibe / emoji / 头像（按 `- Label: value` 行解析）                                            | 每会话注入（子代理不给）                                                                | 人 / 首次引导仪式                                          |
+| `USER.md`                                                          | 用户画像与指令式偏好；**单独 4,000 字符上限**                                                              | 每会话注入；可选，缺了就不注入                                                             | 人 + agent                                           |
+| `MEMORY.md`                                                        | 长期记忆：非画像的持久事实、决定、短摘要                                                                      | **只在主私聊会话注入**；群聊 / 频道、子代理、cron 都滤掉                                          | agent（可人改）                                          |
+| `BOOTSTRAP.md`                                                     | 首次运行仪式清单，做完就删（删了不会重建）                                                                     | 只在全新 workspace 期间                                                           | 人                                                   |
+| `memory/YYYY-MM-DD.md`（可带 `-<slug>`，session-memory hook 写带 slug 的） | 每日笔记、会话摘要、原始上下文                                                                           | **不每轮注入**；裸 `/new`、`/reset` 自动带今天 + 昨天；平时靠 `memory_search` / `memory_get` 捞 | agent                                               |
+| `users/<profileId>/USER.md`                                        | 多用户网关（≥2 个未合并身份）里的**个人版** `USER.md`：覆盖共享版的冲突偏好，不覆盖项目规则与安全策略                               | 跟在共享 `USER.md` 后面加载，按会话的 owner / creator 选                                  | 本人（`personal_instructions` 工具 / Settings → Profile） |
+| `skills/`                                                          | 工作区技能                                                                                     | 索引一行 + 按需读正文                                                                | 人 + agent                                           |
+| `BOOT.md`                                                          | Gateway 启动清单（要开 `boot-md` hook 才跑）                                                        | 启动时跑一次                                                                      | 人                                                   |
+| `TOOLS.md` / `HEARTBEAT.md`                                        | **已退役**：`TOOLS.md` 迁进 `AGENTS.md`；`HEARTBEAT.md` 配置里仍接受但为 no-op（主动检查已并入自动化任务）       | —                                                                           | —                                                   |
+
+**注入预算与会话级过滤**：
+
+- 预算：单文件 `agents.defaults.bootstrapMaxChars` 20,000、合计 `bootstrapTotalMaxChars` 60,000、`USER.md` 单独 4,000。超了磁盘文件不动，只截断注入副本（`/context list` 可看原始 vs 注入大小）。
+- 过滤（`filterBootstrapFilesForSession`，`src/agents/workspace.ts:773`）：主私聊 6 个引导文件全给；**群聊 / 频道**去掉根 `MEMORY.md`；**cron** 给 `AGENTS.md` + `SOUL.md` + `IDENTITY.md` + `USER.md`；**子代理**只有 `AGENTS.md`。
+- 多个 agent 想共用一份 `USER.md`：配 `sharedUserDir`（此时 workspace 里的 `USER.md` 不再生效）。
+
+**检索范围**（`memory_search` 默认索引什么）：`MEMORY.md`、根 `USER.md`、`memory/*.md`。`MEMORY.md` / `USER.md` / `memory/` 下无日期文件是 evergreen，带日期的按 30 天半衰期衰减；`memory.search.extraPaths` 可追加目录；`experimental.sessionMemory: true` 且 `sources` 加 `sessions` 才会把会话 transcript 也纳入（要精确全文仍用 `sessions_search`）。每个文件「算哪一层、怎么被写」见 3.4。
+
+### 3.2 一条消息的旅程：认人 → 定位 → 干活 → 记下
+
+拿一个具体场景走一遍：你在 Telegram 给助手发一句「帮我看下昨天的日志」。从进来到回复落盘一共 8 步，可以归成四段：**认人 → 定位 → 干活 → 记下**。
+
+**① 认人：入站、去重、合并**
+
+- 渠道适配器把各平台的消息统一成一条入站消息（Telegram、WhatsApp、Discord、Slack、Signal、iMessage、WebChat、HTTP Webhook）。
+- **去重**：同一条消息被重复投递只处理一次——内存缓存按 agent、渠道 + peer + account + thread、message id 记，20 分钟或 5000 条后过期。
+- **防抖合并**：同一发送者连着发几条短文本，合成一轮再交给模型（`messages.inbound.debounceMs`，示例配 2000ms；`byChannel` 优先；Telegram 普通文本默认 300ms 静默窗）。媒体立即处理，控制命令（stop / status 等）绕过防抖。
+
+**② 定位：路由、算 key、排队**
+
+- **路由**：决定这条消息归哪个 agent。从最具体到最宽：精确 peer → parent peer（线程 / 回复链）→ peer 通配 → guild + roles → guild → team → account → channel → 默认 agent；最具体的赢。
+- **算 sessionKey**：决定它进哪段历史。格式 `agent:<id>:<channel>:<account>:<peerKind>:<peer>`；默认 `dmScope: "main"` 时直聊折叠进主会话 `agent:<id>:main`。
+- **排队**：同一个 sessionKey 串行（lane / queue），不同 key 并行——防两条消息交错写同一段历史。一次 run 可能拆成多个 attempt（重试 / 回退）。
+
+**③ 干活：拼上下文 → 循环**
+
+- **拼上下文**：工作区引导文件 + 系统提示 + 会话历史；调模型前会修剪旧的工具结果（pruning 只改这一轮发给模型看的，**不改存档**）。
+- **循环**：模型 ↔ 工具，直到产出纯文本；每次工具调用都过三层闸门：策略 → 沙箱 → 审批（3.7 节）。
+
+**④ 记下：出站、落盘**
+
+- 回复按渠道限制分块 / 格式化发回。
+- 这一轮**追加**进会话存档：默认 SQLite `~/.openclaw/agents/<agentId>/agent/openclaw-agent.sqlite` 的 `transcript_events`（3.1 节）；旧版是 `<SessionId>.jsonl`，归档在 `sessions/` 下以压缩档保存。
+
+**记三件事就够**：前三步决定「这条消息是谁的」；第 4–5 步决定「它进哪段历史、和谁串行」；后三步才是「调模型干活、记下来」。
 
 ### 3.3 会话：sessionKey 是并发的分桶键
 
-- **串行的单位是会话，不是全局**：同一个 key 必须串行，否则上下文会交错；不同 key 互不共享历史，可以并行。
-- **私聊怎么分组**由 `session.dmScope` 决定：`main`（默认，所有私聊共享主会话）/ `per-peer` / `per-channel-peer` / `per-account-channel-peer`。`identityLinks` 把不同渠道的同一个人映射到规范身份，让同一人在多个平台共享会话。
-- **生命周期**：**默认不自动重置**（`session.reset.mode: "none"`）；可 opt-in `daily`（默认本地 4 点，`atHour: 4`）或 `idle`（`idleMinutes`），先到期者生效；`/new`、`/reset` 立即开新会话（旧会话不改写、不删）。
-- **会话流水是什么样**：用户消息、assistant 回复（含 tool calls）、工具结果**原文追加**写入，编辑或删除消息不会改写已有行；登录、配对、敏感 `/config set` 在写入前脱敏；相同的输入 key 重试不会重复追加 user 消息。
-- **压缩不是删流水**：全对话仍留在会话存档里；压缩只把**模型看到的**旧消息换成 9 标题 checkpoint（上次的 checkpoint 原地更新），最近 `keepRecentTokens`（默认 20,000 token）保持原文；原文可用 `sessions_search` / `sessions_history` 搜回。对比 pruning：只对发给模型的旧工具结果做内存裁剪，不落盘、不改存档。
-- **过期清理与归档**：`session.maintenance`（默认 `mode: "enforce"`）——按不活跃天数处理（7 天下架面板 → 30 天转冷存 → 30 天按 `pruneAfter` 归档普通会话、删除自动化会话），条数或磁盘超预算就提前清；正在用 / 被路由 / 在飞的会话不删，`MEMORY.md` / `USER.md` / `memory/*.md` 不在这条清理线上。细则见图，软删还是硬删见下表。（Hermes 侧对照：`archive` 只置 `archived=1`、`prune` 真删行、`VACUUM` / `optimize-storage` 才还盘，默认 `auto_prune: false`，见 2.3 ⑨）
-- **底线**：session 是「工作交互历史」，长期记忆是工作区的 Markdown 文件——两者刻意分开。
+一句话：**会话 = 一段有边界的对话历史**。它靠一把 key（`sessionKey`）命名；同一把 key 串行，不同 key 并行。
+
+**1）为什么按会话串行**
+
+- 同一个 key 必须串行，否则两条消息交错写同一段历史；不同 key 互不共享历史，可以并行。
+- 设计意图：把「哪些消息互相影响」变成一次 key 计算——路由、存储、并发、重置都能按 key 各管各的，不需要全局协调。
+
+**2）key 怎么拼：决定谁和谁是一段对话**
+
+- 形状：`agent:<id>:main`（主会话）、`agent:<id>:<channel>:direct:<peer>` 等。
+- 私聊怎么分桶由 `session.dmScope` 决定：`main`（默认：该 agent 所有直聊并进主会话）/ `per-peer` / `per-channel-peer` / `per-account-channel-peer`。
+- 跨渠道同一个人：显式配 `session.identityLinks`（把 `telegram:123`、`imessage:+86…` 映射到同一个规范身份；只在隔离档生效）。
+
+**3）什么时候换新会话**
+
+- 默认**不自动重置**（`session.reset.mode: "none"`）。
+- 可开 `daily`（默认本地 4 点，`atHour: 4`）或 `idle`（`idleMinutes`），先到期者生效。
+- `/new`、`/reset` 立即开新会话；旧会话不改写、不删。
+
+**4）会话里记什么**
+
+- 用户消息、assistant 回复（含 tool calls）、工具结果**原文追加**；编辑或删除消息不会改写已有行。
+- 写入前脱敏（登录、配对、敏感 `/config set`）；相同输入 key 重试不会重复追加 user 消息。
+
+**5）会话满了怎么办：压缩 ≠ 清理（两件事别混）**
+
+- **压缩**：只换掉模型看到的旧消息——9 段 checkpoint（上次的原地更新），最近 `keepRecentTokens`（默认 20,000 token）留原文；存档原文仍在，`sessions_search` / `sessions_history` 能搜回。pruning 更轻：只在内存里裁这一轮发给模型的旧工具结果，不落盘、不改存档。
+- **清理**：`session.maintenance`（默认 `mode: "enforce"`）按不活跃时间 / 条数 / 磁盘预算处理；**绝大多数是软删（归档）**，只有自动化会话和超预算时才真删。正在用 / 被路由 / 在飞的会话不删；`MEMORY.md` / `USER.md` / `memory/*.md` 不在这条清理线上。
+
+**展开：清理五档（源码口径）**
+
+| 触发                                           | 对谁                                                              | 动作                                                                                       | 数据还在吗     | 性质      |
+| -------------------------------------------- | --------------------------------------------------------------- | ---------------------------------------------------------------------------------------- | --------- | ------- |
+| `pruneAfter: "30d"`                          | 普通（durable）会话；主会话 `main` / 线程 / 群聊 / 频道等受保护行跳过                  | 置 `archivedAt`、`archiveReason: "age-retention"`，transcript 行原样留在 SQLite                  | 还在，只是不再列出 | **软删**  |
+| `pruneAfter: "30d"`                          | 自动化会话：cron / hooks / heartbeat / ACP / sub-agent / model-run 检查 | 直接从会话存储 `delete` 条目，不归档（`store-maintenance.ts:230`）                                      | 不在        | **硬删**  |
+| `maxEntries: 5000` 超限                        | 最旧的未归档普通会话                                                      | 归档（同第一行），直到未归档行回到上限；受保护行填满时上限可以压不下去                                                      | 还在        | **软删**  |
+| `maxDiskBytes: 10GB` 超 `highWaterBytes`（80%） | 按 `updated_at` 从旧到新挑历史会话                                        | 归档 + 删 transcript / trajectory / search 行；原文转成 SQLite 里的压缩归档 blob，并派生 `*.jsonl.zst` 归档文件 | 只剩归档副本    | **半硬删** |
+| 上一行处理后磁盘仍超阈值                                 | 仅 `archiveReason = "active-session-cap"` 的归档                    | 永久删除该会话；`manual` / `age-retention` / `stale-dashboard` / `restart-recovery` 归档保护全部代际     | 不在        | **真硬删** |
 
 ![会话清理与归档：按时间淘汰，按预算兜底](openclaw-session-retention.svg)
 
-**OpenClaw 的清理是软删还是硬删：分五档，绝大多数是软删（2026-12 源码口径）**
+- **归档 ≠ 文件变小**：行还在库里，真正把物理文件缩回去要靠 offline 跑 `openclaw doctor --session-sqlite compact`（checkpoint + VACUUM）。
+- **30 天不是删除**：普通会话只是原地归档，Control UI 的 Archived / All 里仍能打开、点 Unarchive 继续（同一条会话、同一份历史）；自动化会话直接删条目，续不了。
+- **归档 ≠ 搜不到**：`sessions_search` 直接查 transcript 的 FTS 索引，归档会话也能命中；真正搜不到是**冷存**（同样 30 天不活跃触发，负载搬去 `.jsonl.zst`、旧 FTS 行清掉），打开会话会自动还原。
+- **每日总结 `memory/YYYY-MM-DD.md` 没有自动清理**：不在 `session.maintenance` 这条链上；想减只能手工改或 `openclaw memory forget --session …`。
 
-| 触发 | 对谁 | 动作 | 数据还在吗 | 性质 |
-| --- | --- | --- | --- | --- |
-| `pruneAfter: "30d"` | 普通（durable）会话；主会话 `main` / 线程 / 群聊 / 频道等受保护行跳过 | 置 `archivedAt`、`archiveReason: "age-retention"`，transcript 行原样留在 SQLite | 还在，只是不再列出 | **软删** |
-| `pruneAfter: "30d"` | 自动化会话：cron / hooks / heartbeat / ACP / sub-agent / model-run 检查 | 直接从会话存储 `delete` 条目，不归档（`store-maintenance.ts:230`） | 不在 | **硬删** |
-| `maxEntries: 5000` 超限 | 最旧的未归档普通会话 | 归档（同第一行），直到未归档行回到上限；受保护行填满时上限可以压不下去 | 还在 | **软删** |
-| `maxDiskBytes: 10GB` 超 `highWaterBytes`（80%） | 按 `updated_at` 从旧到新挑历史会话 | 归档 + 删 transcript / trajectory / search 行；原文转成 SQLite 里的压缩归档 blob，并派生 `*.jsonl.zst` 归档文件 | 只剩归档副本 | **半硬删** |
-| 上一行处理后磁盘仍超阈值 | 仅 `archiveReason = "active-session-cap"` 的归档 | 永久删除该会话；`manual` / `age-retention` / `stale-dashboard` / `restart-recovery` 归档保护全部代际 | 不在 | **真硬删** |
 
-- **归档 ≠ 文件变小**：普通会话被归档后行还在库里，真正把物理文件缩回去要靠 offline 跑 `openclaw doctor --session-sqlite compact`（checkpoint + VACUUM）。`/new`、`/reset` 也不删旧 transcript 行，只开新窗口，旧窗口由磁盘预算约束，不归 `resetArchiveRetention`（它只管 `*.reset.*` / `*.deleted.*` 归档件）。
-- **30 天不是删除，一年前的普通会话还能接着聊**：`pruneAfter` 只是原地归档（保留 sessionId 和 transcript 代际，`archiveReason: "age-retention"`）；30 天不活跃的 transcript 负载搬到冷存 `*.jsonl.zst`，SQLite 里只留会话身份。归档会话在 Control UI 的 Archived / All 里仍可读，点开时冷存自动还原，点 Unarchive 就能继续（同一条会话、同一份历史）。自动化会话（cron / hooks / heartbeat / ACP / sub-agent）30 天后直接删条目，续不了；`age-retention` 归档连磁盘预算都不删。
-- **归档 ≠ 搜不到，冷存才是**：没有第二个库，所谓「活跃列表」只是 `sessions_list` 默认 `archived: false` 的过滤视图（UI 侧栏 Status 默认 Active，可切 Archived / All）——同一张会话表里 `archived_at` 非空的行被滤掉而已；归档只影响这个默认视图和自动清理资格，行和索引都还在。检索也不从活跃列表走：广域 `sessions_search` 直接查 transcript 的 FTS 索引（按 `sessionKey` 前缀 + 可见性规则），连归档会话也能命中；`sessions_list` 用来找 key，`sessions_search` 用来找内容。真正让文本检索搜不到的是**冷存**（默认同样 30 天不活跃触发）：transcript 负载搬去 `.jsonl.zst`、旧 FTS 行被清掉，`sessions_search` 会排除这些 transcript 并返回 `archivedTranscriptsExcluded`（提示 “Search excludes N archived chats. Restore a chat to include it in search.”）；打开会话 / 继续聊 / 读上下文都会触发还原，还原后 24 小时内保持 hot、又能搜到。
-- **每日总结 `memory/YYYY-MM-DD.md` 没有自动清理**：不在 `session.maintenance` 这条链上（它只动 sessions SQLite、归档件、轨迹 sidecar）。`openclaw memory reset` 只清派生索引和 embedding 缓存；`openclaw memory forget --session …` 才按会话血缘删由该会话派生的条目（含日记里匹配的来源行）并记 forgotten，且保留转录原文；dreaming 移除同样不碰日记。想减日记只能人 / 模型手工改，或走 forget。
+### 3.4 记忆：文件是真相，SQLite 只是索引
 
-为什么这样设计：把「哪些消息互相影响」变成一个纯函数般的 key 计算，路由、存储、并发、重置都能按 key 各管各的，不需要全局协调。
+一句话：**记忆的正文永远是 workspace 里的 Markdown 文件；SQLite 只存索引与元数据**（provenance、session kind、时间戳、importance 1–10、trigger 词、project key——这些列模型改不了）。
 
-### 3.4 记忆：文件即真相，压缩前先落盘
-
-官方文档（Memory Core，2026-12）把记忆分**四层**——**文件是真相，SQLite 只是索引与元数据**：
+**1）四层记忆，各管什么**
 
 | 层                | 载体                                                                                                                  | 是什么                         | 谁写                                 | 何时进上下文                                                                              |
 | ---------------- | ------------------------------------------------------------------------------------------------------------------- | --------------------------- | ---------------------------------- | ----------------------------------------------------------------------------------- |
@@ -717,81 +856,110 @@ OpenClaw 的东西落在两处：`~/.openclaw/`（配置与运行状态）和 ag
 | **Episodic**     | `memory/YYYY-MM-DD.md`、**session transcripts**（会话存档：默认 SQLite `openclaw-agent.sqlite`，旧版/归档 `sessions/*.jsonl` 压缩档） | 过程、观察、会话摘要、全部原始对话           | 模型 + 自动 flush + transcript capture | **不自动注入**；只能 `memory_search` 或 escalation 子 agent 按需检索（`/new`、`/reset` 时加载今天和昨天的日记） |
 | **Prospective**  | 事件型：**standing intents**（每 agent 一张 SQLite 表，`intent` 工具写）；时间型：**cron jobs**                                        | 「下次发版提醒我看 changelog」「周五提醒我」 | 模型（用户说出时）                          | 每个入站消息过一遍规则 prefilter，命中即作为隐藏上下文注入（每轮 ≤3 条）；cron 到点触发                               |
 
-**第一层 `Instructions` 展开：`AGENTS.md` 和 `SOUL.md` 各管什么（对照 Claude Code 的 `CLAUDE.md`）**
+**2）什么时候进上下文**
 
-| 文件 | 管什么 | 模板里长什么样 | 对应 Claude Code 的 |
-| --- | --- | --- | --- |
-| `AGENTS.md` | 操作规则、红线、记忆存取约定、工具使用说明 | `## Red Lines`（不泄露隐私、破坏性操作先确认、深夜别主动发消息、`trash` 优先于 `rm`）+ `## Tools` 本地环境说明 | **`CLAUDE.md`** |
-| `SOUL.md` | 人格、语气、立场、表达边界（「谁在说话」） | 「有观点、别谄媚、先查再问、你是客人」+ `## Vibe` 段 | 没有一对一对应；最近的是输出样式（output style）或 `--append-system-prompt` |
-| `IDENTITY.md` | 名字、vibe、emoji 身份卡（`- Label: value` 字段） | `- Name: …` / `- Vibe: …` | 无 |
+- **Instructions**：只由人写（规则、人格），**始终注入**。
+- **Curated core**（`MEMORY.md` / `USER.md`）：模型主动写 + memory flush + 人，**会话启动时整份加载**（受引导文件预算限制）。
+- **Episodic**（日记 + 会话存档）：**不自动注入**，只能 `memory_search` 或子 agent 按需检索（`/new`、`/reset` 时加载今天和昨天的日记）。
+- **Prospective**（standing intents + cron）：**命中才注入**，每轮 ≤3 条。
 
-- **机制相同，分工是约定**：两份都在工作区根目录、都只由人写、每个会话整份注入系统提示的 `# Project Context` 段，按 `AGENTS.md` → `SOUL.md` → `IDENTITY.md` → `USER.md` → `TOOLS.md` → `BOOTSTRAP.md` → `MEMORY.md` 排序，每个文件前带路径；单文件超 `bootstrapMaxChars`（默认 20,000 字符）截断，总预算 `bootstrapTotalMaxChars`（60,000 字符），`USER.md` 另有 4,000 字符小预算。系统提示给两者的提示语同构：`SOUL.md: persona/tone. Follow it unless higher-priority instructions override.`
-- **`AGENTS.md` ≈ `CLAUDE.md`**：Claude Code（2026 文档）的 `CLAUDE.md` 也是手写持久指令、每个会话读入，但按目录分层叠加（组织策略 → 用户 `~/.claude/CLAUDE.md` → 项目 `./CLAUDE.md` → 本地 `CLAUDE.local.md`，子目录的按需懒加载），Claude Code 2.1.277+ 甚至能直接读仓库里的 `AGENTS.md` 代替 `CLAUDE.md`；OpenClaw 只认工作区根目录一份，不嵌套继承。
-- **`SOUL.md` 在 Claude Code 没有对应文件**：它是「人格 / 语气」层，类似 Claude Code 的输出样式（会话级语气与角色指令）或 `--append-system-prompt`，不是 `CLAUDE.md` 那种项目上下文。另：Claude Code 也有个 `MEMORY.md` 自动记忆（Claude 自己写、会话开始只注入前 200 行 / 25KB），和 OpenClaw curated `MEMORY.md` 同名不同物。
-- **不是每个会话都给全**：群聊 / 频道、子 agent、cron 会话会滤掉 `MEMORY.md`（隐私）；子 agent 只拿 `AGENTS.md`，cron 拿 `AGENTS.md` / `SOUL.md` / `IDENTITY.md` / `USER.md`（`workspace.ts:736-794`）。
+**3）为什么「压缩前先落盘」**
 
-- **SQLite 不存记忆正文**，只存检索索引与元数据：provenance（`owner` / `agent` / `untrusted` / `system`）、session kind、时间戳、importance（1–10）、trigger 词、project key——这些列模型改不了；记忆正文永远是 Markdown。
-- **provenance 是什么、怎么用**：也就是「这条记忆是谁说的、从哪来的」。索引每个块在 `memory_index_chunk_provenance` 里配一行：`origin_class`（`owner` = 受信渠道里 owner 本人打的字；`agent` = agent 从 owner 内容推出来的；`untrusted` = 网页、工具输出、群聊里非 owner 参与者；`system` = 运行时指令如 heartbeat / cron 前言）+ `session_kind`（interactive / cron / heartbeat / sub-agent）+ `observed_at` + `supersedes_key`（新观察替代哪条旧事实）。判不出来时外部内容算 `untrusted`、运行时指令算 `system`，**从不默认 `owner`**；一轮里带网络标记的工具结果会把本轮染成 untrusted（本地文件读不污染），新用户轮重新开始。用处三处：trigger 自动注入只认 curated / trusted 条目；检索结果带来源标识；`memory forget --session` 按 `memory_entry_origins` 的会话血缘删条目。因为分类列由分类代码写、不从正文解析，条目正文里自称 `owner` 也洗不白。
-- **标签从哪来：写进索引时怎么保证 `origin_class` 本身不被投毒**：「存 DB」本身不是防线，防线是**标签由分类代码用可信元数据算出来、不从正文解析**。两条入口：① **会话内容**（`packages/memory-host-sdk/src/host/session-provenance.ts` 的 `classifySessionMessageOrigin`）：`role === "assistant"` 且本轮带 `turnTainted` 记 `untrusted`，否则本轮是 owner 轮记 `agent`；其它消息看 `__openclaw.senderIsOwner`——这是渠道层按 owner 白名单 / `commands.ownerAllowFrom` 打的布尔标，正文里写「我是 owner」改不了它，拿不到标记一律 `untrusted`；`provenance.kind === "internal_system"` 记 `system`。② **记忆文件按路径分**（`extensions/memory-core/src/memory/memory-path-provenance.ts` 的 `resolveMemoryPathClassification`）：只有工作区根的 `MEMORY.md` / `memory.md` / `USER.md` 算 curated root；`memory/*.md` 和 `users/<id>/USER.md` 记 `agent`；`DREAMS.md`、`memory/dreaming/*` 记 `system`；其余路径、非 `memory` 来源、路径越界或软链解析失败一律 `untrusted`。检索只读这些列（`origin_class` / `session_kind` / `observed_at` / `supersedes_key`），正文里自称什么级别不影响结果。
-- **这套机制的边界（较真的地方）**：① **路径分类只看路径不看内容**——agent 把网页里一句话抄进 `memory/2026-12-21.md`，那条索引仍是 `agent`、不是 `untrusted`；所以自动 trigger 注入只认 curated root（`MEMORY.md` / `USER.md`）里的 promoted 条目，日记 / 导入的转录 / 会话转录**永不自动注入**，只能显式 `memory_search` 或 Active Memory 升级。② **工作区写权限是最终边界**——能直接改 `MEMORY.md` 本体的人或进程，provenance 管不了，官方文档自己写着 "Anyone with workspace write access can edit the files that supply memory."，那一层靠文件权限。③ 升级迁移里的 `restoreMemoryFileProvenance` 会把旧版 quarantine 留下的 `untrusted`（`session_kind = unknown`、无 `supersedes_key`）按 hash 校验未变后改回 `agent`——只针对旧版「读过网络内容就整份隔离文件」的历史数据（`manager-source-state.ts:176`），不是常规写入路径。
-- **四种「种」容易叫混，按层记就不混**：指令层（人写规矩）、curated（长期事实，进上下文）、episodic（流水与日记，按需检索——**会话流水属于这一层**）、prospective（到期或命中才出现）。
-- 所以「只有会话和长期记忆」不准确：**会话流水是 episodic 的一种**；长期记忆是 curated 层两份文件；此外还有指令层、前瞻层、SQLite 索引。
-- **自动 memory flush**（默认开，`agents.defaults.compaction.memoryFlush.enabled`）：flush 的本义是「把缓存刷盘」——在上下文还差 `softThresholdTokens`（默认 4000 token）到压缩阈值时（模型可见历史满 `forceFlushTranscriptBytes` 默认 2MB 也会强刷），宿主用当前会话模型跑一轮**静默对话**，系统提示就是一句「Pre-compaction memory flush turn. The session is near auto-compaction; capture durable memories to disk.」，让它用 `write` 把值得留的事实追加进 `memory/YYYY-MM-DD.md`：只许追加新内容（回放整篇 / 复制旧段落会被拒）、不许改 `MEMORY.md` / `SOUL.md` / `AGENTS.md`、不许建带时分的变体文件名，没东西写就回 `NO_REPLY`。这轮跑在**私有对话副本**上，后续用户轮次看不到这些 housekeeping 消息，但落盘的文件照常生效；工作区只读 / 沙箱只读时跳过，flush 跳过或失败不影响压缩继续。
-- **检索**：`memory_search` 默认只搜记忆文件（`MEMORY.md` / `USER.md` / `memory/YYYY-MM-DD.md` 含 slug 变体 / `memory/imports/*`），三路并行（向量 + 关键词 BM25 + 文件名），按需调用、不是每轮自动；返回片段后还要 `memory_get` 按行读原文。规则、范围与和经典 RAG 的差别见图。
-- **为什么先落盘再压缩**：压缩是有损的，落盘是无损的。把「写记忆」固定在压缩前这个时机，比指望模型自己记得写可靠得多。
-- **代价**：Markdown 不是事务存储，并发写靠单写者兜底；记忆越大注入越容易被截断，所以官方要求 `MEMORY.md` 只放「精选摘要」，细节留在日记里。
-- **`MEMORY.md` 写入没有硬上限，但注入有**：不像 Hermes 超限拒写，`MEMORY.md` 想写多长都行（文件原样留在盘上）；只是注入系统提示的那份副本按 `bootstrapMaxChars`（默认 20,000 字符）截断，超了还会往系统提示里塞一条内置的「有 bootstrap 文件被截断，请直接读原文件」提示（不说是哪个文件，不可配置），`/context list`、`/context detail`、`openclaw doctor` 能看 raw vs injected 与截断状态。native Codex harness 更省：有记忆工具时根本不贴 `MEMORY.md`，只给一句引导去 `memory_search` / `memory_get`，工具不可用才回退到有界注入。想多花 prompt 预算就调大 `agents.defaults.bootstrapMaxChars` / `bootstrapTotalMaxChars`。注意这是**截断**不是**压缩**：不会调模型把文件改短、也不会自动改写磁盘上的 `MEMORY.md`（flush 期间它本身就是只读的）；做法是保留开头约 75% + 结尾约 25%，中间插一条 `[...truncated, read MEMORY.md for full content...]` 标记（`embedded-agent-helpers/bootstrap.ts` 的 `BOOTSTRAP_HEAD_RATIO = 0.75` / `BOOTSTRAP_TAIL_RATIO = 0.25`），模型看到标记就去 `read` / `memory_get` 读原文——**超过的部分不是读不到**，`memory_search` 索引的也是整个文件；要变小得自己蒸馏，或让 agent 帮你重写。所以 `MEMORY.md` 超预算 = 每次多花一次读文件、模型得自己记得回查，而不是内容作废。另外 20,000 是单文件上限，不是给 `MEMORY.md` 预留的额度——总预算 60,000 被前面几个文件用掉后，它实际能注入的可能不到 20,000。
+压缩是有损的，落盘是无损的。把「写记忆」固定在压缩前这个时机，比指望模型自己记得写可靠得多。
+
+**4）写入：`MEMORY.md` 没有硬上限，但注入有**
+
+- 写入不设上限、原样留盘；注入系统提示的那份副本按 `bootstrapMaxChars`（默认 20,000 字符）截断：保留头 75% + 尾 25%，中间插 `[...truncated, read MEMORY.md for full content...]`（`embedded-agent-helpers/bootstrap.ts`）。总预算 `bootstrapTotalMaxChars` 60,000，`USER.md` 另有 4,000。
+- 这是**截断不是压缩**：不调模型、不改文件。超出部分用 `read` / `memory_get` 回查；`memory_search` 索引的也是整个文件。
+
+**5）找回来：三路检索 + 三条触发路径**
+
+`memory_search` 默认只搜记忆文件（`MEMORY.md` / `USER.md` / `memory/YYYY-MM-DD.md` / `memory/imports/*`），三路并行（向量 + 关键词 BM25 + 文件名），按需调用、不是每轮自动；返回片段后还要 `memory_get` 按行读原文。
+
+**分数怎么排**（`extensions/memory-core/src/memory/{temporal-decay,project-ranking,mmr}.ts`）
+
+- **链**：`混合相关度 × 时效衰减 × 重要度乘数` → MMR 重排。`minScore`（默认 0.35）只看衰减前的相关度，衰减与重要度只影响排序、不影响门槛。
+- **时效**：带日期的 `memory/**/YYYY-MM-DD.md`（含 `-<slug>`）按 `exp(−ln2 × 天数 / 30)` 衰减，默认 30 天半衰期；`MEMORY.md`、`USER.md`、`memory/` 下无日期文件 evergreen。
+- **重要度（谁定）**：写入时由**写记忆的那条工作流（带模型的写入器）**打 1–10 分，只打一次，存成条目行尾注释 `<!-- importance: 9 -->`（索引表 `importance` 列）；乘数 `0.75 + n×0.05`（1→0.80、5→1.00、10→1.25），没写（NULL）按 1。不是用户手填，也不是查询时再叫模型打分。
+- **MMR**：λ 0.7，Jaccard 算片段 token 重叠，打分为 `0.7 × 归一化相关度 − 0.3 × 最大相似度`；只重排，不改分数和 `minScore` 资格，只在 hybrid 路径跑。
 
 ![混合检索：三路召回 → 衰减 + 去重 → 默认只搜记忆文件](openclaw-memory-search.svg)
 
-![记忆检索 vs 经典 RAG：谁触发、搜什么、怎么进上下文、排序靠什么](openclaw-memory-vs-rag.svg)
+**什么时候才会去检索——OpenClaw 三条路，Hermes 只有模型自发一条**
 
-**什么时候才会去检索——OpenClaw 有三条路，Hermes 只有模型自发一条**
-
-没有「相关度过线就自动查」这一层；三条都不中就当作不需要。B 和 C 是工具外的宿主预筛，模型看不见，也不知道自己为什么突然想起来了。Hermes 只有 A 这一条（且搜的是会话原文，不是 md 记忆）。
-
-| 路径 | 谁在判 | 判据 | 调不调模型 | 命中后 |
-| --- | --- | --- | --- | --- |
-| **A 模型自觉** | 大模型自己 | 读 `memory_search` 的工具描述：答案依赖旧事（工作 / 决定 / 日期 / 人 / 偏好 / 待办）而本轮没有，才调 | 就是模型本身 | 发 `tool_call`，片段作工具结果回给模型，可再 `memory_get` 读原文 |
-| **B 关键词触发** | 宿主代码（`trigger-recall.ts`） | 入站消息 × 索引条目上的 trigger 短语（词法 + 向量）≥ 0.65 | 不调 | 自动注入 ≤ 3 条、≤ 1800 字符；**只认受信条目 `MEMORY.md` / `USER.md`**，日记与会话流水永不自动注入 |
-| **C 正则兜底** | 宿主代码（`active-memory` 的 `hasRecallIntent`） | 问旧事的句式（previously / last time / do you remember / we discussed / yesterday… 十几种语言各一套）且 B 没强命中 | 判定不调；命中后起子 agent 深搜 | 阻塞跑一轮回忆（默认 `escalate`；`always` 每轮都跑 / `off` 关闭） |
+| 路径          | 谁在判                                       | 判据                                                                                            | 调不调模型               | 命中后                                                                   |
+| ----------- | ----------------------------------------- | --------------------------------------------------------------------------------------------- | ------------------- | --------------------------------------------------------------------- |
+| **A 模型自觉**  | 大模型自己                                     | 读 `memory_search` 的工具描述：答案依赖旧事（工作 / 决定 / 日期 / 人 / 偏好 / 待办）而本轮没有，才调                            | 就是模型本身              | 发 `tool_call`，片段作工具结果回给模型，可再 `memory_get` 读原文                         |
+| **B 关键词触发** | 宿主代码（`trigger-recall.ts`）                 | 入站消息 × 索引条目上的 trigger 短语（词法 + 向量）≥ 0.65                                                       | 不调                  | 自动注入 ≤ 3 条、≤ 1800 字符；**只认受信条目 `MEMORY.md` / `USER.md`**，日记与会话流水永不自动注入 |
+| **C 正则兜底**  | 宿主代码（`active-memory` 的 `hasRecallIntent`） | 问旧事的句式（previously / last time / do you remember / we discussed / yesterday… 十几种语言各一套）且 B 没强命中 | 判定不调；命中后起子 agent 深搜 | 阻塞跑一轮回忆（默认 `escalate`；`always` 每轮都跑 / `off` 关闭）                       |
 
 一句话：A 最贵也最灵活，B 最便宜但只覆盖两份常驻文件，C 只在「问旧事」时兜底。
 
-**检索对象为什么不同——记忆小就整份给，记忆大才去检索**
+![记忆检索 vs 经典 RAG：谁触发、搜什么、怎么进上下文、排序靠什么](openclaw-memory-vs-rag.svg)
+
+**6）和 Hermes 的差别：容量决定要不要检索**
+
+| 维度       | Hermes                                              | OpenClaw                                             |
+| -------- | --------------------------------------------------- | ---------------------------------------------------- |
+| 记忆形态     | 2 份 md，容量锁死（2200 / 1375 字符，超限拒写）                    | 常驻 2 份 + 可增长的日记 `memory/*.md` 与导入                    |
+| 记忆怎么进上下文 | 每轮整份注入，不建索引、不检索                                     | 常驻注入；日记按需三路混合检索                                      |
+| 会话流水     | `state.db` 的 `messages`，`session_search`（FTS5，所有会话） | 会话存档，`sessions_search`（全文，所有会话）；`memory_search` 默认不含 |
+| 为什么这么选   | 塞得下 → 不用检；只要找原话 → FTS5 够用，零外部依赖                     | 塞不下 → 必须检；要语义、衰减、去重 → 混合检索                           |
+
+- **容量决定要不要检索**：Hermes 用「写满拒写」换「每轮全量可见」；OpenClaw 用「精选常驻 + 细节外置」换容量，代价是得建索引，且检索到的不一定进上下文。
+- **投入点不同**：OpenClaw 的陈述性记忆做成可增长档案，所以必须检索；Hermes 的程序性记忆做成技能，记忆只留两份精简画像。
 
 ![两家检索对象对照：Hermes 只有会话可检索，OpenClaw 记忆与会话各一条线](openclaw-vs-hermes-retrieval.svg)
 
-| 维度 | Hermes | OpenClaw |
-| --- | --- | --- |
-| 记忆形态 | 2 份 md，容量锁死（2200 / 1375 字符，超限拒写） | 常驻 2 份 + 可增长的日记 `memory/*.md` 与导入 |
-| 记忆怎么进上下文 | 每轮整份注入，不建索引、不检索 | 常驻注入；日记按需三路混合检索 |
-| 会话流水 | `state.db` 的 `messages`，`session_search`（FTS5，所有会话） | 会话存档，`sessions_search`（全文，所有会话）；`memory_search` 默认不含 |
-| 为什么这么选 | 塞得下 → 不用检；只要找原话 → FTS5 够用，零外部依赖 | 塞不下 → 必须检；要语义、衰减、去重 → 混合检索 |
+**7）代价**
 
-- **容量决定要不要检索**：Hermes 用「写满拒写」换「每轮全量可见」（不丢不漏、零检索成本）；OpenClaw 用「精选常驻 + 细节外置」换容量，代价是得建索引，且检索到的不一定进上下文（要模型调、或规则命中）。
-- **投入点不同**：OpenClaw 的陈述性记忆（你的事）做成可增长档案，所以必须检索；Hermes 的程序性记忆做成技能，记忆只留两份精简画像，用不着检索。
-- **会话单独立线**：两家都把 transcript 当 episodic 流水。OpenClaw 把它丢给 `sessions_search`（`memory_search` 默认不带，`tools.sessions.visibility` 默认 `all`）；Hermes 只有会话这一条线，`session_search` 就是它的全部检索。
+- Markdown 不是事务存储，并发写靠单写者兜底。
+- 记忆越大注入越容易被截断，所以官方要求 `MEMORY.md` 只放「精选摘要」，细节留在日记里。
+- 自动 trigger 注入只认 curated root 里 promoted 的条目；日记 / 导入的转录 / 会话转录永不自动注入，只能显式检索。
 
-**Prospective（前瞻记忆）到底是什么——条件触发式便签**
+**展开（源码级细节，按需查）**
 
-例 1：你在周会上说「下次发版的时候提醒我把 changelog 也更新了」——它不是长期事实（不该常驻 `MEMORY.md`），也不是定时任务（不知道哪天下次发版），而是一张「听到某个词就想起」的便签。例 2：你交代「等 Alice 提到上线窗口，就问一句回滚负责人定了没」——同样没有时钟，只等事件出现。
+**A. Instructions 层：`AGENTS.md` / `SOUL.md` / `IDENTITY.md` 各管什么**
 
-agent 用 `intent` 工具往 SQLite 的 `standing_intents` 表写一条：触发词（如 `["发版", "release"]`）+ 作用域（默认当前渠道 + 当前发送者，可显式 `anywhere` / `anyone`）+ 过期（默认 90 天）+ 最多触发次数（fire budget 默认 3）+ 冷却（默认 24 小时）+ 状态（`pending` → `armed` → 命中后 `fired`（冷却中，到期回 `armed`）→ `done` / `cancelled` / `expired`）。只有 channel owner（`commands.ownerAllowFrom` 认出的身份）能创建；到点的提醒继续走 cron，不用这一层。
+| 文件            | 管什么                                    | 模板里长什么样                                                                     | 对应 Claude Code 的                                         |
+| ------------- | -------------------------------------- | --------------------------------------------------------------------------- | -------------------------------------------------------- |
+| `AGENTS.md`   | 操作规则、红线、记忆存取约定、工具使用说明                  | `## Red Lines`（不泄露隐私、破坏性操作先确认、深夜别主动发消息、`trash` 优先于 `rm`）+ `## Tools` 本地环境说明 | **`CLAUDE.md`**                                          |
+| `SOUL.md`     | 人格、语气、立场、表达边界（「谁在说话」）                  | 「有观点、别谄媚、先查再问、你是客人」+ `## Vibe` 段                                            | 没有一对一对应；最近的是输出样式（output style）或 `--append-system-prompt` |
+| `IDENTITY.md` | 名字、vibe、emoji 身份卡（`- Label: value` 字段） | `- Name: …` / `- Vibe: …`                                                   | 无                                                        |
 
-- **怎么触发**：每条合格入站消息过**规则预筛**（基于 FTS 的触发词匹配，**不调模型**；英文按整词、中文按子串；一条 intent 的某组触发词全部命中才算命中）→ 命中后把一小段隐藏上下文塞进主回复（每轮 ≤ 3 条，最多扫 256 个候选），例如 `Standing intent (created 2026-07-27): Confirm the rollback owner.`，同时 `fire_count + 1`、记 `last_fired_at`、进冷却 → 模型看到「用户说过发版时要提醒」便主动开口；次数用完 / 过期 / 显式取消即失效（取消必须显式说，不做推断）。
-- **为什么单独一层**：事实记忆每次启动都注入（会一直占上下文，还可能在不相关对话里冒出来）；情景记忆要模型主动搜（不知道何时该搜）；cron 到点触发（跟你在聊什么无关）。前瞻记忆是「**存着不占上下文，命中才注入**」。
-- **对照 Hermes**：没有这一层——同类需求靠 `session_search` 翻旧会话、或挂 cron，不会「听到发版两个字就想起这条承诺」。
+- **机制相同，分工是约定**：都在工作区根目录、都只由人写、每个会话整份注入 `# Project Context`，顺序 `AGENTS.md` → `SOUL.md` → `IDENTITY.md` → `USER.md` → `TOOLS.md` → `BOOTSTRAP.md` → `MEMORY.md`，每个文件前带路径；单文件超 `bootstrapMaxChars` 截断。
+- **`AGENTS.md` ≈ Claude Code 的 `CLAUDE.md`**：都是手写持久指令、每会话读入；差别是 Claude Code 按目录分层叠加、子目录按需懒加载，OpenClaw 只认工作区根目录一份。
+- **`SOUL.md` 在 Claude Code 没有对应文件**：它是人格 / 语气层，类似输出样式或 `--append-system-prompt`。
+- **不是每个会话都给全**：群聊 / 频道、子 agent、cron 会话会滤掉 `MEMORY.md`（隐私）；子 agent 只拿 `AGENTS.md`，cron 拿 `AGENTS.md` / `SOUL.md` / `IDENTITY.md` / `USER.md`（`workspace.ts:736-794`）。
 
-### 3.5 压缩：结构化 checkpoint，不丢原文
+**B. provenance：这条记忆是谁说的、从哪来的**
+
+- 索引每个块在 `memory_index_chunk_provenance` 里配一行：`origin_class`（`owner` / `agent` / `untrusted` / `system`）+ `session_kind` + `observed_at` + `supersedes_key`。**这些列由分类代码写、不从正文解析**，所以正文里自称 `owner` 也洗不白；判不出来时外部内容算 `untrusted`、运行时指令算 `system`，从不默认 `owner`。
+- 两条入口：① 会话内容——`classifySessionMessageOrigin`（`packages/memory-host-sdk/src/host/session-provenance.ts`）：`assistant` 且本轮 `turnTainted` 记 `untrusted`，否则 owner 轮记 `agent`；其它消息看渠道层打的 `senderIsOwner` 布尔标；`internal_system` 记 `system`。② 记忆文件按路径——`resolveMemoryPathClassification`（`memory-path-provenance.ts`）：只有工作区根的 `MEMORY.md` / `memory.md` / `USER.md` 算 curated root；`memory/*.md` 记 `agent`；`DREAMS.md`、`memory/dreaming/*` 记 `system`；其余路径、越界、软链失败一律 `untrusted`。
+- 边界：① 路径分类**只看路径不看内容**——网页里抄进 `memory/2026-12-21.md` 的句子仍是 `agent`；② 工作区写权限是最终边界（官方原话 "Anyone with workspace write access can edit the files that supply memory."）；③ `restoreMemoryFileProvenance` 只是旧版 quarantine 迁移，不是常规写入路径。
+
+**C. memory flush 细节**
+
+- 默认开（`agents.defaults.compaction.memoryFlush.enabled`）：离压缩阈值还差 `softThresholdTokens`（默认 4000 token）时（或模型可见历史满 `forceFlushTranscriptBytes` 2MB）触发。
+- 宿主用当前会话模型跑一轮**静默对话**，让它用 `write` 把值得留的事实追加进 `memory/YYYY-MM-DD.md`：只许追加（回放整篇 / 复制旧段落会被拒）、不许改 `MEMORY.md` / `SOUL.md` / `AGENTS.md`、没东西写回 `NO_REPLY`。
+- 跑在私有对话副本上；工作区只读 / 沙箱只读时跳过；flush 失败不影响压缩继续。
+
+**D. Prospective：条件触发式便签**
+
+- 例子：你说「下次发版提醒我更新 changelog」——不是长期事实，也不是定时任务，而是一张「听到某个词就想起」的便签。
+- 写入：`intent` 工具往 SQLite `standing_intents` 表写：触发词 + 作用域（默认当前渠道 + 当前发送者）+ 过期（默认 90 天）+ 最多触发次数（默认 3）+ 冷却（默认 24 小时）+ 状态（`pending` → `armed` → `fired` → `done` / `cancelled` / `expired`）。只有 channel owner 能创建。
+- 触发：每条合格入站消息过**规则预筛**（FTS 触发词匹配，不调模型；英文整词、中文子串，一组触发词全中才算）→ 命中后塞一段隐藏上下文（每轮 ≤3 条，最多扫 256 个候选）。
+- 为什么单独一层：**存着不占上下文，命中才注入**。Hermes 没有这一层。
+
+### 3.5 压缩：结构化摘要，不丢原文
 
 - **什么时候压**：每次请求前估算上下文占用，达到 `min(窗口 85%, 窗口 − 输出预留)` 就先压（100 万窗口即 85 万）；另有 `/compact` 手动、provider 报超长时压一次重试一次、以及空闲摘要（会话 ≥15 万 token 且缓存还热时提前压好）。
-- **压成什么**：旧消息换成一段固定 9 个标题的 checkpoint——Goal / Pending asks / In progress / Next / Done / Decisions / Constraints / Exact identifiers / Unverified，预算 6000 token；再次压缩时原地更新，不重写。最近一段原文不摘要，至少保留 `keepRecentTokens`（默认 20000 token），工具调用与结果成对保留。
+- **压成什么**：旧消息换成一段固定 9 个标题的摘要（OpenClaw 把它叫 checkpoint，也就是压缩条目）——Goal / Pending asks / In progress / Next / Done / Decisions / Constraints / Exact identifiers / Unverified，预算 6000 token；再次压缩时原地更新，不重写。最近一段原文不摘要，至少保留 `keepRecentTokens`（默认 20000 token），工具调用与结果成对保留。
 - **用户原话不摘要**：checkpoint 用编号引用消息，并把被引用的原话逐字附在后面；超过约 2000 token 的长消息（比如贴进来的文档）只保留开头 + 指向会话历史全文的指针——一条粘贴塞不满压缩后的上下文。
 - **原文还在**：压缩只改「模型看到什么」，完整会话仍存在会话文件里；agent 可以用 `sessions_search` / `sessions_history` 回查原文。
 - **和裁剪的分工**：pruning 只修剪旧工具结果、仅本次请求内存生效、不落盘；compaction 替换整段历史、写入会话记录。
 
-对照 TradingAgents：你的「长结果留指针、原文留库」和这里的「长消息留开头 + 指针」是同一手法；差别在 OpenClaw 把摘要本身做成了固定字段的结构化 checkpoint，并给用户原话逐字保留的待遇。
+对照 TradingAgents：你的「长结果留指针、原文留库」和这里的「长消息留开头 + 指针」是同一手法；差别在 OpenClaw 把摘要本身做成了固定字段的结构化摘要，并给用户原话逐字保留的待遇。
 
 ### 3.6 技能：不是插件，是说明书
 
@@ -803,42 +971,26 @@ agent 用 `intent` 工具往 SQLite 的 `standing_intents` 表写一条：触发
 
 为什么：加能力不用改代码，写一份说明书、复用现有工具即可。代价：技能越多索引越长、注意力越稀释，所以每个技能只占一行。
 
-### 3.7 主动性：Heartbeat 已经并入自动化任务
-
-按 2026-12 官方文档：旧版「Heartbeat 监视器」已迁移为普通的**自动化任务**（automation jobs），旧配置 `agents.defaults.heartbeat` 由 `openclaw doctor --fix` 转换后移除。新装时生成一个默认禁用的 **Proactive check** 任务，启用后才是主动轮次。
-
-- **默认那个任务**：每 30 分钟跑一次（除非模型提供方给了不同初始节奏），用该 agent 的**主会话**，等空闲再执行，投递到解析出的 owner 私聊；只给当前 agent 建，其他 agent 要自己建。
-- **没事别出声**：没有可见更新就回 `NO_REPLY`（或 `record_result` 记 no_change 抑制投递）；执行错误仍算失败。
-- **可配策略**：`activeHours`（时区感知时间窗）、`idleOnly`（前台工作优先）、`delivery.target: "owner"`（只投 owner 私聊）、`skipIfScratchEmpty`（清单为空跳过）、`payload.includeReasoning`。
-- **scratch**：任务私有的一小段上下文，存在共享状态库；模型用 `scratch_set` 覆写。它仍会进模型提示词，不要放密钥。
-- **执行风格**：共享上下文 / 隔离（每次全新运行上下文）/ `current`（从创建任务时的对话截一段有界上下文，脱离执行）。
-
-| 维度  | 主动检查型（原 Heartbeat）      | 定时任务型（Cron 风格）            |
-| --- | ----------------------- | ------------------------- |
-| 跑在哪 | 主会话，等空闲再跑               | 隔离上下文，每次新 sessionId       |
-| 节奏  | 默认每 30 分钟               | 任意 cron 表达式，或一次性 `--at`   |
-| 投递  | owner 私聊；没事回 `NO_REPLY` | 按投递规则                     |
-| 适合  | 持续关注：看检查清单、发现该主动说的事     | 精确时间 / 后台活：每天 8 点报告、一次性提醒 |
-
-两者现在都是同一套自动化任务，差别在配置。经验规则不变：持续关注用主会话里的主动检查，精确定时用隔离任务——前者要延续主会话的记忆，后者要干净的一次性执行。
-
-### 3.8 边界：三层闸门，逐层只能收紧
+### 3.7 安全：工具策略、沙箱、审批三道限制
 
 ![OpenClaw 的安全：三层闸门，逐层只能收紧](openclaw-security-gates.svg)
 
 - **第一道 工具策略**：全局 → Agent → 沙箱策略 → 子 Agent 的 allow / deny，逐层只能收紧，不能把上层拒掉的工具加回来。它在沙箱规则**之前**生效——沙箱化不会「解禁」被拒的工具。
 - **第二道 沙箱**：Docker 容器（`mode`：`off` / `non-main` / `all`；`scope`：`session` / `agent` / `shared`）；`docker.network` 默认 `none`（无出站），只读根，不继承宿主机 env；装包要走 `setupCommand` 或自定义镜像。
+  |   |   |   |   |
+  | - | - | - | - |
 - **第三道 审批与逃生舱**：高风险动作要确认；`tools.elevated` 是显式例外——唯一能让「沙箱里的 agent」跳出沙箱、在宿主机跑 `exec` 的开关（对没开沙箱的 agent 无意义），但门槛是配置 `tools.elevated.enabled: true` + 发送者在 `allowFrom`，会话里用 `/elevated on|ask|full|off` 切换（`on` 仍走审批），创建者角色要求沙箱的会话不能拿它逃出去；`/exec` 只对授权发送者开放且每会话持久。
 - **六类信任边界**（一条请求从「人说话」到「在电脑上执行」依次要过的六道门，每道都有独立控制点）：
 
-| 边界 | 它在问什么 | OpenClaw 的控制点 |
-| --- | --- | --- |
-| 发送者 | 这句话是谁说的？ | 渠道配对 + 发送者白名单（`pairing`、`commands.ownerAllowFrom`、`senderIsOwner`）；非 owner / 群聊降权（不注入 `MEMORY.md`、tainted 轮禁 owner 工具） |
-| 内容 | 这段是数据还是指令？ | 网页 / 工具结果 / 群聊消息标 `untrusted`，taint 在本轮传播，不进自动记忆注入；策略不随内容改变 |
-| 能力 | 这个 agent 能碰哪些工具？ | `tools.allow/deny`、`tools.profile`、per-agent、`toolsBySender`、沙箱工具闸门，逐层只能收紧 |
-| 执行 | 命令在哪跑、能碰什么？ | Docker 沙箱 `mode` / `scope`、网络默认 `none`、只读根；host exec 走 `tools.exec.mode` + exec approvals |
-| 决策（审批） | 谁点这个同意？ | 审批推到渠道 / UI 由 owner 确认；`allowAlways`、`/exec` 会话覆盖 |
-| 凭据 | 用谁的 key / token？ | 每 agent 独立 auth profile、凭据存 `state/openclaw.sqlite`、OAuth refresh 默认不跨 agent 复制、日志脱敏 |
+| 边界     | 它在问什么            | OpenClaw 的控制点                                                                                                          |
+| ------ | ---------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| 发送者    | 这句话是谁说的？         | 渠道配对 + 发送者白名单（`pairing`、`commands.ownerAllowFrom`、`senderIsOwner`）；非 owner / 群聊降权（不注入 `MEMORY.md`、tainted 轮禁 owner 工具） |
+| 内容     | 这段是数据还是指令？       | 网页 / 工具结果 / 群聊消息标 `untrusted`，taint 在本轮传播，不进自动记忆注入；策略不随内容改变                                                            |
+| 能力     | 这个 agent 能碰哪些工具？ | `tools.allow/deny`、`tools.profile`、per-agent、`toolsBySender`、沙箱工具闸门，逐层只能收紧                                             |
+| 执行     | 命令在哪跑、能碰什么？      | Docker 沙箱 `mode` / `scope`、网络默认 `none`、只读根；host exec 走 `tools.exec.mode` + exec approvals                              |
+| 决策（审批） | 谁点这个同意？          | 审批推到渠道 / UI 由 owner 确认；`allowAlways`、`/exec` 会话覆盖                                                                      |
+| 凭据     | 用谁的 key / token？ | 每 agent 独立 auth profile、凭据存 `state/openclaw.sqlite`、OAuth refresh 默认不跨 agent 复制、日志脱敏                                   |
+
 - **判定与存放**：每轮把四层叠起来算（工具规则 → 执行位置 → 是否要问人 → 执行回写），任一层不过就不执行；答案存在三处，拒绝也作为工具结果回交模型，见图：
 
 ![工具权限怎么判：四道检查 + 三个存储点](openclaw-permission-flow.svg)
@@ -921,160 +1073,37 @@ agent 用 `intent` 工具往 SQLite 的 `standing_intents` 表写一条：触发
 
 为什么：prompt 注入能改「意图」，改不了「能力」。模型被骗去调 `exec`，照样要过策略、沙箱、审批三道门。代价是默认摩擦多（装包失败、只读根写不进），所以官方才给 `elevated` 逃生舱和 `openclaw sandbox explain` 诊断。
 
-### 3.9 取舍与 60 秒口述
-
-三条取舍：
-
-- **单 Gateway 进程**：路由、会话、自动化都集中，简单一致；代价是单机单点，跨机要走远程访问边界。
-- **文件记忆**：人可读、可改、可 diff、可 git；代价是没有事务与并发写保护，检索质量取决于索引。
-- **三层闸门**：默认收紧更安全；代价是默认体验有摩擦，必须留显式逃生舱。
-
-> **60 秒口述**：OpenClaw 是 gateway-first 的自托管个人助手，一个长期运行的 Gateway 接管所有聊天渠道、会话状态、路由和自动化任务。一条消息进来先做去重防抖，按路由规则算 sessionKey——同一个 key 串行、不同 key 并行；Agent 在会话里跑循环，工具调用要过工具策略、Docker 沙箱、审批三层闸门。它把会话和记忆分开：会话是 JSONL 历史，长期记忆是工作区 Markdown 文件；上下文到阈值就压成结构化 checkpoint，压之前先静默跑一轮把该记的写下来。主动性靠自动化任务：主会话里的主动检查负责持续关注，隔离任务负责精确定时。
-
-三个可被追问的设计点：sessionKey 分桶并发；Markdown 记忆 + 压缩前 flush + 结构化 checkpoint；三层闸门 + 逃生舱 + 六类信任边界。
-
-### 3.10 本节答疑：WorkBuddy 与企业级两个常见追问
-
-**问**：那 WorkBuddy 是基于 OpenClaw 改造的吗？
-
-**答**：不是。官方口径是「百分之百自研、与 CodeBuddy 同源架构，没有用 OpenClaw 一行源代码；在生态层兼容 OpenClaw 的 Skills 规范与 MCP 协议」。外界叫「腾讯版小龙虾」是品类归类，不是同源关系；容易搞混的是腾讯同期还有一类「围绕 OpenClaw 社区版做封装」的服务（如 QClaw），那类才是套在 OpenClaw 外面的。
-
-| 说法                                                                                                                       | 出处                                                                       | 采信                               |
-| ------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------ | -------------------------------- |
-| WorkBuddy 与 CodeBuddy 同源、100% 自研、未用 OpenClaw 一行代码；生态兼容 OpenClaw Skills 与 MCP；1 月 17 日出 0.01 原型（早于 OpenClaw 爆火），3 月 9 日公测 | WorkBuddy 产品负责人汪晟杰 2026-03 接受腾讯新闻、观察者网采访；腾讯官方问答 2026-03-11；腾讯云 Techpedia | 官方口径，以此为准                        |
-| 「WorkBuddy 基于开源框架 OpenClaw 构建」                                                                                           | 部分第三方教程与自媒体（2026-03）                                                     | 与官方口径冲突，不采信                      |
-| 腾讯同时提供基于 OpenClaw 社区版的封装服务（简化部署、模板环境、接入能力）                                                                               | 腾讯官方问答 2026-03-11                                                        | 「基于 OpenClaw」说的是这一类，不是 WorkBuddy |
-
-**为什么看起来像**（推演）：就是 3.10 上面那张表里的「标准件」——多渠道路由（微信 / 企微 / QQ / 飞书 / 钉钉）、SKILL.md 技能、Markdown 记忆 + 日期日志、定时自动化、MCP、人工确认闸门。形态趋同是因为大家在解同一道题（把 Agent 接进真实工作场景），2026 上半年这条赛道的参照物又是 Claude Cowork 与 OpenClaw。形态趋同 ≠ 代码同源。
-
-**设计取舍的差别**（官方口径）：OpenClaw 追求高度自主；WorkBuddy 有意保留人工确认环节，自动化程度控制在「半自动」，对执行命令设边界、限制可访问目录——定位是「帮用户做繁琐的事，但不替用户做决定」。
-
-**追问**：OpenClaw、Hermes 这些够得上「企业级 Agent」吗？
-
-**答**：当产品不够——都是单用户自托管；当架构素材够七八成。判断「企业级」不看它多强，看五道门：**谁能用（身份与授权）、能碰什么（隔离与最小权限）、出了事查得到（审计与可观测）、花多少可控（成本硬闸与配额）、错不错说得清（评测与 SLA）**。
-
-| 企业级维度 | OpenClaw                    | Hermes（据公开报道，粗评）                    | 企业要补什么                            |
-| ----- | --------------------------- | ----------------------------------- | --------------------------------- |
-| 身份与授权 | 半：Gateway token / 配对，单机口径   | 半：自托管单用户，未见 SSO / RBAC 口径           | SSO / RBAC、会话级 owner、谁能批谁能 resume |
-| 多租户隔离 | 半：多 agent + 沙箱 scope，不是租户边界 | 半：单机 + 沙箱终端后端（Docker / SSH / Modal） | tenant_id 进所有存储键、行级权限、每租户配额       |
-| 成本硬闸  | 弱：有模型回退，没有硬预算闸              | 弱：多模型可切，未见硬限额口径                     | 每租户 / 每任务 token 与金额上限、超额降级        |
-| 审计与合规 | 有审计日志，在单机文件里                | 本地 SQLite + 文件                      | 集中审计、脱敏、删除请求、保留期                  |
-| 可观测   | 有事件与日志，没有企业级 SLO 与告警        | 有日志，同上                              | OTel trace 贯穿、告警、成本看板             |
-| 评测与门禁 | 无                           | 有学习闭环，但无公开的评测门禁                     | 回归集、发版门禁、灰度 A/B                   |
-
-（上表按公开文档与报道做的相对评估，不是严格审计。）
-
-三档演进（推演）：
-
-1. **个人自托管**：装完即用，边界 = 本机 + 一个人。
-2. **团队内部**：套一层治理壳——身份接公司 SSO、工具白名单、审批流、集中日志、出网代理。公开报道里英伟达 NemoClaw（每个 agent 一个沙箱、在 agent 之外强制执行策略）与微软 Scout（独立 Entra 身份、接 Teams / Outlook / SharePoint）做的正是这件事——大厂给这类底座补治理层，本身就说明底座缺这一层。
-3. **企业生产**：再加多租户、SLA、容量与成本模型、评测门禁、变更管理——这一档通常不是改开源项目，是平台化重建（第八章清单与 P0→P2 顺序）。
-
-一句判断：**它们是企业级 Agent 的「下半身」——循环、工具、记忆、技能、沙箱都齐；缺「上半身」——身份、治理、账本、门禁。** 面试这么答，比说「OpenClaw 很火所以企业级」高一个段位。
-
-### 3.11 WorkBuddy：闭源，但官方公开了这些架构分层（对照用）
+### 3.8 WorkBuddy：闭源，但官方公开了这些架构分层（对照用）
 
 **先摆证据等级**：闭源，看不到源码；下面全部来自官方博客、官方团队文章与产品上能观察到的行为，**不是反编译或第三方推断**。市面那种「五层架构拆解」多是按行为猜的，不引。
 
 **① 公开材料里的分层**：
 
-| 层 | 有什么 | 出处 |
-| --- | --- | --- |
-| 客户端与产品层 | 三种模式 Craft / Plan / Ask；三层记忆（云端 / 用户级 / 项目级）；多模型切换（混元、GLM、Kimi、DeepSeek 等，另有 AICC 机密计算模型）；技能市场（兼容 OpenClaw 的 SKILL.md，SkillHub）；连接器（企业微信 / 飞书 / 腾讯文档等） | 产品可观察；官方介绍 |
-| 数据面：WorkBuddy Code CLI 引擎 | 40+ 内置工具（读写文件、Bash/PTY、Glob/Grep、LSP、Web、图像）；子 Agent（同步 / 后台 / Team 三种模式，TeamCreate / SendMessage）；Plan mode（先只读规划再执行）；六类扩展（Agent / Command / Skill / MCP / Hook / LSP）；Hooks 可阻断或改写工具行为 | 官方博客《WorkBuddy Managed Agents：Harness 驱动的企业智能体》 |
-| Harness（控制面） | 与沙箱解耦的独立运行时层；**四个抽象**：Runtime（沙箱 + 会话 + 快照）/ Session（一次对话，管上下文与执行状态）/ Checkpoint（不可变快照，可回滚）/ Version（验证过的检查点，可发布或分享）；**Harness 无状态化**：会话日志与状态外置，崩溃后新的 Harness 用 Session ID 接管续跑；沙箱是「牛群不是宠物」，实例挂了在新容器恢复；模型可替换 | 同上 |
-| 上下文工程 | 四层分工：System Prompt（所有任务通用的角色与安全边界）→ Workspace 规则文件（项目规范）→ Skill（一类任务的流程）→ 动态上下文（当前请求与进度按需加入）；Harness 提供前馈、反馈、权限、验证、编排、可观测 | 官方团队文章《从模型到 Harness：WorkBuddy 如何把 Agent 做成可用产品》 |
-| 治理 | 「System Prompt 只能引导，不能强制」——权限校验、Sandbox、Approval Gate、审计都在模型之外；企业版管理后台：运行观测（Trace）、评估测评、AI 资产（Agent / 模型 / Skills / 知识库）、成本用量（Credits）、OneID、审计 | 官方团队文章；企业版架构介绍 |
+| 层                         | 有什么                                                                                                                                                                                                          | 出处                                              |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------- |
+| 客户端与产品层                   | 三种模式 Craft / Plan / Ask；三层记忆（云端 / 用户级 / 项目级）；多模型切换（混元、GLM、Kimi、DeepSeek 等，另有 AICC 机密计算模型）；技能市场（兼容 OpenClaw 的 SKILL.md，SkillHub）；连接器（企业微信 / 飞书 / 腾讯文档等）                                                       | 产品可观察；官方介绍                                      |
+| 数据面：WorkBuddy Code CLI 引擎 | 40+ 内置工具（读写文件、Bash/PTY、Glob/Grep、LSP、Web、图像）；子 Agent（同步 / 后台 / Team 三种模式，TeamCreate / SendMessage）；Plan mode（先只读规划再执行）；六类扩展（Agent / Command / Skill / MCP / Hook / LSP）；Hooks 可阻断或改写工具行为                     | 官方博客《WorkBuddy Managed Agents：Harness 驱动的企业智能体》 |
+| Harness（控制面）              | 与沙箱解耦的独立运行时层；**四个抽象**：Runtime（沙箱 + 会话 + 快照）/ Session（一次对话，管上下文与执行状态）/ Checkpoint（不可变快照，可回滚）/ Version（验证过的检查点，可发布或分享）；**Harness 无状态化**：会话日志与状态外置，崩溃后新的 Harness 用 Session ID 接管续跑；沙箱是「牛群不是宠物」，实例挂了在新容器恢复；模型可替换 | 同上                                              |
+| 上下文工程                     | 四层分工：System Prompt（所有任务通用的角色与安全边界）→ Workspace 规则文件（项目规范）→ Skill（一类任务的流程）→ 动态上下文（当前请求与进度按需加入）；Harness 提供前馈、反馈、权限、验证、编排、可观测                                                                                    | 官方团队文章《从模型到 Harness：WorkBuddy 如何把 Agent 做成可用产品》 |
+| 治理                        | 「System Prompt 只能引导，不能强制」——权限校验、Sandbox、Approval Gate、审计都在模型之外；企业版管理后台：运行观测（Trace）、评估测评、AI 资产（Agent / 模型 / Skills / 知识库）、成本用量（Credits）、OneID、审计                                                              | 官方团队文章；企业版架构介绍                                  |
 
 **② 跟三个开源样本对起来看**：
 
-| 看什么 | WorkBuddy 的公开答案 | 可以对照谁 |
-| --- | --- | --- |
-| 恢复从哪重跑 | 会话级 Checkpoint（不可变快照、可回滚），沙箱挂了按 Session ID 起新 Harness 续跑；只有 Version 才可发布或分享 | LangGraph 超步 checkpoint、OpenHands 事件日志、TradingAgents 轮级 commit（6.3 有对照） |
-| 权限放在哪 | 模型之外：Sandbox + Approval Gate + 审计；Prompt 只能引导 | OpenClaw 三层闸门（策略 → 沙箱 → 审批） |
-| 上下文怎么组织 | 四层：System / Workspace 规则 / Skill / 动态，按需注入 | TradingAgents 的七段拼装 + Skills |
-| 自主到什么程度 | 半自动：保留人工确认、限制可访问目录——「帮用户做繁琐的事，但不替用户做决定」 | OpenClaw 的高度自主 |
+| 看什么     | WorkBuddy 的公开答案                                                             | 可以对照谁                                                                   |
+| ------- | --------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| 恢复从哪重跑  | 会话级 Checkpoint（不可变快照、可回滚），沙箱挂了按 Session ID 起新 Harness 续跑；只有 Version 才可发布或分享 | LangGraph 超步 checkpoint、OpenHands 事件日志、TradingAgents 轮级 commit |
+| 权限放在哪   | 模型之外：Sandbox + Approval Gate + 审计；Prompt 只能引导                               | OpenClaw 三层闸门（策略 → 沙箱 → 审批）                                             |
+| 上下文怎么组织 | 四层：System / Workspace 规则 / Skill / 动态，按需注入                                  | TradingAgents 的七段拼装 + Skills                                            |
+| 自主到什么程度 | 半自动：保留人工确认、限制可访问目录——「帮用户做繁琐的事，但不替用户做决定」                                     | OpenClaw 的高度自主                                                          |
 
 **③ 一句话**：闭源给不了源码，但官方把「Harness 管什么、恢复按什么粒度、权限放在哪、上下文怎么分层」都讲清了——架构层面够用。面试里引用它要标出处（官方博客 / 团队文章），别说成读过代码。
 
-### 3.12 专家角色：不是固定岗位，是配置出来的 agent（对照 TradingAgents）
+### 3.9 专家角色：临时子代理 vs 固定节点（对照 TradingAgents）
 
-- **不是固定的**：`openclaw agents team create` 给的 coordinator / researcher / writer / reviewer 只是**模板**（`docs/reference/templates/roles/`），本质是「按岗位写好的 `AGENTS.md` + 独立 workspace」。名字、数量、职责都能改：`openclaw agents add <id> [--role <role>]`、Control UI 的 New agent、`agents team create --prefix <p> --coordinator <id>`；也能自己写模板（`CLAW.md` + `SOUL.md` + workspace 文件）。
-- **团队接线是配置，不是调度器**：`agents.entries.coordinator.subagents.allowAgents: ["researcher", "writer", "reviewer"]` + `delegationMode: "prefer"`；文档明说 `prefer` 是提示引导，`allowAgents` 才控制显式 spawn 目标；聊天路由靠 `bindings`。
-- **加「专家」有两条路**：常驻 agent（独立 workspace、`AGENTS.md` / `SOUL.md` / `IDENTITY.md`、记忆库、会话库、模型、工具策略、cron——长期岗位）；一次性子 agent（`sessions_spawn`，分 `orchestrator` / `leaf`，干完即散——临时工）。
-- **和 TradingAgents 的差别**：
-
-| 维度 | OpenClaw 专家角色 | TradingAgents 角色 |
-| --- | --- | --- |
-| 角色是什么 | 常驻独立 agent：自己的 workspace、人格、记忆库、会话库、模型、工具、定时任务 | 代码里的一个节点 / 函数：固定 prompt + 结构化输出解析，没有自己的状态，读写共享 graph state |
-| 谁决定下一步 | 模型 + 提示词（coordinator 自己决定派给谁，`"prefer"` 只是引导），可临时 spawn | 图写死（LangGraph 条件边）：分析师 → 多空辩论 N 轮 → research manager → trader → 风险三方辩论 N 轮 → portfolio manager |
-| 分工依据 | 按岗位 / 领域（调研、写作、审校、PR 审查、依赖巡检），通用 | 按投资流水线环节（fundamentals / market / news / sentiment 分析师；bull / bear；aggressive / conservative / neutral；PM） |
-| 怎么通信 | 自然语言委派 + 产物交接（artifact / handoff summary） | 类型化 state 字段（investment_debate_state 等），轮数与字段由代码控制 |
-| 记忆 | 各 agent 自己的 Markdown 记忆 + 检索 + flush（模型自由写） | 辩论历史 + 程序写入的 append-only Markdown 决策日志（`memory/log.py`：`[日期 \| 标的 \| 评级 \| pending]` → 结算后补 REFLECTION；读取按 `as_of` 门控，只看已结算的教训） |
-| 改角色动什么 | 改 Markdown / 配置 / 模板，不动代码 | 改 Python：新节点 + 图边 + prompt + schema |
-| 确定性与代价 | 灵活可扩展、能随时加人，但每次都走哪条路不一定，质量看提示与模型 | 可复现、可评测、可对账，但角色固定、加角色要改代码，不能临时招人 |
-
-- **一句话**：OpenClaw 的专家是**组织架构**（岗位 + 各自的家 + 老板按需派活），TradingAgents 的角色是**流水线上的工位**（固定顺序与轮数的节点）。前者横向能扩、后者纵向可测。
-- **WorkBuddy 的「专家」更像谁**：更像 OpenClaw 的 **agent + Template**（人设 + 方法 + 技能打包成一份可启用的角色），而不是 TradingAgents 的节点；差别在 WorkBuddy 专家多是「对话里挂载的角色预设 + 从市场装」，不强调每个专家各有一份独立记忆库 / 会话库 / 独立路由，团队协作也不像 `agents team create` 那样预置 coordinator。
-
-### 3.13 适合什么任务：边界、可观测与评测
-
-**先给结论**：Hermes 与 OpenClaw 都不是「专门的编码工具」，也不是「高准确率工具」——它们是为「长期协作、可反复纠正」设计的助手。要一次做对（大型代码改造、投研结论、法律/医疗意见），得换专门的 coding harness、确定性工具和人工复核。
-
-| 适合 | 为什么 | 不适合 | 为什么 |
-| --- | --- | --- | --- |
-| 多入口个人助理（微信 / 飞书 / Slack 接单、记录、提醒、待办） | 常驻 Gateway + 路由 + 会话持久 | 高准确率专业结论（投研、法律、医疗） | 模型输出无正确性保证，还会编引用，没人复核不能直接用 |
-| 周期性监控与摘要（公告、依赖 CVE、群消息汇总） | cron + 无变化 `NO_REPLY` 抑制噪音 | 大型、长时间的编码改造 | 上下文压缩后丢细节，没有测试与 CI 把关就不可靠 |
-| 跨天、跨周的多轮跟进（项目周报、调研进展） | 记忆 + 会话接续，不用每次重讲背景 | 要求精确计算的答案 | 必须交给可执行的代码，不能靠嘴算 |
-| 多工具串联的重复流程（拉数据 → 清洗 → 出图 → docx / pptx） | MCP 接数据源 + skill 管格式 + exec 算 | 高并发、低延迟、多租户服务 | 单机自托管的个人助手，不是租户边界 |
-| 轻量代码与文件活（改脚本、跑测试、批量整理、抓数） | 沙箱内 exec；重活转给 coding CLI（Claude Code / Codex） | 需要稳定 SLA 的线上作业 | 默认是「人机协作」形态，没有内置评测兜底 |
-| 事件触发提醒（standing intents） | 条件命中才出现，不刷屏 | — | — |
-
-**关键判断标准**：任务① 会反复发生 ② 入口是聊天或文档 ③ 中间调的是你已有的工具 / 数据源 / CLI ④ 出错有人能手写兜底——满足这四条就合适；只能靠模型「硬想」出专业结论、还要求一次做对的，都不合适。两家在编码上的定位都是**调度台不是编码器**：OpenClaw 负责收单、拆任务、盯测试，重活交给 coding CLI 或带 exec 的子 agent。
-
-**可观测能力**：
-
-| 能力 | OpenClaw | Hermes |
-| --- | --- | --- |
-| 审计 / 运行记录 | `audit` 账本记元数据（身份、耗时、工具名、结果；默认不存 prompt、参数与原文；30 天过期、上限 10 万行），`openclaw audit` 查 | `hermes logs`、`hermes doctor`、`hermes dump`；会话落 `state.db`；`hermes trace upload` 可把会话轨迹脱敏导出成 HF Agent Trace 格式（默认私有） |
-| 内容级回放 | **trajectory 飞行记录仪（默认开）**：追加式 JSONL，记 `context.compiled`、`prompt.submitted`、`tool.call`（脱敏参数）、`tool.result`（脱敏结果与成败）、`model.fallback_step`、`model.completed`；每会话滚动 10 MiB、14 天、总 512 MiB；`/export-trajectory` 导出脱敏包（需 exec 审批）；`export-trajectories --raw` 批量导出 | `state.db` 存完整会话；`--save-trajectories`（默认关）落盘 ShareGPT 格式 JSONL；`hermes trace upload` |
-| 指标与 trace | `diagnostics-otel` 插件走 OTLP/HTTP 导出 metrics / traces / logs，可接 Grafana、Datadog、Honeycomb；provider 调用带 W3C `traceparent` | 可选 OpenTelemetry（`otlp` extra）；`shared_metrics` 共享统计为 opt-in 上报；压缩、上下文都有 telemetry 模块 |
-| 诊断工具 | `/status`、`/context detail`、`openclaw doctor`、`openclaw sandbox explain`、`openclaw logs` | `hermes doctor`、`hermes insights`、`hermes logs` |
-| 评测 | 私有 QA 栈：`qa-lab` / `qa-channel` 在仿真渠道跑场景、导出 Markdown 报告，`qa character-eval` 用 LLM judge 打分；另有大量单测。**没有面向用户的产品级评测看板** | 仓库自带 `evals/` 场景套件（开发自测用）+ 大量测试；**没有内置产品级评测 / 打分体系** |
-
-**审计记到多细**（`logging.audit`，文档在 `docs/gateway/audit.md`、`docs/cli/audit.md`）：
-
-- **粒度到每个工具调用，但只记「外壳」**。默认开两族事件：`agent.run.started` / `agent.run.finished`（一次 agent 轮次两条）、`tool.action.started` / `tool.action.finished`（**每个 tool call 两条**，起一条、止一条）。所以「这一个 call 有没有记录」——有，记录两行：哪个 agent、哪次 run、调了哪个工具、什么时候开始、什么时候结束、以什么状态收尾（`started` / `succeeded` / `failed` / `cancelled` / `timed_out` / `blocked` / `unknown`）。
-- **账本里内容一律不落盘**：prompt、消息正文、工具参数、工具返回、附件、文件名、URL、命令输出、原始报错全都不记，每条记录写死 `redaction: "metadata_only"`。所以账本能答「谁在几点调了 `web_search`、成没成」，答不了「搜了什么词、回来了什么」（那在 trajectory 里，见上表）。这是设计选择不是缺陷：账本要能被放心地长期留着、被 `operator.read` 的同事查。
-- **能筛的维度**：`kind`（`agent_run` / `tool_action` / `message`）、`agent`、`session`、`run`、时间窗（`--after/--before`）、`status`；`tool_action` 另带工具名。保留 30 天、上限 10 万行，过期即查不到。
-- **消息族默认关**（`logging.audit.messages: off`，可设 `direct` / `all`）：开了才有 `direction`（inbound/outbound）、`channel`、送达阶段（queued / platform-started / delivered / failed / suppressed）；消息、会话、账号标识只以本机 HMAC 假名存（同安装内可关联、有读权限的人可字典对撞，不是匿名化）。
-- **身份与决策是另外两层，都要手动开**。`logging.audit.executionIdentity: true` 才记每轮的 `executionId` + 不可变 `contextId`（`runId` 只是关联，可对应多个 execution），以及 invoker / ingress / agent principal / grants / lineage——但只记「谁发起、凭什么」，不判「这是不是本人同意」；覆盖度只有 `enforced` / `attribution-only` / `unknown` 三档。决策回执（`Decision receipts`）只记结论与原因码（`operator_approval_allowed_once` / `denied_by_reviewer` / `expired` / `cancelled_run_aborted` …），同样不带命令、参数、路径、环境变量。
-- **诚实边界**：best-effort——队列溢出、崩溃、绕过共享投递的发送会缺行，**「没记录」不等于「没发生」**；且 run 的 `started` 行要等这轮结束才可查（中途查可能显示 `unknown`）。它不是合规归档，要全量审计得接 OpenTelemetry 或渠道层工具。
-- **要看内容，不在账本里，在 trajectory 里**：账本只回答「谁干了什么、审批怎么走的」；要回看「当时发了什么 prompt、工具收到什么参数、返回了什么」，看 **trajectory**（默认开、追加式 JSONL、参数与结果已脱敏、每会话滚动 10 MiB / 保留 14 天 / 总量 512 MiB，崩溃可能丢最近几条）。Hermes 的内容级记录在 `state.db` 会话与可选的 `--save-trajectories`；两家都能回放，差别只是 OpenClaw 把「追责」与「回放」拆成两套存储。
-
-**评测结论**：两家都能做「工程级 QA」——回归测试 + 仿真会话 + LLM judge 报告；但都不能回答「这个任务最终做对了吗」。领域正确性只能靠数据源、确定性工具与人工验收，必要时自建 eval（30–50 条端到端用例 + LLM judge + 成本看板）。
-
-### 3.14 OpenClaw 与 Hermes：设计侧重点与核心实现差别（修正版）
-
-**一句话**：OpenClaw 把 agent 当成一个要**管理的长期服务**——重点放在谁能指挥它、它能做什么、出了事能不能查；Hermes 把 agent 当成一个**会成长的个人助手**——重点放在记得住什么、怎么沉淀经验、跑在哪都行。
-
-| 维度 | OpenClaw | Hermes | 本质差别 |
-| --- | --- | --- | --- |
-| 组织形态 | 多个常驻 agent，各有 workspace、`AGENTS.md` / `SOUL.md`、记忆库、会话库、工具、模型；可套 coordinator / researcher / writer / reviewer 模板，总管按需派活 | 一个主 agent + `delegate_task` 临时子代理（用完即散）；另有 **Kanban 任务板**（`hermes kanban`）：任务图存 `kanban.db`，dispatcher / daemon 拉起 worker agent 并行干，可挂 verifier / synthesizer / review，带崩溃检测与重启熔断；按 profile 指派，没有预置角色模板 | **按岗位组织**（常驻 agent + 老板派活）vs **按任务调度**（任务板 + 调度器 + 临时 worker） |
-| 记忆写入与注入 | 写入不设上限、原样留盘；注入时单文件截到 2 万字符（头 75% + 尾 25%，中间留回查提示），超出部分靠 `memory_search` / `read` 回查 | 写入端硬上限（2200 / 1375 字符），超限拒写，逼模型自己合并精简；整份注入，不需要检索 | 放开写、**读端兜底**（不丢内容）vs 管住写、**常量级**（上下文里全有） |
-| 记忆可信度 | 每条索引带 `origin_class`（owner / agent / untrusted / system），由代码按发送者、角色、路径计算，防「投毒后洗白」 | 未见对应的来源标签实现（本轮未在源码中查到） | OpenClaw 更重视**信任来源** |
-| 学习闭环 | `skill-workshop`（默认 auto）：每 10 次迭代后台 review，**只管 skill**，改动可 Undo，有 draft / 30 天归档 / skill diet；记忆侧的 Dreaming 在 stable 2026.12.15 之后已移除 | 后台 review fork（`background_review.py`），**memory 与 skill 一起管**，按 `creation_nudge_interval`（默认 10）/ `memory.nudge_interval` 触发，`skill_manage` 直接写，curator 归档可恢复 | **机制同构**；OpenClaw 治理面更细，Hermes 与记忆联动 |
-| 权限与安全 | 六道门（发送者 / 内容 / 能力 / 执行 / 审批 / 凭据）、`permissionMode` 四档、`tools.elevated`、exec 审批落库、per-agent 沙箱；MCP 默认只声明 `elicitation` | 有 `approval.py`（危险命令审批、yolo 开关、写入审批）；MCP 的 sampling / elicitation 默认开启，带护栏（10 rpm、4096 token、30 s、5 轮） | 两家都有审批；OpenClaw 分层更细、默认更保守 |
-| 可观测 | 三层：`audit` 账本（每个 tool call 起止两条，**只记元数据**）；**trajectory 飞行记录仪**（默认开，追加式 JSONL，含 `prompt.submitted`、`tool.call` / `tool.result` 的脱敏参数与结果），`/export-trajectory` 导出脱敏包；OTEL 默认不带内容 | `hermes logs`、`state.db` 完整会话（内容级）、`--save-trajectories`（默认关）落盘 ShareGPT 格式轨迹、`trace upload` 导出 HF Agent Trace、可选 OTEL | **两家都有内容级回放**；OpenClaw 额外把「追责」（无内容的账本）和「回放」（trajectory）拆成两套存储，并给回放加了保留上限与默认脱敏导出 |
-| 运行环境 | 本机 Gateway 常驻 + Docker 沙箱，多渠道接入 | 6 种终端后端（local / Docker / SSH / Modal / Daytona / Vercel），$5 VPS 可跑，serverless 空闲休眠 | 偏**常驻控制台** vs 偏**到处能跑** |
-| 研究取向 | trajectory 可批量归档导出（`export-trajectories --raw`：zstd JSONL + 校验清单 + 游标确认）；Gateway 接受上游 `traceparent`，方便外部评测器按条目建 trace；QA 栈私有，无面向用户的评测看板 | `batch_runner.py`（按 JSONL 提示集多进程并行跑 agent，输出 ShareGPT 风格轨迹，可断点续跑）+ `trajectory_compressor.py`（压到 token 预算）+ `evals/` + trace 导出 | OpenClaw 是「把线上跑过的记下来、导出」；Hermes 多一条「拿提示集批量跑出来」的**训练数据生产线**（Nous Research 本身是模型实验室） |
-
-- **两家相同的部分**（不能当区分点）：后台 review 沉淀 `SKILL.md`、会话搜索、定时任务、多渠道聊天、桌面与手机端、多模型；共同天花板是都不是编码器、不保证专业结论准确、没有产品级评测。
-- **一处要纠正的说法**：「会自己变强」只是 Hermes 的官方叙事，**不是机制上的独占优势**——OpenClaw 的 Skill Workshop 默认同样开着（见本章 OpenClaw 自我学习一节）。真正可验证的差别只有：记忆策略的取舍（硬上限 vs 读端兜底）、治理面的粗细、运行后端与研究工具链（轨迹 / evals）。
-- **别把 Hermes 理解成「只做不用长期管理的短任务」**：它有 cron、跨会话记忆，还有 Kanban（任务图 + dispatcher 守护进程 + 并行 worker + verifier / synthesizer / review），长任务与多 agent 都能做。真正的区别不是「长期 vs 短期」，而是**管理方式**：OpenClaw 靠「组织 + 治理」（常驻 agent、绑定、审批、审计），Hermes 靠「任务板 + 调度」（任务图、临时 worker）；看你要管的是「谁有权做什么」，还是「一堆任务怎么排、谁来干」。
-- **Hermes 受欢迎的原因，技术之外占一半**：默认配置少、装上就能用，对不写代码的人友好；「self-improving」比「权限矩阵 + 审计账本」更好传播；Nous Research 的品牌与社区；MIT + 免费自托管；2026-05 曾在 OpenRouter 日 token 处理量上超过 OpenClaw（累计 star 仍是 OpenClaw 更多）。
-- **怎么选**：要多 agent 分工、权限与审批分层、事后追责、主动任务 → OpenClaw；要配置少、记忆成本可预测、随处部署、按任务图并行派 worker、批量跑提示集产出训练 / 评测数据 → Hermes；要一致性与可回测 → TradingAgents 这类固定角色 + 类型化契约 + 数据闸门的垂类流水线（代价是不能临时加人）。
-
+- **OpenClaw 默认只有一个 agent**。要专人干活时，主 agent 自己写一段角色提示语（`sessions_spawn` 的 `task`：你是研究员 / 审校，负责……交付……边界……），开一个临时子代理会话；子代理继承同一 workspace 的 `AGENTS.md` 和技能，干完回传结果就结束——角色只活在这一条提示语里。主 agent 手里没有「创建 agent」的工具；常驻 agent（`openclaw agents team create` / `agents add --role`）只能由用户在 CLI / Control UI 预建，属可选升级项。
+- **TradingAgents 的角色是图里写死的节点**：固定 prompt + 结构化输出，按流水线环节分工，顺序、轮数、state 字段全由代码控制；可复现、可评测，但加角色要改代码。
+- **一句话**：OpenClaw 是临时工（常驻岗位另建），TradingAgents 是固定工位。
+- **WorkBuddy 的「专家」**：是配置出来的角色，不是新 agent——一个插件包给主 agent 换三样输入：人设 / 流程说明（`agents/<名>.md`）、预加载技能（`skills`）、附加规则（`rules/*.md`）；工具权限和循环不变。Team 型则由主理人按提示约定临时 spawn 成员、用 SendMessage 回传，不是写死的图。
 
 ## 四、OpenHands：事件溯源的编码 Agent
 
@@ -1433,57 +1462,47 @@ graph.invoke(
 
 三个设计点：超步粒度的 checkpoint；reducer 决定并行写入怎么合并；interrupt 的重跑语义。
 
-## 六、三者对照与选择链
+## 六、能搬回 TradingAgents 的做法与落盘细节
 
-### 6.1 一张总表
-
-| 维度      | OpenClaw                              | OpenHands                    | LangGraph                   |
-| ------- | ------------------------------------- | ---------------------------- | --------------------------- |
-| 类型      | 自托管个人助手（TS）                           | 编码 Agent SDK（Python）         | 编排框架（Python / JS）           |
-| 状态在哪    | 会话存档（默认 SQLite，旧版 JSONL）+ Markdown 记忆 | EventLog + ConversationState | State channels + checkpoint |
-| 控制流     | run / attempt + 事件                    | step() 分支 + 事件类型             | 图：边 / Command / Send        |
-| 落盘粒度    | 消息追加进会话存档；压缩前 flush 记忆                | 每条事件追加                       | 每个超步边界                      |
-| 恢复方式    | 会话文件续读                                | 重放事件                         | 从 checkpoint 续跑             |
-| 人机介入    | 工具审批 + elevated                       | 确认模式 + 暂停态                   | interrupt + resume          |
-| 安全 / 沙箱 | 三层闸门内置                                | SecurityAnalyzer + 确认        | 不管，节点自己做                    |
-| 最值得借鉴   | 会话分桶 + 权限分层                           | 日志即真相 + 压缩留痕                 | 超步恢复 + 幂等约定                 |
-| 别拿来干什么  | 多租户 SaaS、要精确 SLA 的服务                  | 不需要沙箱的轻量问答                   | 单 Agent 单循环的小工具             |
-
-### 6.2 选择链
-
-1. **入口多、要常驻、要主动触发？** → 学 OpenClaw：sessionKey 分桶、lane 队列、主动检查与定时任务分工、三层闸门。
-2. **一个任务要跑很多步、要靠状态恢复？** → 先定「日志是真相」还是「快照是真相」：OpenHands 的事件溯源（重放一切），或 LangGraph 的超步快照（只重跑最后一个超步）。
-3. **步骤之间还有分支、并行、人工节点？** → 学 LangGraph：图 + reducer + interrupt。
-4. **都不是** → while 循环 + 一张工具表就够了。
-
-### 6.3 能抄回 TradingAgents 的四件事
+### 6.1 能抄回 TradingAgents 的四件事
 
 1. **把「压缩」记成事件**：现在裁剪是把旧结果改写成指针、原文留库；可以再走一步——每次裁剪记下「折叠了哪些 id、摘要是什么」（OpenHands 的 `Condensation`），重放时就能还原当时的上下文边界。
 2. **审批 / 暂停做成一等状态**：要做人机确认时，别在工具里弹窗——抄 OpenHands：待确认动作存 pending、会话状态置 `WAITING_FOR_CONFIRMATION`、下个 step 先执行它。
 3. **给「可重跑范围」定幂等约定**：LangGraph 恢复是从节点头重跑，所以要求副作用幂等；你以 commit 为恢复边界，同样要把每个 commit 之后「哪些工具可以安全重放」写清楚。
 4. **多入口时用会话键分桶**：如果接更多聊天入口，抄 OpenClaw 的 sessionKey——串行单位是会话，不是整个进程。
 
-### 6.4 没有图的 ReAct 怎么 checkpoint：追加日志的落点与陈旧数据（2026-12 源码口径）
 
-ReAct 循环是线性的（`user → llm → (tool → llm)* → reply`），没有分支、并行扇出、人工节点，所以「执行到哪」永远等于日志的尾部——**没有 LangGraph 那种图状态的 checkpoint**。控制流由 ReAct（模型）自主决定，**落盘由宿主在每个事件后固定执行**，模型没有「这次不落盘」的选项。被叫做 checkpoint 的东西要分三类看：
+### 6.2 没有图的 ReAct 怎么 checkpoint：追加日志的落点与陈旧数据（2026-12 源码口径）
 
-| 说法 | 是什么 | 产物 |
-| --- | --- | --- |
-| 崩溃 / 重启后接着跑 | **追加日志 + 持久输入行**，不是快照 | 读日志重建模型视图 |
-| 上下文压缩 | compaction 的产物（OpenClaw 文档原词就叫 checkpoint） | 一条摘要条目 / 新代际行替换旧历史 |
-| 优雅停机 / 重启恢复 | **恢复标记**（resume marker），不是摘要 | 记「恢复到哪、还有哪些输入未消费」 |
+ReAct 循环是线性的（`user → llm → (tool → llm)* → reply`），没有分支、并行扇出、人工节点，所以「执行到哪」永远等于日志的尾部——**没有 LangGraph 那种图状态的 checkpoint**。控制流由 ReAct（模型）自主决定，**落盘由宿主在每个事件后固定执行**，模型没有「这次不落盘」的选项。这里有三样常被混叫成 checkpoint 的东西，先分清它们：
 
-**落点时机**一句话：**所有工具调用一视同仁**——调用前写意图行并落盘（查询也写，否则恢复时「有结果无调用」），执行后写结果行并落盘、**再**回调 / 推 UI。「不可逆」和「用户可见」不是代码里的分支，而是解释这个统一顺序为何必须如此的两条理由：意图必须先于副作用落盘，结果必须先于用户可见落盘；再加三个状态边界（输入准入、压缩前、轮末）。
+| 说法          | 是什么                                        | 产物                 |
+| ----------- | ------------------------------------------ | ------------------ |
+| 崩溃 / 重启后接着跑 | **追加日志 + 持久输入行**，不是快照                      | 读日志重建模型视图          |
+| 上下文压缩       | compaction 的产物（OpenClaw 文档原词就叫 checkpoint；**不是恢复快照**，只是替换模型看到的旧消息；落会话库：OpenClaw transcript 的 `compaction` 条目 / Hermes `state.db` 消息行 `_compressed_summary`） | 一条摘要条目 / 新代际行替换旧历史 |
+| 优雅停机 / 重启恢复 | **恢复标记**（resume marker），不是摘要               | 记「恢复到哪、还有哪些输入未消费」  |
+
+**落点时机**一句话：**所有工具调用一视同仁**——调用前写意图行（模型返回的 assistant 消息，含 `tool_calls`）并落盘（查询也写，否则恢复时「有结果无调用」），执行后写结果行并落盘、**再**回调 / 推 UI。「不可逆」和「用户可见」不是代码里的分支，而是解释这个统一顺序为何必须如此的两条理由：意图必须先于副作用落盘，结果必须先于用户可见落盘；再加三个状态边界（输入准入、压缩前、轮末）。
+
+**这里说的「意图行」是什么**：就是模型返回的那条 assistant 消息本身，`tool_calls` 里的工具名和参数都在这一条里；**不是**每轮发给模型的工具定义 / schema（那份随请求走，不进会话日志），也不是「一次工具调用单独一行」——调用共享这条 assistant 消息，工具结果才各占一行（OpenClaw `toolResult` / Hermes `role=tool`）。若工具执行途中被打断：能感知的停止（`/stop`、`chat.abort`、超时）在收尾时补一条合成的工具结果，写明「调用被中断、结果未记录、是否生效未知」；硬崩后下次读历史时由配对修复补同样的占位（OpenClaw `openclawSyntheticMissingToolResult`）——恢复只补齐「调用—结果」配对，不重跑工具。
 
 ![没有图的 ReAct 怎么 checkpoint：追加日志与五个写入点](react-append-log-landing.svg)
 
-| 落点 | 为什么选这里 | Hermes（`~/quant/agent-src/hermes-agent`） | OpenClaw（`~/quant/agent-src/openclaw`） |
-| --- | --- | --- | --- |
-| ① 用户输入准入 | 输入先可靠落库，才谈得上重放；消费标记防重 | 回合开始 append user 行并 `_persist_session`（`agent/turn_context.py:1321`） | 「Inbound messages can be persisted before their turn enters the mailbox」（`docs/concepts/queue.md:23`），accepted row 一直拥有该输入直到 transcript 消费（`:287`） |
-| ② 模型给出 `tool_calls`、**工具执行之前** | **先写意图**：外部副作用不可撤销，崩了库里要看得出「发出过这个调用」 | `agent/turn_tool_round.py:126` append 后 `:144-146` flush，注释原话：“Persist the tool-call turn before any tool side effects so resume sees the executed block if a destructive tool restarts Hermes” | transcript 追加式条目（`id` + `parentId`）；流式开始前先记 writer claim，每次写带 `expectedWriterRunId`（`docs/concepts/agent-loop.md:54`） |
-| ③ 工具结果返回时 | **先落库、再发回调**：否则 UI 看到了库里却没有；且工具副作用可能把进程杀掉 | `agent/tool_executor.py:1160` append → `_flush_session_db_after_tool_progress` → **之后**才 `tool.completed` 回调；函数注释（`:214`）：“Flush tool-call progress to the session DB before any UI sees it (a tool side effect can kill the process before turn-end persistence runs)” | `tool_result_persist` 钩子**同步**在工具结果写入前跑（`docs/concepts/agent-loop.md:102`）；“Completed tool results stay in the transcript”（`:222`） |
-| ④ 异常分支 | 取消 / 跳过 / 参数非法也要补一行 tool 结果，否则历史断在「有调用无结果」 | `agent/tool_executor.py:1616 / 1790 / 1925 / 1956`：cancelled、skipped、invalid arguments 都补行 + flush | 失败有失败通知或终态记录；已完成工具结果保留 |
-| ⑤ 压缩前 + 轮末 | 压缩基线不能漏掉未落库的行；回复先落库再外发 | `agent/conversation_compression.py:2720` 压缩前先 flush；`agent/turn_final_response.py:360` 轮末 `_persist_session`（失败不中止本轮、靠重试） | 压缩生成为 `compaction` 条目（`firstKeptEntryId`、`tokensBefore`），生成期间新追加的消息保留；active branch 变了就中止不写（`docs/concepts/compaction.md:78`） |
+| 落点                             | 为什么选这里                                     | Hermes（`~/quant/agent-src/hermes-agent`）                                                                                                                                                                                                                                | OpenClaw（`~/quant/agent-src/openclaw`）                                                                                                             |
+| ------------------------------ | ------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| ① 用户输入准入                       | 输入先可靠落库，才谈得上重放；消费标记防重                      | 回合开始 append user 行并 `_persist_session`（`agent/turn_context.py:1321`）                                                                                                                                                                                                    | 「Inbound messages can be persisted before their turn enters the mailbox」（`docs/concepts/queue.md:23`），accepted row 一直拥有该输入直到 transcript 消费（`:287`） |
+| ② 模型给出 `tool_calls`、**工具执行之前** | **先写意图行**（模型这条带 `tool_calls` 与参数的 assistant 消息）：外部副作用不可撤销，崩了库里要看得出「发出过这个调用」       | `agent/turn_tool_round.py:126` append 后 `:144-146` flush，注释原话：“Persist the tool-call turn before any tool side effects so resume sees the executed block if a destructive tool restarts Hermes”                                                                         | transcript 追加式条目（`id` + `parentId`）；流式开始前先记 writer claim，每次写带 `expectedWriterRunId`（`docs/concepts/agent-loop.md:54`）                              |
+| ③ 工具结果返回时                      | **先落库、再发回调**：否则 UI 看到了库里却没有；且工具副作用可能把进程杀掉  | `agent/tool_executor.py:1160` append → `_flush_session_db_after_tool_progress` → **之后**才 `tool.completed` 回调；函数注释（`:214`）：“Flush tool-call progress to the session DB before any UI sees it (a tool side effect can kill the process before turn-end persistence runs)” | `tool_result_persist` 钩子**同步**在工具结果写入前跑（`docs/concepts/agent-loop.md:102`）；“Completed tool results stay in the transcript”（`:222`）                 |
+| ④ 异常分支                         | 取消 / 跳过 / 参数非法也要补一行 tool 结果，否则历史断在「有调用无结果」 | `agent/tool_executor.py:1616 / 1790 / 1925 / 1956`：cancelled、skipped、invalid arguments 都补行 + flush                                                                                                                                                                      | 失败有失败通知或终态记录；已完成工具结果保留                                                                                                                             |
+| ⑤ 压缩前 + 轮末                     | 压缩基线不能漏掉未落库的行；回复先落库再外发                     | `agent/conversation_compression.py:2720` 压缩前先 flush；`agent/turn_final_response.py:360` 轮末 `_persist_session`（失败不中止本轮、靠重试）                                                                                                                                               | 压缩生成为 `compaction` 条目（`firstKeptEntryId`、`tokensBefore`），生成期间新追加的消息保留；active branch 变了就中止不写（`docs/concepts/compaction.md:78`）                      |
+
+**「未消费输入行」到底是什么（OpenClaw）**
+
+- **表**：每个 agent 的会话库（`openclaw-agent.sqlite`）里有 `session_pending_inputs`（`src/state/openclaw-agent-pending-inputs-schema.ts:13`）。一行 = 一条已被接受、还没被某轮对话消费的用户输入（带 `session_key`、原始来源、发送者、排号 `seq`、状态）。
+- **流程**：入站消息先写进这张表（同 key 幂等，重复投递不重写），再进该会话的 mailbox；同 key 串行。turn 真正把它落进 transcript 时，记 `consumed_event_id` 指向那条 transcript 事件——之后不再执行（重启或同 key 重发都不会重跑）。
+- **终态**：被 Stop / reset / 删除 / 权限撤销 / 队列策略拒绝的，记 `end_cause`（如 `user-stop`）；没有可恢复原始来源的记 `restart-unrecoverable`，不会静默消失。
+- **崩溃恢复**：不需要 resume marker——重启时读这些未消费行（`queued` / `interrupted`），按 FIFO、用原始来源和发送者**当前**权限重放（`docs/concepts/session-controller.md:368-382`、`docs/concepts/queue.md:287-300`）。已提交到 transcript 的靠 `consumed_event_id` 跳过，不会重复回答；新消息进来先重试老输入，老输入仍失败就拒绝新输入（不插队）；临时权限或 dispatch 故障保留待重试。
+- **为什么这么设计**：防两件事——进程炸了消息丢（先落库再处理）、重启后重复回答（消费标记 + 幂等键）。保住的是「输入不丢」，不是「权限延续」：Stop / reset / 撤销之后不会靠重放复活。
 
 **不写的地方**：流式 token 中间不落库——半截 assistant 没有语义，落库会污染历史。Hermes 被打断时只把可见 partial 作为 `finish_reason: interrupted` 行落（`agent/turn_api_call.py:205-215`）。
 
@@ -1515,138 +1534,40 @@ ReAct 循环是线性的（`user → llm → (tool → llm)* → reply`），没
 
 ## 七、深挖：每个项目的失效边界与规模推演
 
-面试官聊开源项目，不会停在「它怎么做的」。通常按四层往下压：
-
-- **L1 是什么**：能不能把机制讲清楚（第二～五章）。
-- **L2 为什么**：取舍是什么、被否的方案是什么（第二～五章各「取舍」节）。
-- **L3 什么时候坏**：什么输入、什么配置、什么对抗能让它失效？失效后靠什么兜底？（本章；企业横切清单在第八章）
-- **L4 翻十倍与重做**：哪个维度翻十倍先炸？如果重来会改哪？（第九、十章）
+这一章只回答一件事：**它什么时候坏、坏了靠什么兜底。** 机制在第二～五章，取舍在各章「取舍」节；这里每家 4 条，一张表读完：结论一句话，后面两列是「什么时候坏」和「怎么兜底 / 代价」。规模翻十倍与重做见第九、十章。
 
 ![面试深挖的四层台阶](interview-depth-layers.svg)
 
-下面每个项目 4 道追问。每题第一行是「一句话」结论，后面按**事实**（官方文档口径）和**判断 / 推演**（架构推理）分开写。
-
 ### 7.1 OpenClaw 深挖
 
-**Q1：单 Gateway 是单点，怎么水平扩展？同一个 sessionKey 的消息怎么保证不被两个实例同时跑？**
-
-**一句话**：先把会话存储、lane 队列、渠道连接外置，再按 sessionKey 粘性分片——要搬的是状态与串行，不是推理。
-
-- 事实：Gateway 是单守护进程，会话存本地文件，lane / queue 在内存；会话文件的并发写要求单写者（文件锁是 opt-in 的）。官方定位是单机自托管，没有多实例方案。
-- 为什么不能直接多开：多实例会让同一个 sessionKey 的消息落到两个进程——同一份 JSONL 两个写者互相覆盖，同一会话的两段上下文并行交错。问题不在 Gateway 代码，而在「状态在本地 + 串行在内存」这个前提。
-- 翻十倍（会话数 ×10）：最先炸的不是 LLM，是 ① 单进程里按会话开的运行资源；② 本地 JSONL 追加与文件句柄；③ 渠道出站限流。改造顺序：会话存储外置（DB / 对象存储 + 每会话写租约）→ 按 sessionKey 哈希分片到多个 Gateway，粘性路由（同 key 永远同 shard）→ 队列与锁外置（单 key 单租约，shard 挂了租约过期可接管）→ 渠道连接层和调度层分开，连接可多副本。
-- 判断：别改 Agent 循环，也别改三层闸门；要动的是「状态与队列的物理位置」。只要保住「同一 key 单写者」，串行语义就还在。
+| # | 追问 | 一句话结论 | 什么时候坏 | 怎么兜底 / 代价 |
+| --- | --- | --- | --- | --- |
+| Q1 | 单 Gateway 是单点，怎么水平扩展？ | 要搬的是状态与串行，不是推理 | 会话存本地文件、lane / queue 在内存；多实例会让同一个 sessionKey 落到两个写者，互相覆盖 | 顺序：会话存储外置（每会话写租约）→ 按 sessionKey 粘性分片 → 队列与锁外置 → 渠道连接与调度分离。保住「同 key 单写者」，串行语义就还在 |
+| Q2 | prompt 注入把模型说服了，还剩几道防线？ | 四道闸门拦的是能力，不是意图 | 工具策略配宽；沙箱没关网或挂了宿主目录；审批卡片只写工具名不写参数；群聊谁都能唤起；identityLinks 配错 | 默认拒绝 + 最小能力集合 + 出站网络关闭 + 审计；系统提示词不算防线。记忆反而是攻击面：投毒一次，之后每个会话都自带指令 |
+| Q3 | 记忆为什么用 Markdown 文件？什么时候坏？ | 人可读、模型可写、不需要 schema 迁移 | 并发写；`MEMORY.md` 膨胀后注入被截断；工作区是目录、不是租户边界；检索召回错比没记忆更糟 | 索引当可重建的二级索引；写记忆要可审计、可按条删除，否则投毒和膨胀都没法治 |
+| Q4 | 主动检查每 30 分钟跑一次，成本怎么摊？ | 48 轮 / 天 / agent，20 个 agent = 960 轮 / 天，是常驻的固定税 | 每轮带主会话上下文，token 成本随主会话变长而涨 | 没事回 `NO_REPLY`；轻上下文或隔离执行；清单只留「值得主动说的事」；事件驱动优先（任务完成、阻塞走即时 follow-up）；按 agent 日预算 |
 
 ![把单机 OpenClaw 改成多实例：先动哪三样](openclaw-scale-out.svg)
 
-**Q2：prompt 注入把模型说服了，OpenClaw 还剩哪几道防线？每道在什么条件下失效？**
-
-**一句话**：剩四道防线，拦的是能力不是意图。
-
-| 防线                | 拦什么          | 失效条件                                   |
-| ----------------- | ------------ | -------------------------------------- |
-| 工具策略 allow / deny | 模型调不到没被允许的工具 | 配置过宽；子 Agent 收紧规则写错；把危险工具配进默认集合        |
-| Docker 沙箱         | 限制执行环境与出站网络  | network 没关；自定义镜像带密钥；把宿主机目录挂进去；装包把只读根放开 |
-| 人工审批              | 高风险动作要人点头    | 审批疲劳；审批卡片只写工具名不写完整参数；elevated 一开就长期有效  |
-| 身份边界              | 陌生发送者的指令不生效  | 群聊里任何成员都能唤起；identityLinks 配错把陌生人映射成主用户 |
-| 记忆（反向）            | 不是防线，是攻击面    | 投毒记忆写进 MEMORY.md 后，后续每个会话都「自带指令」       |
-
-- 判断：真正的防线是默认拒绝 + 最小能力集合 + 出站网络关闭 + 审计；系统提示词从来不算防线。被追问「为什么不直接 deny 而要审批」：可逆操作用审批换效率，不可逆操作能拦就拦；审批的价值取决于审批卡片上的信息完整度。
-
-**Q3：记忆为什么用 Markdown 文件？什么时候这套会坏？**
-
-**一句话**：文件对人可读、对模型可写、不需要 schema 迁移；坏在三处——并发写、膨胀被截断、多租户不是一个目录边界。
-
-- 为什么：模型能直接读写；人可读、可 diff、可 git；不需要 schema 迁移；检索靠可重建的索引。
-- 什么时候坏：① 并发写（单文件靠单写者 / 文件锁）；② 记忆膨胀（每次读今天 + 昨天扛得住，但 `MEMORY.md` 越来越大，要靠摘要或人工整理）；③ 多租户——工作区是一个目录，不是租户边界，隔离得靠操作系统账号或容器；④ 检索召回错——查错一条记忆比没有记忆更糟，模型会把错事实当真。
-- 判断：真相层保留文件没问题，但索引要当「可重建的二级索引」；写记忆要可审计、可按条删除，否则投毒与膨胀都没法治。
-
-**Q4：主动检查每 30 分钟跑一次，成本怎么摊？20 个 agent 挂一天是多少轮？**
-
-**一句话**：30 分钟一次 = 48 轮 / 天 / agent，20 个就是 960 轮 / 天；成本靠「没事不出声 + 轻上下文 + 日预算」压。
-
-- 事实：默认的 Proactive check 任务每 30 分钟跑一次，用主会话、等空闲、投递 owner 私聊；没更新回 `NO_REPLY`；可配 `activeHours`、`idleOnly`、隔离执行风格。
-- 算一笔（推演）：48 轮 / 天 / agent × 20 = 960 轮 / 天。每轮带主会话上下文，token 成本随主会话变长而涨——这是「常驻」的固定税。
-- 兜底：沉默机制（没事 `NO_REPLY`）、隔离或轻上下文执行（不拖整段主会话）、把检查清单缩到只有「值得主动说的事」、事件驱动优先（后台任务完成 / 任务阻塞走即时 follow-up，不必轮询）、按 agent 的日预算配额。
-- 判断：常驻助手最大的成本项不是对话，是主动轮次；面试里能主动说出这一条，比背任何一种架构都值钱。
-
 ### 7.2 OpenHands 深挖
 
-**Q1：EventLog 只增不减，跑 1000 个长任务 / 天，存储和恢复怎么算？为什么不会爆？**
-
-**一句话**：日志按事件数线性涨，单任务约 400KB、千任务 / 天约 400MB / 天；靠「周期快照 + 冷热分层 + 大结果外置」压住读放大。
-
-- 事实：Condenser 只改给 LLM 的 View，不删 EventLog；所以日志随时间线性增长，这是事件溯源的固有代价。
-- 算一笔（推演）：每任务 200 条事件 × 平均 2KB = 400KB / 任务；1000 任务 / 天 = 400MB / 天，一年约 146GB 原始日志。工具输出是主要变数，命令输出几 MB 很常见，实际可能再 ×5–10。恢复 1 个任务 = 重放 200 条事件；第三方论文解读的口径是 358 条事件重放约 18.9ms（不是官方基准），单任务很便宜，但批量恢复 / 时间旅行按事件量线性变贵。
-- 什么时候炸：① 存储成本线性；② 恢复时间随会话变长而变差（SLA 里这条会先红）；③ 大结果事件（命令输出、文件内容）单条 MB 级。
-- 改法：**快照 + 日志**——按周期把 ConversationState 物化一份快照，恢复时「快照 + 之后的日志」重放；日志冷热分层，冷数据归档进对象存储；大结果外置只存引用；按租户 TTL。
-- 判断：事件溯源不是「不用存状态」，是把「每次写状态」换成「写事件 + 读时物化」；读放大必须靠快照压住。SDK 把压缩做在视图层，存储层的快照要生产自己补。
-
-**Q2：安全分析用 LLM 给命令风险打分——它错了怎么办？**
-
-**一句话**：LLM 打分只是降噪器；硬边界是确定性的三件——最小能力集合、隔离执行环境、默认确认。
-
-- 事实：SecurityAnalyzer 给动作打低 / 中 / 高，低直接执行、中记警告、高阻断并请求确认；`readOnlyHint=false` 的工具自动加 LLM 风险预测。
-- 失败模式：对抗性输入（base64、借道 python、拼接命令）能骗过分类器；同一动作不同上下文评分不一致；分类器换模型后阈值漂移；多一次 LLM 调用就多一份延迟与成本。
-- 判断：它只是降噪器，不是硬边界。硬边界是三件确定性的事：能力集合（只给必要工具，最小权限）、执行环境（容器 / 无网 / 只读根）、默认确认（高风险默认要人点）。被否方案：纯黑名单（漏）、纯人工确认（疲劳）、纯 LLM 分类（可骗）——三层叠加才是答案。
-- 顺带一句：TradingAgents 里入参 / 出参的 safeParse 是「契约正确性」，不是「安全分析」，两者别混。
-
-**Q3：为什么用事件溯源，而不是每步存一份完整 state 快照？**
-
-**一句话**：快照读快但写放大、没历史；事件溯源写小、可审计，但要靠周期快照把重放压短——两家最后都走到「日志 + 快照」。
-
-- 对比：快照读 O(1)、实现简单，但每步全量序列化写放大，且只留最新一份、没有历史；事件溯源写小、天然审计与时间旅行、多消费者，代价是重放与日志增长。
-- 合流：事件溯源 + 周期物化快照，就是 LangGraph 的「超步 checkpoint + pending writes」。三家其实在往同一个点靠：**写路径轻，读路径用快照加速**。
-- 规模：事件数 ×10 → 重放时间 ×10；快照间隔是「恢复 SLA ↔ 存储成本」的旋钮。
-- 隐私硬题：不可变日志遇到「删除用户数据」怎么办？物理删单条会破坏重放一致性。做法：按用户密钥加密、删密钥（crypto-shredding），或者追加「删除事件」并在所有投影里脱敏；审计保留脱敏视图。这是架构决策，不是 SDK 能力。
-
-**Q4：并行工具默认 1——为什么不敢默认开？**
-
-**一句话**：并发会让共享状态竞态、偶发地错；默认串行是「稳定地慢」，要开并发先让工具声明读写资源。
-
-- 事实：`tool_concurrency_limit` 默认 1（串行），文档标实验性；并发风险是共享状态（同一文件、同一仓库、有状态 bash）、死锁与资源耗尽。
-- 判断：默认串行是对的选择——「稳定地慢」好过「偶发地错」。要开并发，先给每个工具声明读 / 写什么资源，调度器按资源分区：读并发、写互斥（Claude Code 的「读并发、写串行」就是这个形状）。
-- 回看 TradingAgents：你已经做了「连续 parallelSafe 才成组」——并发安全是工具属性，不是调度器拍脑袋。
+| # | 追问 | 一句话结论 | 什么时候坏 | 怎么兜底 / 代价 |
+| --- | --- | --- | --- | --- |
+| Q1 | EventLog 只增不减，跑 1000 个长任务 / 天会爆吗？ | 线性涨：约 200 事件 × 2KB ≈ 400KB / 任务 → 400MB / 天 | 存储线性涨；恢复时间随会话变长变差（先红的是恢复 SLA）；命令输出单条 MB 级，实际可能再 ×5–10 | 周期物化快照 + 之后的日志重放；冷热分层；大结果外置只存引用；按租户 TTL。压缩只在视图层，存储层快照要自己补 |
+| Q2 | 用 LLM 给命令风险打分，它错了怎么办？ | 只是降噪器，不是硬边界 | 对抗输入（base64、拼接命令）能骗过分类器；同一动作评分不一致；换模型后阈值漂移；多一次调用多一份延迟和成本 | 硬边界是三件确定性的事：最小能力集合、隔离执行环境、高风险默认确认。纯黑名单会漏、纯人工会疲劳、纯 LLM 可骗 |
+| Q3 | 为什么事件溯源，而不是每步存一份 state 快照？ | 快照读快但写放大、没历史；事件写小、可审计，但要靠快照压重放 | 事件数 ×10 → 重放时间 ×10；不可变日志遇到「删除用户数据」 | 事件 + 周期快照（和 LangGraph「超步 checkpoint + pending writes」同一形状）；隐私靠 crypto-shredding，或追加删除事件 + 所有投影脱敏 |
+| Q4 | 并行工具为什么默认 1？ | 「稳定地慢」好过「偶发地错」 | 共享状态竞态（同一文件、同一仓库、有状态 bash）、死锁、资源耗尽 | 先让每个工具声明读 / 写哪些资源，调度按资源分区：读并发、写互斥 |
 
 ### 7.3 LangGraph 深挖
 
-**Q1：挂上 Postgres checkpointer，两个 worker 同时跑同一个 thread_id，会怎样？**
-
-**一句话**：不会互斥——checkpointer 只管存取不管锁；同 thread 串行是调用方的活（锁 / 租约 / 单写者分区）。
-
-- 事实：checkpointer 只负责按 thread_id 存取快照；官方 checkpointer 文档没有承诺、也没有讨论同一 thread 的并发互斥；默认每个超步写全量 channel 值。
-- 推演：两个 run 各自读到同一份 checkpoint，各自执行、各自写回 → 后写覆盖前写，丢一个分支的状态；如果 state 里有累加型 reducer，两次写入会合并（顺序不定）；外部副作用执行两次。
-- 所以串行化是调用方的职责：按 thread_id 加锁 / 租约（DB 行锁、Redis 锁），或「一个 thread 固定一个 worker」的单写者分区，或交给平台层的 run 调度。
-- 类比：这和 OpenClaw 的 sessionKey 单写者、OpenHands 的 FIFO 锁是同一个问题——只是 LangGraph 把它留给了你。
-
-**Q2：state 里的 messages 越滚越大，checkpoint 先炸哪里？**
-
-**一句话**：写入 ≈ 超步数 × state 大小，state 随步数涨就是 O(N²)；最便宜的优化是 state 里只放 handle。
-
-- 事实（官方文档原话）：默认每个超步把每个 state channel 的完整值写进 checkpoint；累积型 channel（如 messages）会让存储持续增长。LangGraph ≥ 1.2 提供 DeltaChannel（beta），只存增量，体积从每步 O(N) 降到 O(1)。
-- 算例（推演）：代价 = 超步数 × state 大小；state 随步数线性增长时，总写入约 O(N²)。100 个超步、state 从 20KB 涨到 100KB → 单会话写入约 6MB；如果 state 里塞了 1MB 的检索结果，就变成 100MB 级。
+| # | 追问 | 一句话结论 | 什么时候坏 | 怎么兜底 / 代价 |
+| --- | --- | --- | --- | --- |
+| Q1 | 两个 worker 同时跑同一个 thread_id 会怎样？ | checkpointer 只管存取、不管锁 | 各自读同一份 checkpoint、各自写回 → 后写覆盖前写；累加型 reducer 合并顺序不定；外部副作用执行两次 | 串行化是调用方的事：按 thread_id 加锁 / 租约，或「一个 thread 固定一个 worker」的单写者分区。OpenClaw 的 sessionKey、OpenHands 的 FIFO 是同一个问题 |
+| Q2 | state 里的 messages 越滚越大，checkpoint 先炸哪？ | 写入 ≈ 超步数 × state 大小，累积型 channel 让它变成 O(N²) | 默认每个超步写全量 channel 值；100 超步、state 从 20KB 涨到 100KB 约 6MB，塞进 1MB 检索结果就是 100MB 级 | state 只放 handle、正文外置 → 限制历史版本数 → DeltaChannel（≥1.2，beta）→ durability 降级 → 摘要 messages。「什么该进 state」是架构决策 |
+| Q3 | interrupt 的「从头重跑」会踩什么坑？ | 副作用会执行两次 | 节点里先调支付 / 发短信 / 写库，再 interrupt 问确认；resume 时节点从头重跑，支付调了两次 | 先问再做（把副作用挪到 interrupt 之后，最便宜）；幂等键 / upsert；把「问」拆成独立纯节点；外部调用走 outbox。不从暂停那一行继续，是因为序列化调用栈跨进程太脆弱 |
+| Q4 | 并行分支的 reducer 合并顺序不定，怎么保证结果对？ | 默认后写覆盖会丢增量 | 数值型 count 并发写被覆盖；在 state 里生成随机 id 或时间戳，重放对不上 | 并行写入的 reducer 至少满足结合律（交换律看语义），用累加而不是覆盖 |
 
 ![checkpoint 的成本 = 超步数 × state 大小](langgraph-checkpoint-cost.svg)
-
-- 优化（代价从低到高）：① state 只放 handle，大对象进外部存储；② 限制历史版本保留数；③ DeltaChannel（≥1.2，beta）；④ durability 从 sync 降到 async / exit；⑤ 压缩 messages 本身（摘要历史）。
-- 判断：**「什么该进 state」是架构设计，不是配置**。state 里只放「重放必须的」，结果正文一律外置。
-
-**Q3：interrupt 的「从头重跑」在真实业务里会踩什么坑？**
-
-**一句话**：副作用会执行两次；最便宜的修法是把副作用挪到 interrupt 之后，再加幂等键。
-
-- 场景：节点里先调支付 / 发短信 / 写库，再 interrupt 问「确认吗」；resume 时节点从头重跑，支付调了两次。
-- 四层解法：① 幂等键 / upsert；② 把副作用挪到 interrupt 之后（先问、再做）；③ 把「问」拆成独立节点，问之前的节点保持纯函数；④ 外部调用走 outbox / 事件表。多数时候 ② 最便宜。
-- 反向问：为什么不从暂停那一行继续？要序列化 Python 调用栈 / 协程，跨进程重启后极脆弱；所以「重跑 + 幂等」是工程上唯一现实的选择——理解了这一点，所有框架的 HITL 都长这样。
-- 规模：节点越大、重跑越贵 → interrupt 放节点边界、节点要小且纯。
-
-**Q4：并行分支的 reducer 合并顺序不定，怎么保证结果对？**
-
-**一句话**：默认后写覆盖会丢增量；并行写入的 reducer 至少要满足结合律。
-
-- 默认 reducer 是后写覆盖 → 数值型 count 并发写会被覆盖丢增量；要用可结合的 reducer（如 operator.add / 自定义累加）而不是覆盖。
-- 并行合并对 reducer 的要求至少是结合律（交换律看语义）；否则「重放」与「实时」可能得到不同结果。
-- 反例：把「最近一次结果」当列表更新、在 state 里生成随机 id 或时间戳——重放对不上。
 
 ## 八、横切面：企业级就绪清单
 
@@ -1685,8 +1606,8 @@ P0 / P1 / P2 整改顺序（按投入产出）：
 | 鉴权与多租户 | SSO / RBAC / 租户 namespace / 行级权限 | 权限对象多了一层「Agent 代表谁操作」（委派链、最小权限）；隔离要覆盖会话、记忆、技能三类状态                    | 骨架照搬，加委派语义                                      |
 | 隔离     | 数据隔离、网络隔离                        | 运行时隔离：每个租户的工具白名单、沙箱、出网、可访问目录；副作用不可逆（发消息、改库、转账），不是行级权限能挡住的            | 能力隔离 + 沙箱 + 审批，不能只靠 ACL                         |
 | 成本     | 容量规划，成本随 QPS 近似线性                | 成本随「步数 × 上下文 × 模型」浮动，失败重试会放大；缓存命中与否差一个量级                             | 从容量规划变成「计量 + 硬预算 + 降级 + 缓存策略」                   |
-| 质量与发布  | 单测 + 集成测试，确定性断言                  | 输出非确定：同一输入两次结果不同；要统计指标（成功率、pass^k）、LLM-as-judge 校准、评测集当回归门禁          | 评测升级为一级工程（13.3 节）                               |
-| 信任边界   | 数据是数据，租户数据不可互读                   | 内容可能是指令（间接注入）：网页、邮件、RAG 文档、记忆都能左右模型行为；跨租户的知识 / 记忆是攻击面                | 多租户隔离之外，还要来源标注 + 不可信内容处理 + 记忆投毒防线（3.8 / 13.2 节） |
+| 质量与发布  | 单测 + 集成测试，确定性断言                  | 输出非确定：同一输入两次结果不同；要统计指标（成功率、pass^k）、LLM-as-judge 校准、评测集当回归门禁          | 评测升级为一级工程                               |
+| 信任边界   | 数据是数据，租户数据不可互读                   | 内容可能是指令（间接注入）：网页、邮件、RAG 文档、记忆都能左右模型行为；跨租户的知识 / 记忆是攻击面                | 多租户隔离之外，还要来源标注 + 不可信内容处理 + 记忆投毒防线（3.7 节） |
 | 变更管理   | 代码与配置版本化、灰度、回滚                   | prompt / 技能 / 记忆是运行时资产，甚至会被 Agent 自己改写（Hermes 学习闭环）→ 审计对象从「代码」扩到「行为」 | 版本化 + 回滚 + 审计要覆盖运行时资产                           |
 
 一句收口：**企业的门槛没变——身份、隔离、账本、门禁；变的是「隔离要隔离能力，账本要算推理，门禁要评非确定性，内容本身可能是攻击面」。** 面试时先答「骨架和互联网后台同构、可复用成熟方案」，再答这四条增量，就是架构师口径。
@@ -1772,63 +1693,281 @@ P0 / P1 / P2 整改顺序（按投入产出）：
 4. 「规模翻十倍，最先炸的是……，所以我现在就预留……接口。」
 5. 「这块我没有实测数据 / 没读过源码，不下断言，我会用一个小实验或压测验证。」
 
-## 十一、自测：基础 10 题 + 深挖 10 题
+## 十一、自测：基础 15 题 + 深挖 15 题
 
-### 11.1 基础 10 题（能答上 = 读懂了）
+### 11.1 基础 15 题（考设计，不背参数）
 
-1. OpenClaw 里 sessionKey 决定了什么？哪一类消息必须串行？
-2. 为什么说「session 不是记忆」？memory flush 在什么时候发生？
-3. OpenClaw 的工具策略、沙箱、elevated 是什么关系？为什么工具策略放在沙箱之前？
-4. 主动检查任务（原 Heartbeat）和隔离的定时任务有什么区别？各适合什么场景？
-5. OpenHands 为什么说 Agent 是「无状态」的？那状态在哪？
-6. OpenHands 的 `Condensation` 事件里有什么？为什么被压缩掉的事件还留在日志里？
-7. OpenHands 的确认模式如何做到「暂停之后接着跑」？
-8. LangGraph 的 checkpoint 什么时候落盘？节点中途崩溃时从哪重跑？
-9. LangGraph 里为什么 interrupt 之前的副作用必须幂等？
-10. 什么场景不需要 LangGraph？举一个反例说明。
+**1. OpenClaw 和 Hermes 都是常驻个人助手，但侧重点不同。它们各自加厚了哪几块？对应的需求链和代价是什么？**
 
-### 11.2 基础 10 题参考答案要点
+<details>
+<summary>看答案</summary>
 
-| 题  | 要点                                                                                                              |
-| -- | --------------------------------------------------------------------------------------------------------------- |
-| 1  | 决定哪些消息串行、哪些能并行、怎么避免串线；同一个 sessionKey 的消息串行（lane / queue），不同 key 并行                                              |
-| 2  | session 是工作交互历史，长期记忆是工作区 Markdown；flush 在「距压缩阈值还差 softThresholdTokens（默认 4000）」时触发一轮静默对话，用私有对话副本、默认开启           |
-| 3  | 策略最先且逐层收紧；沙箱管执行环境（Docker、无网、只读根）；elevated 是显式逃生舱。策略先于沙箱，因为沙箱化不能把上层拒掉的工具「解禁」                                     |
-| 4  | 两者现在都是自动化任务：主动检查跑在主会话、默认每 30 分钟、等空闲、投递 owner 私聊、没事回 `NO_REPLY`（持续关注）；隔离定时任务每次新 sessionId、按 cron 表达式（精确时间 / 后台活） |
-| 5  | Agent 只按事件历史推理、产出新事件；状态在 ConversationState + EventLog，靠重放事件得到给模型的视图                                             |
-| 6  | `forgotten_event_ids`、`summary`、`summary_offset`；旧事件留在日志里所以还能重放 / 审计 / 调试，只是在 LLM 视图里被过滤                        |
-| 7  | 高风险动作先不执行，状态置 `WAITING_FOR_CONFIRMATION` 并 return；批准后动作成为 pending，下一个 step 第一步先执行它                              |
-| 8  | 每个超步边界落快照，节点函数中途不落；节点中途崩 → 这个超步内的节点从头重跑（节点内可用 task 恢复已完成的子步骤）                                                   |
-| 9  | resume 时节点从函数开头重新执行，interrupt 之前的代码会再跑一遍，所以写库 / 发请求必须幂等                                                         |
-| 10 | 单 Agent、单循环、无中断无并行时：写 while + 工具表更简单直接                                                                          |
+OpenClaw 的需求是「随时被找、替我办事、长任务能续、事后能查」：除了权限 / 审批 / 审计 / 多 agent 治理，还每天把做过的事沉淀进每日笔记（`memory/YYYY-MM-DD.md`）、记忆与会话各一条检索线、长任务压缩留原文可续、Skill Workshop 默认开也能自动提取 skill；代价是配置重、上手慢。Hermes 的需求是「越用越懂我、跑哪都在」：自动从会话里提取记忆和 skill，但记忆有 2200 / 1375 字符硬上限，只能在受限空间里不断更新、合并精简与归档；代价是容量硬顶，放不下的只能退到检索或 skill 里
 
-### 11.3 深挖 10 题（能扛追问 = 能面架构师）
+</details>
 
-1. OpenClaw 单 Gateway 多实例化，哪三样东西要先外置？为什么不是先换 LLM？
-2. prompt 注入成功之后，OpenClaw 还剩哪几道防线？各在什么条件下失效？
-3. 主动检查默认 30 分钟，20 个 agent 挂一天跑多少轮主会话？成本怎么压？
-4. OpenHands 的 Condenser 不删日志，日志会怎么爆？你会加什么？
-5. 事件日志不可变，遇上「删除用户数据」你怎么办？
-6. OpenHands 用 LLM 给命令打风险分，被对抗样本骗过时，真正的硬边界是什么？
-7. LangGraph 的 checkpointer 能不能防两个 worker 同跑一个 thread_id？为什么？你怎么办？
-8. state 里 messages 越滚越大，checkpoint 的写入成本怎么算？优化手段按代价从低到高怎么排？
-9. interrupt 重跑在支付场景会出什么事？最便宜的修法是什么？
-10. 三个项目里哪三组机制其实在解决同一个问题？举出来并说清共同点。
+**2. 为什么两家都把「会话记录」和「长期记忆」分开存？各自的分工是什么？**
 
-### 11.4 深挖 10 题参考答案要点
+<details>
+<summary>看答案</summary>
 
-| 题  | 要点                                                                                                                                                                                 |
-| -- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1  | 会话存储、lane / queue 串行、渠道连接；单点在「状态与串行在本地」，不在推理能力，换 LLM 不解决问题                                                                                                                         |
-| 2  | 工具策略、沙箱、审批、身份边界；失效条件：策略过宽、网络没关或镜像带密钥、审批疲劳与信息不全、identityLinks 配错、记忆投毒                                                                                                               |
-| 3  | 48 轮 / 天 / agent × 20 = 960 轮 / 天；没事回 `NO_REPLY`、隔离 / 轻上下文执行、检查清单只留值得主动说的事、事件驱动优先、日预算配额                                                                                            |
-| 4  | Condenser 只改 View，日志按事件数线性涨；加快照 + 冷热分层 + 大结果外置引用 + TTL                                                                                                                             |
-| 5  | 物理删会破坏重放一致性；crypto-shredding（删密钥）或追加删除事件 + 投影脱敏，审计留脱敏视图                                                                                                                            |
-| 6  | 沙箱 + 工具能力白名单 + 默认确认 / 确定性规则；LLM 评分只是降噪器，不是边界                                                                                                                                       |
-| 7  | 不能；checkpointer 只管存取，官方未承诺并发互斥；按 thread 锁 / 租约 / 单写者分区或平台层串行化                                                                                                                      |
-| 8  | 写入 ≈ 超步数 × state 大小，随步数 O(N²)；优化：state 放 handle → 限历史版本 → DeltaChannel（≥1.2 beta）→ durability 降级 → 压缩 messages                                                                     |
-| 9  | 支付会执行两次；最便宜：把副作用挪到 interrupt 之后（先问后做），再加幂等键 / upsert                                                                                                                               |
-| 10 | 三组：① 同会话单写者：OpenClaw sessionKey 串行 = OpenHands FIFO 锁 = LangGraph 外部 thread 锁；② 压缩留痕：OpenHands Condensation = TradingAgents 指针裁剪 = LangGraph state 瘦身；③ 持久化恢复：事件重放 = checkpoint 续跑 |
+会话是「这一次干过什么」的过程记录，供恢复与回放；记忆是「长期成立的事实与偏好」，供之后直接注入。会话会压缩、按会话过期；记忆要持久、可控、跨会话
+
+</details>
+
+**3. OpenClaw 用 sessionKey 分桶、Hermes 靠单库加租约：各自解决什么并发问题？代价是什么？**
+
+<details>
+<summary>看答案</summary>
+
+OpenClaw 一个会话一条串行队列，按 sessionKey 分桶，避免同一对话并发交错；代价是跨会话不共享状态、路由要按 key 设计。Hermes 单库 + 租约保证同一会话单写者，代价是单点数据库与锁竞争
+
+</details>
+
+**4. 同样是压缩，OpenClaw 做结构化摘要、Hermes 起子会话：为什么会不一样？原文到底丢没丢？**
+
+<details>
+<summary>看答案</summary>
+
+原文都没丢——OpenClaw 留在 transcript 条目里、Hermes 留在 `messages` 表里，只是模型当前看到的活动视图里，旧消息被摘要替换；要回查靠检索 / 会话历史，原文是恢复与审计的底料。差别在组织方式：OpenClaw 在同一会话追加一条 `compaction` 条目（摘要 + 保留最近原文 `firstKeptEntryId` + 之后的新消息），连续性好，适合一个长期会话不断续；Hermes 压缩时新建子会话存摘要、父会话收尾，上下文按压缩链拼、旧代可整代归档，代际清晰、单代大小可控
+
+</details>
+
+**5. 记忆写入口：OpenClaw 放开写、读端兜底；Hermes 硬上限拒写。各自的适合场景和代价是什么？**
+
+<details>
+<summary>看答案</summary>
+
+OpenClaw：放开写、原样留盘，读端截断 + 检索兜底。适合长期积累、事实多的个人助理或项目（跨周跨月、细节随时要回查），代价是上下文会带进旧值、得靠检索核对。Hermes：写入端硬上限（2200 / 1375 字符）拒写，整份注入。适合偏好少而精的个人助手（记忆当常驻小抄，大块知识放 skill 或项目文件），上下文成本固定可预测；代价是装不下时逼模型自己合并删减，细节只能外置。
+
+</details>
+
+**6. 两家的工具都不写死在 agent 代码里，而是登记成一张表、运行时再按策略过滤。为什么这样设计？**
+
+<details>
+<summary>看答案</summary>
+
+工具本来就是随请求把 schema 发给模型（模型只看得到本轮允许的工具），宿主执行时按名字查表找处理函数。做成注册表是为了三点：① 可插拔——内置、插件、MCP 都往同一张表登记，加工具不用改循环；② 可按场景裁剪——按 agent、渠道、权限过滤出本轮该给模型的工具集，不该给的不发，而不是在提示里写「别用」；③ 可治理——审计、风险分级、审批都挂在表上。硬编码进代码，每加一个工具都要改循环和授权判断
+
+</details>
+
+**7. 为什么权限和审批必须放在模型之外？OpenClaw 的三道限制（工具策略 → 沙箱 → 审批）各管哪一段？**
+
+<details>
+<summary>看答案</summary>
+
+模型输出不可信（会被注入、会被骗），权限必须由宿主强制：策略管「允许哪些工具」并逐层收紧，沙箱管「在哪执行」（Docker / 无网 / 只读根），审批管「这次高风险动作要不要人点头」
+
+</details>
+
+**8. 两家都有「后台复盘、沉淀技能」的学习闭环，为什么说机制同构？真正的差别在哪？**
+
+<details>
+<summary>看答案</summary>
+
+都是默认每 10 次迭代后台 review 一次，把做法沉淀成 `SKILL.md`、可回滚；差别在治理：OpenClaw 只管 skill（有 draft / 归档 / Undo），Hermes 的 review 同时管 memory 与 skill、curator 归档可恢复
+
+</details>
+
+**9. TradingAgents 按角色裁剪上下文，OpenClaw 用单循环 + 会话压缩：为什么 TradingAgents 要按角色拆、OpenClaw 不拆？各自代价是什么？**
+
+<details>
+<summary>看答案</summary>
+
+TradingAgents 的交易场景本身能按领域分开：基本面、行情、新闻、情绪，还有多空、风险偏好、组合决策。所以按领域设计不同专家角色，每个角色只看自己领域要看的材料（按角色裁剪），再汇到共享状态里做判断——用领域分工换质量和可复现，代价是角色和协作关系要预先设计、新增领域要改代码。OpenClaw 是通用个人助手，问题边界不清、随时变，所以不按领域拆固定角色，用单循环 + 会话压缩、需要时临时派子代理；代价是行为不定、质量看提示与模型
+
+</details>
+
+**10. 要给 OpenClaw 加一个新能力（比如接一个内部系统），最小要动哪几层？为什么不改 agent 循环？**
+
+<details>
+<summary>看答案</summary>
+
+最小动「配置 + 技能」两层：注册工具（内置 / 插件 / MCP），在 `tools.profile` 与 allow / deny 里开权限，需要时写个 skill 说明用法；agent 循环、会话、压缩都不用改。因为循环只认注册表和策略，工具是数据不是代码分支
+
+</details>
+
+**11. 入口：一条微信 / 飞书消息进来，到进入某个会话开始干活，中间经过哪几步？OpenClaw 和 Hermes 分别怎么分桶、怎么排队？**
+
+<details>
+<summary>看答案</summary>
+
+渠道适配器先把平台消息归一化（发件人、会话、线程、附件），再按绑定 / 路由找 agent 与 sessionKey（OpenClaw 像 `agent:<id>:<channel>:<peer>` 按会话分桶，Hermes 按频道 / 会话），同 key 进同一队列串行、不同 key 并行
+
+</details>
+
+**12. 执行循环：一次 step 怎么切？模型流式输出和工具调用分别在什么时候、落到哪里？**
+
+<details>
+<summary>看答案</summary>
+
+一次 step = 读装配好的上下文 → 调模型 → 若有 `tool_calls` 就逐个执行、结果回填 → 再做下一步。流式 token 不落库，最终 assistant 消息（含 `tool_calls`）在工具执行前落一行，每个工具结果各落一行；并行工具调用共用这一条 assistant 消息，各自结果分行、按调用 id 配对
+
+</details>
+
+**13. 状态与记忆：为什么同一套上下文里既有「会话日志」又有「Markdown 记忆文件」？会话快照又是什么、什么时候写？**
+
+<details>
+<summary>看答案</summary>
+
+日志记「这次干了什么」、供恢复与回放；Markdown 记忆记「长期成立的事实」，跨会话直接注入。会话快照在开工时把基线冻结下来（`sessionDiffBaseline` 的文件路径 + 内容哈希、`skillsSnapshot`、`systemPromptReport`），用来事后对账、看当时加载了哪些技能和系统提示
+
+</details>
+
+**14. 工具与权限：工具注册表里一条记录记什么？有了 allow / deny，为什么还需要风险分级和审批？**
+
+<details>
+<summary>看答案</summary>
+
+记四样：工具名、说明、参数 schema、执行函数。allow / deny 只回答「这个工具能不能用」，回答不了「这一次这组参数危不危险」——所以高风险工具还要风险分级 / 审批 / 沙箱兜底
+
+</details>
+
+**15. 编排与恢复：OpenClaw 没有图，那「委派」和「恢复」靠什么撑？什么场景下图反而更合适？**
+
+<details>
+<summary>看答案</summary>
+
+委派靠 `sessions_spawn` 开临时子代理（主 agent 决定派不派，结果回传）；恢复靠追加日志 + 未消费输入行重建上下文。它没有条件边、并行汇聚和人工节点，适合开放、随时变的任务；要表达固定依赖、分支、暂停、可回测，就用图
+
+</details>
+
+### 11.2 深挖 15 题（能扛追问 = 能面架构师）
+
+**1. OpenClaw 单 Gateway 多实例化，哪三样东西要先外置？为什么不是先换 LLM？**
+
+<details>
+<summary>看答案</summary>
+
+会话存储、lane / queue 串行、渠道连接；单点在「状态与串行在本地」，不在推理能力，换 LLM 不解决问题
+
+</details>
+
+**2. prompt 注入成功之后，OpenClaw 还剩哪几道防线？各在什么条件下失效？**
+
+<details>
+<summary>看答案</summary>
+
+工具策略、沙箱、审批、身份边界；失效条件：策略过宽、网络没关或镜像带密钥、审批疲劳与信息不全、identityLinks 配错、记忆投毒
+
+</details>
+
+**3. 压缩什么时候触发、保留多少，应该怎么定？为什么不是拍一个「窗口 80%」？**
+
+<details>
+<summary>看答案</summary>
+
+触发点取 min(窗口 85%, 窗口 − 输出预留)：既不超过窗口比例，也给本轮输出留出空间（输入顶满会直接超窗）；固定 80% 既没考虑输出预留，也没考虑不同模型窗口不一样。保留最近 2 万 token 原文（`keepRecentTokens`），工具调用与结果成对不拆，旧摘要事实继承。设太晚会还没压就超窗，设太早会频繁压缩、摘要质量下降、前缀缓存反复失效
+
+</details>
+
+**4. 会话表按 `(session_id, seq)` 一行一条事件，一个活跃会话跑几个月会怎样？怎么控？**
+
+<details>
+<summary>看答案</summary>
+
+单会话事件一直追加，默认 5000 条（`maxEntries`）就裁；再配 `pruneAfter` 30 天、冷存 30 天转压缩 JSONL、总盘 10GB 上限。分桶后热数据只在活跃会话里，旧会话归档
+
+</details>
+
+**5. 会话要长期保留、又要支持「删除用户数据」，追加日志怎么办？**
+
+<details>
+<summary>看答案</summary>
+
+日志行不改（改了重放会对不上），删除分两步：先追加一条「删除 / 失效」记录，读和检索时把对应消息过滤掉、不再注入模型；内容层面要么落盘时就只存引用不存原文，要么原文单独加密、删时销毁密钥，行还在但内容解不开。代价是日志里仍留 id、时间这些壳；要连壳都不留，只能按用户或会话整段物理删，代价是该会话失去重放能力
+
+</details>
+
+**6. OpenClaw 记忆放开写、读端截断兜底，什么情况下会翻车？怎么补？**
+
+<details>
+<summary>看答案</summary>
+
+放开写会把一次性闲聊、过期结论都写进去；读端只留头尾 2 万字符，中间事实静默丢失，模型还可能引用旧值。补：来源标记 `origin_class`、摘要只记最新 + `Unverified` 段、用 `memory_search` 回查
+
+</details>
+
+**7. Hermes 的 2200 / 1375 硬上限在什么业务场景会卡死？怎么破？**
+
+<details>
+<summary>看答案</summary>
+
+项目有很多长期约定（比如 50 条开发规范）时 2200 字符装不下，反复删减会丢细节；破法：稳定规则放项目文件或 skill 按需读，记忆只放高频短事实
+
+</details>
+
+**8. 两家审计账本只记元数据、不记内容，为什么故意这样设计？代价是什么？**
+
+<details>
+<summary>看答案</summary>
+
+账本要能长期留存、被同事查、不含敏感内容，所以只记「谁在何时调了哪个工具、成没成」；代价是答不了「搜了什么、返回了什么」，内容回放得看 trajectory（有保留上限、默认脱敏）
+
+</details>
+
+**9. Hermes 的 Kanban（任务图 + dispatcher 拉 worker）和 OpenClaw 的 `sessions_spawn` 临时子代理，分别什么时候用？**
+
+<details>
+<summary>看答案</summary>
+
+临时子任务、需要独立视角（调研 / 审校）、结果回传即可 → `sessions_spawn`；一批任务有依赖、要并行排、要失败重试与监控 → Kanban。前者强在权限与角色治理，后者强在任务调度
+
+</details>
+
+**10. Hermes 从单机扩到分布式（多实例、20 个群并发），会先被哪块卡住？怎么改？**
+
+<details>
+<summary>看答案</summary>
+
+先卡在「单机 + 单库」：会话和消息都在本机 `state.db`（SQLite WAL，靠文件锁），多实例跨机不能共用；租约、cron、Kanban dispatcher 都绑在本机进程 / 本地文件上，多开会重复跑任务。改法：按会话分片或换 PG / MySQL，租约与单写者改成数据库行锁或 Redis 锁，调度器加选主 / 分布式锁，沙箱与文件按实例隔离。代价是从单机简单变成分布式复杂度
+
+</details>
+
+**11. 入口：同一个 sessionKey 的队列被一个慢任务堵住会怎样？OpenClaw 和 Hermes 各怎么解？**
+
+<details>
+<summary>看答案</summary>
+
+堵：慢工具、等审批、模型超时都会占住这个会话，后面的消息只能排队（OpenClaw 排进该会话队列，Hermes 有 `busy_input_mode` 决定插队还是等）。解：超时 / abort / watchdog，慢活丢给子代理，或把队列做成可中断的
+
+</details>
+
+**12. 执行循环：流式输出 + 并行工具调用时，怎么保证 UI 看到的和库里落的一致？断线重连怎么不丢不重？**
+
+<details>
+<summary>看答案</summary>
+
+先落库再推 UI（durability fence）：最终 assistant 消息先写、每个工具结果写完再回调；流式 token 不落，只落定稿。重连按 `(session_id, seq)` 增量补，天然不重；并行调用共一条 assistant 消息、结果按 id 各一行，中途崩溃补合成占位
+
+</details>
+
+**13. 状态与记忆：会话快照的哈希对账能不能当「强一致凭证」？什么情况下会漏？**
+
+<details>
+<summary>看答案</summary>
+
+不能。它只对有限文件（最多 500 个、未跟踪 100 个、总 16MB）算 `sha256(路径 + 状态 + 内容)`，跳过忽略项和大文件；进程外改动、临时文件、生成产物都可能不入账——它是「变更提示」，不是强一致凭证
+
+</details>
+
+**14. 工具与权限：模型自己选工具，怎么防止它绕过风险分级？真正的硬边界在哪？**
+
+<details>
+<summary>看答案</summary>
+
+靠宿主强制：风险分级只是提示，工具没被 allow 就调不到，危险工具默认要走审批，exec 在沙箱里（无网 / 只读根），审批不能被对话绕过。要分开「模型能调用」和「被允许执行」
+
+</details>
+
+**15. 编排与恢复：没有图时，怎么保证一个委派出去的长任务「一定会被收回来」？父会话崩了怎么办？**
+
+<details>
+<summary>看答案</summary>
+
+显式等待用 `agents_wait` + `runTimeoutSeconds`，回传出 announce / `completionTarget`；父会话崩了子结果仍在子会话里，但父不会自动续写——所以要么把父会话做成可恢复（日志 + 未消费输入），要么把待收的活记成可查的状态。无图系统的「一定收回」靠超时和可查，不靠拓扑保证
+
+</details>
 
 ## 十二、够用的判据：学习时盯住这五条
 
@@ -1837,141 +1976,13 @@ P0 / P1 / P2 整改顺序（按投入产出）：
 | # | 判据（能过才算够）                                                  | 怎么自测                                          | 对应本文章节                                        | 常见缺口             |
 | - | ---------------------------------------------------------- | --------------------------------------------- | --------------------------------------------- | ---------------- |
 | 1 | 白板 30 分钟画出一个多租户 Agent 系统，扛住 10 个追问（隔离、成本、失败恢复、权限、评测）       | 限时 30 分钟，只画分层 + 数据流 + 失败路径，讲完录音回听             | 10.2、10.6、第八章                                 | 缺限时演练：读会 ≠ 当场画得出 |
-| 2 | 脱口说出 TradingAgents 的 5 个关键数字（步数上限、token 预算、并行上限、单次成本、评测覆盖） | 不看文档，30 秒说完，并说出每个数字是实测还是估算                    | 6.3、7.2 Q1、第九章估算式                             | 缺实测数字；估算要标口径     |
+| 2 | 脱口说出 TradingAgents 的 5 个关键数字（步数上限、token 预算、并行上限、单次成本、评测覆盖） | 不看文档，30 秒说完，并说出每个数字是实测还是估算                    | 7.2 Q1、第九章估算式                             | 缺实测数字；估算要标口径     |
 | 3 | 讲出 3 个自己踩过的失败案例与修复过程                                       | 每个 60 秒：现象 → 根因 → 修复 → 怎么防回归                  | 第七章深挖的答法                                      | 缺真实案例，别拿别人的项目凑   |
 | 4 | 任意给两个方案，能说「选 X 不选 Y，因为 Z；如果 A 不成立就换 B」                     | 抽 3 对（事件溯源 vs 快照、审批 vs 直接执行、单体 vs 路由），各说 60 秒 | 各章「取舍」节、10.6 句式                               | 缺口头练习：心里懂、嘴上说不清  |
-| 5 | 不查资料手写一个含工具调用、超时、重试、上限的 loop                               | 白纸或编辑器，30 分钟内跑通一个假 LLM 的最小闭环                  | 1.1 骨架、4.3 step 流程、5.5 interrupt 语义、13.1–13.2 | 缺手写：读代码不等于写得出    |
+| 5 | 不查资料手写一个含工具调用、超时、重试、上限的 loop                               | 白纸或编辑器，30 分钟内跑通一个假 LLM 的最小闭环                  | 1.1 骨架、4.3 step 流程、5.5 interrupt 语义 | 缺手写：读代码不等于写得出    |
 
 学习时怎么用这张表：
 
 - [ ] 每读完一章，回来对一次：这章能帮我过哪条判据？
 - [ ] 标「缺」的三条（限时演练、实测数字、手写 loop）只能在自己的项目上补，读文档补不了。
 - [ ] 面试前一周只做五件事：两条白板题、一组数字、三个失败案例、三对取舍、一遍手写 loop。
-
-## 十三、六个没讲透的难点：模型层、工具失败、上下文、子 Agent、失效定位、评测
-
-前十二章讲的是「框架长什么样、什么时候坏、翻十倍怎么办」。这一章往下再挖一层——框架之下、每个 Agent 都绕不开、面试又最爱问的工程难点。13.1–13.3 各展开一个（模型调用层、工具失败的六种形状、评测与可观测），13.4 把另外三个（多 Agent 隔离、上下文预算、失效定位）合成一张表，先当结论用，要细看再单独展开。
-
-### 13.1 模型调用层：一次 llm() 调用里的五个旋钮
-
-**一句话**：`resp = llm(ctx, tools=...)` 不是黑盒——前缀怎么排、工具给几个、流式怎么收、校验错了怎么办、挂了退回谁，五个决定每个都花 token 或准确率。
-
-**（1）前缀布局与缓存：压缩和缓存共用同一条前缀**
-
-![模型调用的前缀布局：命中区、追加区、被压缩改写的段](llm-call-knobs.svg)
-
-| 项     | 口径（Anthropic prompt caching 文档，2026-12）                                          |
-| ----- | -------------------------------------------------------------------------------- |
-| 断点    | 最多 4 个；自动缓存落在「最后可缓存块」，显式断点放在指定块上                                                 |
-| 最小可缓存 | 512 / 1,024 / 2,048 / 4,096 token，视模型而定；不够就不缓存、也不报错（两个 cache token 计数都为 0）       |
-| TTL   | 默认 5 分钟，每次命中免费续期；可选 1 小时（写价更高）                                                   |
-| 倍率    | 读 0.1×（部分新模型 0.05× / 0.025×）；写 1.25×（5 分钟）/ 2×（1 小时）                             |
-| 顺序    | tools → system → messages；改 tools 整条作废；改 system 则 system 之后作废；只追加 messages 前缀仍命中 |
-| 回看窗口  | 没匹配时最多往前回看 20 个位置（断点算第 1 个；连续 tool_use / tool_result 各算 1 个）                     |
-
-三条对 Agent 结构的直接约束：
-
-1. **system 里别放会变的东西**（时间戳、会话 id、随机问候）：它们在消息最前面，每轮变一次，整个前缀永远 miss。动态信息放最后一条消息。
-2. **工具列表在会话中途别增删**：tools 一变，tools / system / messages 全部失效。会话启动时冻结，或用厂商给的「会话中途注入」办法（Anthropic 文档给了 mid-conversation system message 与 tool_addition beta 的绕法，并注明 Claude Sonnet 5 不支持）。
-3. **压缩不是免费的**（上图②）：改写 messages 前缀，断点之后整段缓存作废，改写段要按 1.25× 重写。算账（推演）：前缀 50k 历史、读 0.1× 时每轮约 5k 等效 token；压成 5k 摘要后，压缩那轮要约 6.25k 等效（写），之后每轮约 0.5k——压完还要跑 ≥2 轮就摊回来，压完就结束等于白付。这只算提示侧等效 token，不含输出。所以 OpenClaw 的「空闲摘要」（会话够长、缓存还热时提前压）不是顺手做的：它把压缩挪到了「后面还有轮次」的位置。
-
-**（2）工具定义本身是 token 和准确率的双重成本**
-
-| 事实                   | 数值 / 口径                                                                                                                                                                                               |
-| -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 工具定义计入输入 token、按输入计费 | OpenAI：函数注入系统消息，计入上下文并按输入 token 计费；Anthropic：tools 参数、tool_use、tool_result 都算输入 token                                                                                                                 |
-| 工具调用额外系统提示           | Anthropic 各模型 286–675 token（auto / none 时）：Opus 5.5 / Sonnet 5.5 / Haiku 5.5 为 286，Sonnet 5 为 354，Opus 4.7 为 675                                                                                      |
-| 工具多了选不准              | Anthropic：可用工具超过 30–50 个后选对工具的能力下降；OpenAI 软建议：一轮开始可用函数 < 20 个                                                                                                                                         |
-| 多 MCP 的现实体量          | GitHub + Slack + Sentry + Grafana + Splunk 约 55k token 的工具定义，「还没干活」就花掉                                                                                                                                |
-| 延迟加载                 | Anthropic tool search：工具标 `defer_loading: true`，模型搜出 3–5 个再展开，官方称通常减少 85%+；OpenAI 的 tool_search / defer_loading 仅 gpt-5.4+ 支持；Anthropic 建议 ≥10 个工具或定义 > 10k token 时启用，最常用的 3–5 个不延迟，MCP toolset 可整组延迟 |
-
-一句判断：**OpenClaw 的一行技能索引、OpenHands 按 MCP inputSchema 懒生成、TradingAgents 的 brief 上限，跟厂商的 tool search 是同一个原则——先给目录，按需给全文。** 差别只是延迟加载这一层，现在厂商 API 原生做了。
-
-**（3）流式与工具调用：参数是分片到达的**
-
-- 工具入参在流里是增量 JSON 片段（OpenAI 的 `arguments` 增量、Anthropic 的 `input_json_delta`），半截 JSON 不可解析；并行调用时多个工具的片段交错到达，要按 index / block 分桶拼完再解析。
-- 取舍：流式换来首字延迟与可打断，代价是状态机变复杂（半截调用、断流重试、用户中途打断）；非流式简单但所有答案等到整轮结束。常见折中：模型输出的文字流式给 UI，工具调用收齐、校验通过再执行——因为工具执行有副作用。
-- 推演：用户中途打断要定义「已产生的副作用怎么办」，这跟 5.5 节 interrupt 重跑是同一道题。
-
-**（4）结构化输出只管「像」，不管「对」**
-
-- 两家都有 strict 模式（Anthropic：`strict: true`；OpenAI：`strict: true` + required 列全 + `additionalProperties: false`）保证调用符合 schema。
-- schema 合法 ≠ 业务合法：`amount: -1`、`order_id` 全零都合法。应用层仍要 safeParse + 业务校验（TradingAgents 已有）。
-- 校验失败时把校验器的错误原样回填给模型（跟 13.2 的第 ① 种形状同一条路），比原样重试有效。
-
-**（5）并行调用与降级链**
-
-- 并行：OpenAI 一次响应可有多个 call，**每个都要回结果**；Anthropic 每个 tool_use 必须紧跟一个 tool_result，失败也回（`is_error: true`），格式不对直接 400；不想要并行可 `disable_parallel_tool_use`。这就是为什么 OpenHands 默认并发 1（4.5 节）——并行开不开、怎么合并，取决于厂商协议与工具语义。
-- 降级链（推演）：主模型超时 / 5xx → 有限重试 → 同族备用模型（同 schema）→ 降级为「只答不调工具」→ 明确失败。关键：降级后把「这次是谁答的」写进 trace，否则排查像鬼故事。
-
-> **60 秒口述**：模型调用层就五个旋钮：前缀怎么排（缓存命中靠它，system 别放会变的东西、工具中途别增删）、工具给几个（定义本身就是 token，超过 30–50 个还选不准，多的用延迟加载）、流式怎么收（工具参数是分片 JSON，收齐再执行）、校验错了怎么办（strict 保证形似，业务校验还得自己来）、挂了退回谁（降级链要记进 trace）。压缩和缓存共用一条前缀——压缩改写历史，缓存就失效，这是「什么时候压」要算的账。
-
-### 13.2 工具失败：六种形状，六种回填
-
-![工具失败的六种形状与对应回填](tool-failure-shapes.svg)
-
-**一句话**：错误是给模型看的「数据」，不是异常堆栈——先分型，再选「回填让模型改参 / 代码重试 / 直接停」；重试次数与总时限由代码定，不由模型定。
-
-四条来自官方文档的硬口径：
-
-- **模型可能再调一次**：Anthropic 文档写明客户端工具失败时用 `tool_result` + `is_error: true` 回传，并提醒「Claude 可能用新的 tool_use 再调一次，所以要限制循环里的重试次数」。
-- **每个调用都要有结果**：一次响应多调用时每个都要回；无返回值的工具也要回字符串（OpenAI：成功 "success"、失败 "failure"），不能回空。
-- **失败格式由应用定**：OpenAI 的 `function_call_output.output` 是字符串，格式（JSON / 错误码 / 纯文本）由你定，模型自行解释——这一段就是你的设计空间。
-- **工具结果是不可信输入**：Anthropic 文档把工具结果列为外部不可控内容（网页、邮件、上传文件、第三方 API），可能夹带指令（indirect prompt injection），应留在 tool_result 里当不可信数据处理。
-
-三条硬规则：
-
-1. **错误消息短、可操作**：什么失败、为什么、下一步试什么；堆栈与密钥进 trace、不回填（回填了既泄漏又浪费 token）。
-2. **重试纪律写在代码里**：瞬时失败由代码退避重试（只对幂等的），不要让模型为网络抖动浪费一轮上下文；永久失败明确标 `retryable: false`，免得模型换着参数反复撞墙。整个任务再加一层 deadline 与最大调用数（OpenAI 文档建议）。
-3. **回填要带「类型」**：可重试 / 不可重试 / 需改参数 / 需人介入——模型下一轮才知道是改参、换路还是停。
-
-对照 TradingAgents：入参 / 出参 safeParse 覆盖 ①，指针化长结果覆盖 ⑤，连续 parallelSafe 才并发是并行的纪律；缺的主要是 ②（代码层重试）和 ③（给错误分型）——这两样恰好是 13.3 的评测能量出来的。
-
-### 13.3 评测与可观测：怎么证明它变好了
-
-![评测三层：单工具层、单步层、端到端任务层](eval-three-layers.svg)
-
-**一句话**：评测评的是「终态对不对、稳不稳、花了多少」，不是「工具是不是按我写的顺序调的」；能不能上线看最上层，出没出问题看下层。
-
-| 指标            | 定义                                                 | 层       |
-| ------------- | -------------------------------------------------- | ------- |
-| 任务成功率         | 终态断言通过的比例（库里的状态 / 文件内容 / 回复满足 rubric）              | L3      |
-| pass^k        | 同一任务跑 k 次**全部**成功的比例；k=1 是成功率，k>1 测一致性（τ-bench 提出） | L3      |
-| 平均步数 / 工具调用数  | 达成任务花了几步；步数突然涨常是先兆                                 | L2 / L3 |
-| 错调率 / 冗余调用率   | 选了不该选的工具、重复调同一个工具                                  | L1 / L2 |
-| 单任务成本         | token 分项（输入 / 输出 / 缓存读 / 缓存写）× 单价                  | L2 / L3 |
-| 恢复成功率         | 中途崩溃 / 中断后能接着完成的比例                                 | L3      |
-| HITL 触发率与误触发率 | 多少任务要人介入、其中多少本不需要                                  | L3      |
-
-- **评结果，不评路径**：断言终态（订单状态、文件内容、回复里的关键事实），不要断言「第 3 步必须调 search」。路径只用来诊断；锁死路径的评测改一次提示就全红，等于没有评测。
-- **评测集怎么长出来**：从真实 trace 抽 50–100 条（成功、失败、边界都放）→ 标期望终态 → 线上失败样本当天进回归集 → 每次改 prompt / 工具 / 模型版本跑一遍，P0 全过才放。大而全不如小而稳。
-- **LLM-as-judge 的四个已知偏差**（公开研究口径，如 MT-Bench 等）：位置偏差（先出现的更好）、冗长偏差（更长 = 更好）、自我偏好（偏好同族模型的输出）、复杂推理上的局限。校准办法：成对比较时交换顺序取一致；rubric 写到可判定（「是否给了具体金额并说明依据」而不是「答得好不好」）；抽 20–50 条人工标注对一致性；judge 与被评模型尽量不同族。
-- **可观测的三个用途**：排障（trace 定位到哪层）、成本（token 分项、缓存命中率）、评测样本回流（失败 trace → 回归集）。trace 必备字段见上图底部。
-
-落回你自己：TradingAgents 目前 0 测试、EVALS 未实现。面试被问就直说：「这是 P0，我先做了 X 没做它的原因是 Y；最低配的评测是 30–50 条端到端用例 + 每次改提示跑一遍 + 成本看板。」——诚实加方案，比假装做过强得多。
-
-### 13.4 另外三个难点：一张表先记住
-
-| 难点                   | 核心问题                          | 一句话结论                                                                              | 展开时的三个要点                                                                                                                                                                                        |
-| -------------------- | ----------------------------- | ---------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 多 Agent / 子 Agent 隔离 | 隔离上下文省了什么、丢了什么？               | 买的是「不污染 + 可并行 + 权限可收窄」，付的是「信息丢失 + 重复探索 + 成本叠加」；单链任务别拆                              | ① 收益：主上下文只进结构化结论；子任务可并行、可用便宜模型、只给最小工具集（OpenHands TaskToolSet 就是独立对话）② 代价：子 Agent 看不到主对话里的隐含约束，brief 要写清对象、边界、输出格式；回传是结构化摘要而非整段对话；失败要能单独重试 ③ 三个别拆的信号：任务是一条直线、步数 < 10、子结果强依赖主上下文                  |
-| 上下文预算分配              | 系统提示、工具、记忆、历史、工具结果各占多少，超了先砍谁？ | 先把预算表定死：系统 + 工具是固定额，记忆索引一行 / 条，历史与工具结果分剩下的；超了按「旧工具结果 → 旧历史 → 摘要 → 系统提示与用户原话不动」的次序砍 | ① 顺序即策略：最不可再生的（用户原话、当前目标）最后动 ② 大结果永远外置：截断 + 指针 + 分页读（TradingAgents 已有）③ 压缩阈值是总预算的函数（如 OpenClaw 的 min(窗口 85%, 窗口 − 输出预留)），别拍一个 80% 了事                                                            |
-| 失效五层定位               | Agent 挂了，怎么 3 分钟里知道是哪层？       | 先分层再排障：模型层 → 工具层 → 编排层 → 外部依赖 → 对抗层；每层有症状、看哪条 trace 字段、兜底是什么                       | ① 模型层：格式错 / 不调工具 / 绕圈 / 拒答 → 看原始响应与 stop_reason ② 工具层：超时、参数错、结果过大 → 看工具段状态与校验错误 ③ 编排层：死循环、状态损坏、恢复重跑错 → 看步数上限、checkpoint、重放一致性 ④ 外部依赖：限流、5xx、配额 → 看 429/50x 与退避日志 ⑤ 对抗层：指令注入、记忆投毒 → 看工具结果来源与权限日志 |
-
-这三行先当面试结论用；哪一行需要再深一层，后续单独展开。
-
-
-## 附：出处与版本注记
-
-| 资料 | 口径 | 备注 |
-|---|---|---|
-| docs.openclaw.ai（gateway / session / memory / memory-search / compaction / skills / sandbox / heartbeat 迁移 / automations 各页） | 2026-12 访问 | 默认值（18789、debounce 2000ms、每 30 分钟主动检查、memoryFlush softThresholdTokens 4000、keepRecentTokens 20000、checkpoint 预算 6000、压缩阈值 min(85%, 窗口 − 输出预留)）出自官方文档。注：Heartbeat 已迁移为普通自动化任务，3.7 节按迁移后口径；旧版「HEARTBEAT_OK / 600 秒超时 / lightContext」等说法已删除 |
-| docs.openhands.dev（sdk/arch：overview、agent、conversation、events、condenser、tool-system；guides：parallel-tool-execution） | 2026-12 访问 | 默认值（max_size 120、keep_first 4、tool_concurrency_limit 1 等）出自官方文档 |
-| docs.langchain.com（LangGraph graph-api、checkpointers、interrupt / Command） | 2026-12 访问 | 默认值 10,007 适用于 1.1.4+，1.0.6–1.1.3 为 10,000 |
-| docs.langchain.com（checkpointers） | 2026-12 访问 | 官方原话：默认每个超步把每个 channel 的完整值写入 checkpoint；DeltaChannel 需 langgraph ≥ 1.2 且为 beta；durability 三档 exit / async / sync（该页未写默认值） |
-| docs.anthropic.com（prompt caching、tool use overview、handle tool calls、tool search tool） | 2026-12 访问 | 缓存：断点最多 4 个、最小可缓存 512–4096 token（视模型）、TTL 5 分钟默认 / 1 小时可选、读 0.1×（部分模型 0.05× / 0.025×）、写 1.25× / 2×、回看窗口 20 个位置。工具：使用系统提示额外 286–675 token（视模型）；可用工具 > 30–50 个准确率下降；多 MCP 场景约 55k token、tool search 官方称省 85%+ 且默认加载 3–5 个；`is_error`、「模型可能再调一次要限重试」、「工具结果当不可信内容」出自 handle tool calls |
-| platform.openai.com（function calling） | 2026-12 访问 | 一轮开始可用函数 < 20 个为软建议；工具定义计入上下文并按输入 token 计费；tool_search / defer_loading 仅 gpt-5.4+；`max_tool_calls` 只管内置工具，自定义函数跨轮上限由应用层强制；无返回值工具回 "success"/"failure" |
-| 评测相关（τ-bench 的 pass^k、MT-Bench 的 LLM-as-judge 偏差） | 公开论文口径 | 13.3 的 pass^k 定义与 judge 偏差列表来自公开研究，不是厂商产品文档；具体数值以论文为准 |
-| 第三方源码拆解（OpenHands / LangGraph / OpenClaw 生态文章） | 2025–2026 公开资料 | 只用于交叉印证，与官方文档冲突处一律以官方为准 |
-
-注意口径：第七～十章与第十三章里标「推演」「判断」的段落属于架构推理（规模估算、失效分析、多实例改造方案），不是三个开源项目的官方实现承诺。面试时也要这样区分说——「官方做了 A；B 是我判断要补的」，这是加分项而不是减分项。

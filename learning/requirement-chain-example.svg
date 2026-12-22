@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="680" viewBox="0 0 680 248" role="img" aria-label="一条因果链怎么读：需求、功能要求与硬约束、设计、违反后果，以 OpenClaw 随时从任意渠道找到它为例">
   <title>一条因果链怎么读：需求 → 功能要求 + 硬约束 → 设计 → 后果</title>
-  <desc>横向三步：需求「随时从任意渠道找到它」；中间格把功能要求（接多个渠道）与硬约束（会话、记忆、权限只有一份）叠在一起；右边是设计「单内核 Gateway」。下方红条写违反硬约束的后果：每渠道各一个 bot，跨平台失忆、权限审计无法统一。</desc>
+  <desc>横向三步：需求「随时从任意渠道找到它」；中间格把功能要求（接 20+ 渠道，每条消息落到某个 agent 的某个会话）与硬约束（渠道各有协议与身份，同一个人在不同渠道是不同 ID；一个会话一条线性历史）叠在一起；右边是设计「单 Gateway 进程 + 每渠道适配器 → bindings 路由 → sessionKey」。下方红条写违反硬约束的后果：每渠道各起一个 bot 各管各的；或不分人全塞进一个主会话，多人串台。</desc>
   <style>
     :root {
       --fg: #1f2328; --muted: #59636e;
@@ -43,16 +43,16 @@
 
   <rect x="200" y="72" width="220" height="88" rx="8" fill="var(--neutral-bg)" stroke="var(--neutral-bd)" stroke-width="0.5"/>
   <rect x="208" y="80" width="204" height="34" rx="5" fill="var(--orange-bg)" stroke="var(--orange-bd)" stroke-width="0.5"/>
-  <text class="s" x="216" y="94" fill="var(--orange-fg)">功能要求：接多个渠道</text>
-  <text class="s" x="216" y="106" fill="var(--orange-sub)">Telegram / Slack / 微信 / Webhook…</text>
+  <text class="s" x="216" y="94" fill="var(--orange-fg)">功能要求：接 20+ 渠道</text>
+  <text class="s" x="216" y="106" fill="var(--orange-sub)">每条消息要落到某 agent 的某会话</text>
   <rect x="208" y="118" width="204" height="34" rx="5" fill="var(--red-bg)" stroke="var(--red-bd)" stroke-width="0.5"/>
-  <text class="s" x="216" y="132" fill="var(--red-fg)">硬约束：会话·记忆·权限只有一份</text>
-  <text class="s" x="216" y="144" fill="var(--red-sub)">不能每个渠道各存一份</text>
+  <text class="s" x="216" y="132" fill="var(--red-fg)">硬约束：渠道身份各不同</text>
+  <text class="s" x="216" y="144" fill="var(--red-sub)">同一人在不同渠道是不同 ID</text>
 
   <rect x="450" y="72" width="210" height="88" rx="8" fill="var(--green-bg)" stroke="var(--green-bd)" stroke-width="0.5"/>
-  <text class="h" x="465" y="100" fill="var(--green-fg)">单内核 Gateway</text>
-  <text class="m" x="465" y="118" fill="var(--green-sub)">入站 → 路由 → 会话</text>
-  <text class="s" x="465" y="136" fill="var(--green-sub)">所有渠道共用一份状态与审计</text>
+  <text class="h" x="465" y="100" fill="var(--green-fg)">单 Gateway + 渠道适配器</text>
+  <text class="m" x="465" y="118" fill="var(--green-sub)">bindings → agent → sessionKey</text>
+  <text class="s" x="465" y="136" fill="var(--green-sub)">默认 main：直聊并进主会话</text>
 
   <polygon points="182,116 170,110 170,122" fill="var(--muted)"/>
   <line x1="168" y1="116" x2="174" y2="116" stroke="var(--muted)" stroke-width="1"/>
@@ -64,6 +64,6 @@
   <text class="s" x="318" y="176" fill="var(--red-fg)">违反硬约束的后果</text>
 
   <rect x="20" y="186" width="640" height="46" rx="8" fill="var(--red-bg)" stroke="var(--red-bd)" stroke-width="0.5"/>
-  <text class="m" x="32" y="206" fill="var(--fg)">不这么做：每个渠道各起一个 bot、各存各的历史 → 同一个人跨平台就失忆；权限与审计也没法统一管。</text>
+  <text class="m" x="32" y="206" fill="var(--fg)">不这么做：每渠道各起一个 bot → 审批 / 审计各自为政；或默认 main 不分人全并进一个会话 → 多人互相串台。</text>
   <text class="s" x="32" y="222" fill="var(--red-sub)">读完这张图，再看 1.3 三张表的四栏：想考你的是「为什么非这样不可」，不是背设计名字。</text>
 </svg>

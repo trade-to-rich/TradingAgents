@@ -1,0 +1,103 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="680" viewBox="0 0 680 556" role="img" aria-label="OpenClaw 派子 agent 的固定管线：模型只调 sessions_spawn，后面是闸门、定身份、建会话、排队、回传、收尾">
+  <title>OpenClaw 派子 agent：模型只调一个工具，后面是固定管线</title>
+  <desc>模型侧只知道 sessions_spawn 的 schema 与描述、系统提示的 Delegation 段，以及子 agent 可再派的提示；调用后运行时依次做：建前闸门（allowAgents、深度、并发、工具策略）→ 定子会话身份（agent:id:subagent:uuid，isolated 或 fork）→ 建会话（写 session_nodes 与 transcript_events）→ 起子 run（排进父的 subagent 通道）→ 默认 announce 回传并唤醒父一次 → 收尾与恢复（cleanup、归档、优雅停机续跑、崩溃不续跑）。</desc>
+  <style>
+    :root {
+      --fg: #1f2328; --muted: #59636e;
+      --neutral-bg: #f6f8fa; --neutral-bd: #d0d7de;
+      --green-bg: #dafbe1; --green-bd: #4ac26b; --green-fg: #1a7f37; --green-sub: #116329;
+      --blue-bg: #ddf4ff; --blue-bd: #54aeff; --blue-fg: #0969da; --blue-sub: #0550ae;
+      --orange-bg: #fff1e5; --orange-bd: #fb8f44; --orange-fg: #bc4c00; --orange-sub: #953800;
+      --red-bg: #ffebe9; --red-bd: #ff8182; --red-fg: #cf222e; --red-sub: #a40e26;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --fg: #e6edf3; --muted: #9198a1;
+        --neutral-bg: #161b22; --neutral-bd: #30363d;
+        --green-bg: #12261a; --green-bd: #3fb950; --green-fg: #7ee787; --green-sub: #aff5b4;
+        --blue-bg: #0c2d6b; --blue-bd: #388bfd; --blue-fg: #79c0ff; --blue-sub: #a5d6ff;
+        --orange-bg: #3d1e00; --orange-bd: #f0883e; --orange-fg: #ffa657; --orange-sub: #ffd8a8;
+        --red-bg: #4d0f13; --red-bd: #f85149; --red-fg: #ff7b72; --red-sub: #ffa198;
+      }
+    }
+    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }
+    .ttl { font-size: 14px; font-weight: 600; }
+    .sub { font-size: 10px; font-weight: 400; }
+    .h { font-size: 11px; font-weight: 600; }
+    .m { font-size: 9.5px; font-weight: 400; }
+    .s { font-size: 8.5px; font-weight: 400; }
+    .n { font-size: 11px; font-weight: 600; }
+  </style>
+
+  <text class="ttl" x="20" y="24" fill="var(--fg)">OpenClaw 派子 agent：模型只调一个工具，后面是固定管线</text>
+  <text class="sub" x="20" y="42" fill="var(--muted)">模型能决定的只有「调不调、传什么参数」；建会话、隔离、排队、回传、恢复都由 spawnSubagentDirect 按序做。</text>
+
+  <!-- 模型侧 -->
+  <rect x="20" y="54" width="640" height="98" rx="8" fill="var(--blue-bg)" stroke="var(--blue-bd)" stroke-width="0.6"/>
+  <text class="h" x="32" y="73" fill="var(--blue-fg)">模型这一侧：它怎么知道、能决定什么</text>
+  <text class="m" x="32" y="91" fill="var(--blue-sub)">① 工具清单给 sessions_spawn 的 schema + 描述（何时派、hidden / visible、cleanup、worktree、不要循环 poll）</text>
+  <text class="m" x="32" y="107" fill="var(--blue-sub)">② 系统提示的 Delegation 段：主会话 prefer、其它会话 suggest；cron 会话提示 collect + agents_wait</text>
+  <text class="m" x="32" y="123" fill="var(--blue-sub)">③ 子 agent 自己：深度没到 maxSpawnDepth 时，提示里写「可以再往下派」；到了就不写</text>
+  <text class="s" x="32" y="141" fill="var(--blue-fg)">策略把工具拿掉（minimal profile / 渠道与发送者策略 / 子 agent 默认无 session 工具）→ 清单里没有它，提示段也省掉</text>
+
+  <!-- 步骤 1 -->
+  <rect x="20" y="162" width="640" height="44" rx="6" fill="var(--neutral-bg)" stroke="var(--neutral-bd)" stroke-width="0.5"/>
+  <circle cx="38" cy="184" r="11" fill="var(--blue-bg)" stroke="var(--blue-bd)" stroke-width="0.5"/>
+  <text class="n" x="38" y="188" text-anchor="middle" fill="var(--blue-fg)">1</text>
+  <text class="h" x="58" y="180" fill="var(--fg)">调工具 sessions_spawn</text>
+  <text class="s" x="58" y="196" fill="var(--muted)">task 必填；可选 context=isolated|fork、model、agentId、visible、cleanup、runTimeoutSeconds、worktree；不接 target/channel</text>
+  <path d="M330 206 L330 214" stroke="var(--neutral-bd)" stroke-width="0.8" fill="none"/>
+  <path d="M326 211 L330 216 L334 211" stroke="var(--neutral-bd)" stroke-width="0.8" fill="none"/>
+
+  <!-- 步骤 2 -->
+  <rect x="20" y="218" width="640" height="44" rx="6" fill="var(--neutral-bg)" stroke="var(--neutral-bd)" stroke-width="0.5"/>
+  <circle cx="38" cy="240" r="11" fill="var(--orange-bg)" stroke="var(--orange-bd)" stroke-width="0.5"/>
+  <text class="n" x="38" y="244" text-anchor="middle" fill="var(--orange-fg)">2</text>
+  <text class="h" x="58" y="236" fill="var(--fg)">建前闸门（都过了才建）</text>
+  <text class="s" x="58" y="252" fill="var(--muted)">allowAgents / maxSpawnDepth=5 / maxConcurrent=8 / maxChildrenPerAgent=5 / 子默认失去 session 工具；不过直接 error，什么都不建</text>
+  <path d="M330 262 L330 270" stroke="var(--neutral-bd)" stroke-width="0.8" fill="none"/>
+  <path d="M326 267 L330 272 L334 267" stroke="var(--neutral-bd)" stroke-width="0.8" fill="none"/>
+
+  <!-- 步骤 3 -->
+  <rect x="20" y="274" width="640" height="44" rx="6" fill="var(--neutral-bg)" stroke="var(--neutral-bd)" stroke-width="0.5"/>
+  <circle cx="38" cy="296" r="11" fill="var(--blue-bg)" stroke="var(--blue-bd)" stroke-width="0.5"/>
+  <text class="n" x="38" y="300" text-anchor="middle" fill="var(--blue-fg)">3</text>
+  <text class="h" x="58" y="292" fill="var(--fg)">定子会话身份</text>
+  <text class="s" x="58" y="308" fill="var(--muted)">key = agent:&lt;agentId&gt;:subagent:&lt;uuid&gt;；isolated 新开空转写，fork 把父转写分叉过去；同时定模型、thinking、cwd、worktree</text>
+  <path d="M330 318 L330 326" stroke="var(--neutral-bd)" stroke-width="0.8" fill="none"/>
+  <path d="M326 323 L330 328 L334 323" stroke="var(--neutral-bd)" stroke-width="0.8" fill="none"/>
+
+  <!-- 步骤 4 -->
+  <rect x="20" y="330" width="640" height="44" rx="6" fill="var(--neutral-bg)" stroke="var(--neutral-bd)" stroke-width="0.5"/>
+  <circle cx="38" cy="352" r="11" fill="var(--blue-bg)" stroke="var(--blue-bd)" stroke-width="0.5"/>
+  <text class="n" x="38" y="356" text-anchor="middle" fill="var(--blue-fg)">4</text>
+  <text class="h" x="58" y="348" fill="var(--fg)">建子会话</text>
+  <text class="s" x="58" y="364" fill="var(--muted)">写 session_nodes（新 key → current_session_id）与 transcript_events；created_via=spawn、parent_session_key=父；发 session.created</text>
+  <path d="M330 374 L330 382" stroke="var(--neutral-bd)" stroke-width="0.8" fill="none"/>
+  <path d="M326 379 L330 384 L334 379" stroke="var(--neutral-bd)" stroke-width="0.8" fill="none"/>
+
+  <!-- 步骤 5 -->
+  <rect x="20" y="386" width="640" height="44" rx="6" fill="var(--neutral-bg)" stroke="var(--neutral-bd)" stroke-width="0.5"/>
+  <circle cx="38" cy="408" r="11" fill="var(--blue-bg)" stroke="var(--blue-bd)" stroke-width="0.5"/>
+  <text class="n" x="38" y="412" text-anchor="middle" fill="var(--blue-fg)">5</text>
+  <text class="h" x="58" y="404" fill="var(--fg)">起子 run</text>
+  <text class="s" x="58" y="420" fill="var(--muted)">排进父自己的 subagent 通道；Gateway 的 agent RPC 返回 childSessionKey + runId；父可继续干或 sessions_yield 等结果</text>
+  <path d="M330 430 L330 438" stroke="var(--neutral-bd)" stroke-width="0.8" fill="none"/>
+  <path d="M326 435 L330 440 L334 435" stroke="var(--neutral-bd)" stroke-width="0.8" fill="none"/>
+
+  <!-- 步骤 6 -->
+  <rect x="20" y="442" width="640" height="44" rx="6" fill="var(--green-bg)" stroke="var(--green-bd)" stroke-width="0.6"/>
+  <circle cx="38" cy="464" r="11" fill="var(--green-bg)" stroke="var(--green-bd)" stroke-width="0.5"/>
+  <text class="n" x="38" y="468" text-anchor="middle" fill="var(--green-fg)">6</text>
+  <text class="h" x="58" y="460" fill="var(--green-fg)">结果回传：默认 announce</text>
+  <text class="s" x="58" y="476" fill="var(--green-sub)">子最后一条 assistant 回复作为完成事件送回父、唤醒父一次；collect / visible / expectsCompletionMessage=false 是另外几种</text>
+  <path d="M330 486 L330 494" stroke="var(--neutral-bd)" stroke-width="0.8" fill="none"/>
+  <path d="M326 491 L330 496 L334 491" stroke="var(--neutral-bd)" stroke-width="0.8" fill="none"/>
+
+  <!-- 步骤 7 -->
+  <rect x="20" y="498" width="640" height="44" rx="6" fill="var(--neutral-bg)" stroke="var(--neutral-bd)" stroke-width="0.5"/>
+  <circle cx="38" cy="520" r="11" fill="var(--red-bg)" stroke="var(--red-bd)" stroke-width="0.5"/>
+  <text class="n" x="38" y="524" text-anchor="middle" fill="var(--red-fg)">7</text>
+  <text class="h" x="58" y="516" fill="var(--fg)">收尾与恢复</text>
+  <text class="s" x="58" y="532" fill="var(--muted)">cleanup keep|delete、父归档级联、空闲 60 分钟可归档；优雅停机=标 resume；崩 / SIGKILL 不续跑（有最终答复补投，否则 interrupted）</text>
+</svg>

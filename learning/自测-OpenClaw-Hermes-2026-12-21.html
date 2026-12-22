@@ -335,9 +335,9 @@
           <summary><span class="lbl-open">显示答案</span><span class="lbl-close">收起</span></summary>
           <div class="ans">
           <ul>
-<li><strong>范围</strong>：<code>sources = ["memory"]</code> → <code>MEMORY.md</code>、<code>USER.md</code>、<code>memory/YYYY-MM-DD.md</code>（含 slug 变体）、<code>memory/imports/*</code></li>
-<li><strong>会话流水</strong>：默认不在内；要进需 <code>experimental.sessionMemory: true</code> + <code>sources</code> 加 <code>"sessions"</code></li>
-<li><strong>查会话原文</strong>：<code>sessions_search</code>（纯全文）+ <code>sessions_history</code></li>
+<li><strong>默认只搜记忆文件</strong>：<code>sources = ["memory"]</code>，索引 <code>MEMORY.md</code>、根 <code>USER.md</code>、<code>memory/**/*.md</code>（<code>YYYY-MM-DD.md</code> 与 <code>YYYY-MM-DD-&lt;slug&gt;.md</code> 两种，含 <code>memory/imports/{codex,claude-code,hermes}/*</code>）；<code>memory.search.extraPaths</code> 可追加目录</li>
+<li><strong>会话流水默认不在内</strong>：要进混合检索必须<strong>两个都开</strong>——<code>memory.search.experimental.sessionMemory: true</code>（索引开关；只加 sources 不生效）+ <code>sources</code> 加 <code>"sessions"</code>；进线后仍受 <code>tools.sessions.visibility</code>（默认 <code>all</code>，即能看到别人的会话）约束</li>
+<li><strong>查会话原文走另一条线</strong>：<code>sessions_search</code> 做纯全文检索（FTS，不走向量）；再用 <code>sessions_history</code> 按命中的会话打开原文（含工具输出，分页 <code>nextOffset</code>）。这是默认做法，不用改 <code>memory_search</code></li>
 </ul>
           <span class="ref">详见 3.4</span></div>
         </details>
@@ -361,9 +361,11 @@
           <summary><span class="lbl-open">显示答案</span><span class="lbl-close">收起</span></summary>
           <div class="ans">
           <ul>
-<li><strong>再乘时效</strong>：日记 30 天半衰期；<code>MEMORY.md</code> / <code>USER.md</code> evergreen 不过期</li>
-<li><strong>再乘重要度</strong>：1–10，缺失按中性算</li>
-<li><strong>MMR 去重</strong>：λ 0.7，只调顺序、不改分数</li>
+<li><strong>公式</strong>：<code>混合相关度 × 时效衰减 × 重要度乘数</code> → 再过 MMR 重排</li>
+<li><strong>时效</strong>：带日期的日记 <code>memory/**/YYYY-MM-DD.md</code>（含 slug 变体）按 <code>exp(−ln2 × 天数 / 30)</code> 衰减，默认 30 天半衰期（一个月前的日记权重剩 50%）；<code>MEMORY.md</code>、<code>USER.md</code>、<code>memory/</code> 下无日期文件 evergreen 不衰减</li>
+<li><strong>重要度谁定</strong>：<strong>写入时由写记忆的工作流（带模型的写入器）打 1–10 分</strong>，写一次就定；存在条目行尾的 HTML 注释里，如 <code>&lt;!-- importance: 9 --&gt;</code>（索引表存 <code>importance</code> 列）。不是用户手填、也不是查询时再叫模型打分</li>
+<li><strong>重要度乘多少</strong>：<code>0.75 + 分值 × 0.05</code> → 1 分 0.80、5 分 1.00、10 分 1.25；<strong>没写（NULL）按中性 = 1</strong></li>
+<li><strong>MMR 去重</strong>：λ = <code>0.7</code>，Jaccard 算片段 token 重叠，排序分 <code>0.7 × 归一化相关度 − 0.3 × 与已选结果的最大相似度</code>；只重排、不改分数、不影响 <code>minScore</code> 资格，且只在 hybrid 路径跑</li>
 </ul>
           <span class="ref">详见 3.4</span></div>
         </details>
@@ -435,14 +437,16 @@
         </details>
       </article>
       <article class="qa">
-        <div class="q"><span class="num">26</span><span class="who-both">两家对比</span><span class="qt">被叫做 checkpoint 的东西要分哪三类？OpenClaw / Hermes 分别记什么？</span></div>
+        <div class="q"><span class="num">26</span><span class="who-both">两家对比</span><span class="qt">压缩摘要算不算 checkpoint？它存在哪？那崩溃恢复到底靠什么？OpenClaw / Hermes 分别记什么？</span></div>
         <details>
           <summary><span class="lbl-open">显示答案</span><span class="lbl-close">收起</span></summary>
           <div class="ans">
           <ul>
-<li><strong>① 逐事件日志</strong>：一直追加，意图行 + 结果行</li>
-<li><strong>② 压缩摘要</strong>：决定模型看到什么（Hermes 代际归档 / OpenClaw <code>compaction</code> 条目带 <code>firstKeptEntryId</code>）</li>
-<li><strong>③ 恢复标记</strong>：resume marker——优雅停机写，启动时插入系统输入并重放未消费队列</li>
+<li><strong>先分清：不是一个概念，是三样东西被混叫</strong>——① 崩溃恢复（追加日志 + 持久输入行，不是快照）· ② 压缩摘要 · ③ 优雅停机恢复标记（resume marker）</li>
+<li><strong>压缩摘要 ≠ 恢复快照</strong>：它只是「替换模型看到的旧消息」，不能拿来回滚或续跑执行到一半的任务；OpenClaw 文档确实把 9 段摘要叫 checkpoint（<code>compaction</code> 条目，带 <code>firstKeptEntryId</code> / <code>tokensBefore</code>），那是「模型视图的检查点」，不是 LangGraph 那种状态快照</li>
+<li><strong>存哪：都落本地盘</strong>——OpenClaw 写进会话 transcript（<code>openclaw-agent.sqlite</code> 的 <code>compaction</code> 条目，Gateway 重启还在）；Hermes 写成 <code>state.db</code> 里一条带 <code>_compressed_summary</code> 的消息行</li>
+<li><strong>崩溃恢复靠什么</strong>：OpenClaw 靠 transcript 追加日志 + 未消费输入行；Hermes 靠 <code>state.db</code> 的 messages 追加 + turn lease / uid 幂等；恢复单位是轮/事件，不是全量快照</li>
+<li><strong>恢复标记</strong>：优雅停机时写 resume marker，启动时插入系统输入并重放未消费队列</li>
 </ul>
           <span class="ref">详见 6.4</span></div>
         </details>
@@ -472,18 +476,28 @@
         </details>
       </article>
       <article class="qa">
-        <div class="q"><span class="num">29</span><span class="who-oc">OpenClaw</span><span class="qt">OpenClaw 的会话多了会膨胀吗？<code>session.maintenance</code> 按什么淘汰、按什么兜底？哪些会话不删？<code>MEMORY.md</code> 这些记忆文件会被清掉吗？</span></div>
+        <div class="q"><span class="num">29</span><span class="who-oc">OpenClaw</span><span class="qt">OpenClaw 的会话清理机制是什么？</span></div>
         <details>
           <summary><span class="lbl-open">显示答案</span><span class="lbl-close">收起</span></summary>
           <div class="ans">
           <ul>
-<li><strong>时间轴</strong>：7 天面板下架（<code>archiveDashboardAfter</code>）→ 30 天不活跃 transcript 转冷存 JSONL（<code>coldStorage.afterDays</code>）→ 30 天 <code>pruneAfter: "30d"</code>：普通会话<strong>归档</strong>（置 <code>archivedAt</code> + <code>archiveReason: "age-retention"</code>，transcript 行还在 SQLite）；自动化会话直接删条目</li>
-<li><strong>软还是硬</strong>：绝大多数是<strong>软删</strong>。年龄到了、<code>maxEntries: 5000</code> 超了，都只是归档，行还在库里；要物理变小得 offline 跑 <code>openclaw doctor --session-sqlite compact</code></li>
-<li><strong>硬删只在两处</strong>：① 自动化会话（cron / hooks / heartbeat / ACP / sub-agent / model-run 检查）直接从存储删掉；② 磁盘超 <code>maxDiskBytes: 10GB</code> 的 80% 还压不下去时，归档并删 transcript / trajectory / search 行（原文转压缩归档 blob），再不够才永久删 <code>active-session-cap</code> 归档的会话</li>
-<li><strong>不删</strong>：正在用 / 被路由 / 在飞；主会话 <code>main</code> / 线程 / 群聊 / 频道受保护；<code>preserveRecent</code> 护近期；incognito 只在内存</li>
-<li><strong>30 天不是删除，一年前还能继续吗</strong>：普通会话能——30 天只是原地归档（sessionId + transcript 都在），负载转冷存 <code>*.jsonl.zst</code>；UI 切到 Archived / All 找到它，点开自动还原冷存，点 Unarchive 就能接着聊；自动化会话 30 天后直接删条目，续不了</li>
-<li><strong>归档 ≠ 搜不到，冷存才是</strong>：没有第二个库——「活跃列表」只是 <code>sessions_list</code> 默认 <code>archived: false</code> 的过滤视图（UI Status 默认 Active）；检索也不从列表走，<code>sessions_search</code> 直接查 FTS 索引，归档会话也能命中；搜不到的是<strong>冷存</strong>的（默认同样 30 天不活跃触发）：transcript 搬去 <code>.jsonl.zst</code>、旧 FTS 行被清、返回 <code>archivedTranscriptsExcluded</code> 提示，打开会话触发还原后又可搜</li>
-<li><strong>每日总结也不清</strong>：<code>MEMORY.md</code> / <code>USER.md</code> / <code>memory/YYYY-MM-DD.md</code> 都不在 <code>session.maintenance</code> 链上，没有自动清理；只有 <code>memory forget</code> 按会话血缘删条目并保留转录</li>
+<li><strong>默认开启</strong>：<code>session.maintenance.mode</code> 默认 <code>"enforce"</code>，自动清；改成 <code>"warn"</code> 只报告不动手</li>
+<li><strong>什么时候清（三条线）</strong>：
+<ul>
+<li>时间：普通会话 <code>pruneAfter</code> 默认 <strong>30 天</strong>不活跃；dashboard 会话 <code>archiveDashboardAfter</code> 默认 <strong>7 天</strong></li>
+<li>条数：未归档会话超 <code>maxEntries</code> 默认 <strong>5000</strong> → 最旧的先清</li>
+<li>磁盘：单 agent 会话目录超 <code>maxDiskBytes</code> 默认 <strong>10GB</strong> → 按用量从旧到新回收，降到 <code>highWaterBytes</code>（默认 80%）为止</li>
+</ul>
+</li>
+<li><strong>怎么清（软删 vs 硬删）</strong>：
+<ul>
+<li><strong>归档（软删）</strong>：绝大多数情况。置 <code>archivedAt</code>，记录还在库里，可以 Unarchive 恢复、也能被 <code>sessions_search</code> 搜到。30 天到期的普通会话就是归档，不是删除</li>
+<li><strong>删除（硬删）</strong>：只有两种情况——① 自动化会话（cron / heartbeat / 子代理 / hooks）到龄直接删；② 磁盘实在压不下来时，才删掉之前「因超条数而归档」的旧会话</li>
+</ul>
+</li>
+<li><strong>哪些不删</strong>：置顶（pinned）、正在跑或被准入、锁定模型、持久会话（群聊 / 线程等）；<code>preserveRecent</code> 可再保护最近活跃的会话</li>
+<li><strong>归档不省磁盘</strong>：只是标记不展示，文件没变小；要真缩回去得 offline 跑 <code>openclaw doctor --session-sqlite compact</code></li>
+<li><strong>记忆文件不归它管</strong>：<code>MEMORY.md</code>、<code>USER.md</code>、<code>memory/*.md</code> 不在清理范围，不会被清</li>
 </ul>
           <span class="ref">详见 3.3</span></div>
         </details>
@@ -1451,7 +1465,7 @@
           <div class="ans">
           <ul>
 <li><strong>一句话</strong>：OpenClaw 把 agent 当成要<strong>管理的长期服务</strong>（谁能指挥它、能做什么、出事能查）；Hermes 把 agent 当成<strong>会成长的个人助手</strong>（记得住什么、怎么沉淀经验、跑在哪都行）。</li>
-<li><strong>组织形态</strong>：OpenClaw 是多个常驻 agent（各有 workspace、人设、记忆库、会话库，可套 coordinator / researcher / writer / reviewer 模板）；Hermes 是一个主 agent + <code>delegate_task</code> 一次性子代理，外加 Kanban 任务板（任务图 + dispatcher 调度临时 worker，可挂 verifier / synthesizer / review）。管理方式不同：OpenClaw 靠「组织 + 治理」，Hermes 靠「任务板 + 调度」，并不是「长期 vs 短期」。</li>
+<li><strong>组织形态</strong>：OpenClaw 默认只有一个主 agent，需要时自己写角色提示语用 <code>sessions_spawn</code> 派临时子代理（继承 workspace 与技能，用完即散）；coordinator / researcher / writer / reviewer 那种常驻角色是可选的预建脚手架（<code>agents team create</code> / <code>agents add --role</code>），主 agent 自己没有创建常驻 agent 的工具。Hermes 是一个主 agent + <code>delegate_task</code> 一次性子代理，外加 Kanban 任务板（任务图 + dispatcher 调度临时 worker，可挂 verifier / synthesizer / review）。管理方式不同：OpenClaw 靠「组织 + 治理」（可选编制），Hermes 靠「任务板 + 调度」，并不是「长期 vs 短期」。</li>
 <li><strong>记忆取舍</strong>：OpenClaw 写入不设上限、注入时截断（头 75% + 尾 25%）并靠检索回查，<strong>不丢内容</strong>；Hermes 写入端硬上限（2200 / 1375）、整份注入、零检索，<strong>成本可预测</strong>。OpenClaw 还给索引加 <code>origin_class</code> 来源标签防投毒。</li>
 <li><strong>治理与可观测</strong>：OpenClaw 六道门 + <code>permissionMode</code> + 审批落库 + 元数据审计账本（追责型）；Hermes 也有审批。可观测上两家都有内容级回放（OpenClaw 的 trajectory 默认开，Hermes 有 <code>state.db</code> + 可选轨迹）；OpenClaw 另把无内容的审计账本单独拆出来。</li>
 <li><strong>运行与研究</strong>：OpenClaw 本机 Gateway 常驻 + 沙箱；Hermes 六种终端后端、serverless 休眠。研究取向上，Hermes 多一条「拿提示集批量跑出训练数据」的生产线（<code>batch_runner</code> + <code>trajectory_compressor</code> + <code>evals/</code>）；OpenClaw 是把线上跑过的轨迹记下来、批量导出。</li>
