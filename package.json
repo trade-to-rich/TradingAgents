@@ -22,7 +22,8 @@
     "test": "bun test",
     "lint": "biome check .",
     "format": "biome format --write .",
-    "build:agents": "bun scripts/build-agents.ts"
+    "build:agents": "bun scripts/build-agents.ts",
+    "trace-ui": "bun scripts/trace-ui.ts"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.9",

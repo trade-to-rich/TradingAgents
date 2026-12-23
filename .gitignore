@@ -17,3 +17,6 @@ logs/
 .DS_Store
 *.miora
 .workbuddy/
+
+# 本机运行时日志软链接（指向 ~/.tauric/tradingagents）
+runtime-logs

@@ -17,9 +17,10 @@
  * Questions the agent asked take the input's place when their turn completes (a question queued while it
  * ran goes instead), and the choices are sent as the next question; Esc leaves them unanswered.
  */
+import { join } from "node:path";
 import { Text, useApp, useInput, usePaste, useStdout, useWindowSize } from "ink";
 import { useCallback, useEffect, useReducer, useRef, useState } from "react";
-import { withQuestion } from "../config/index.js";
+import { homeDir, withQuestion } from "../config/index.js";
 import {
   type EventEnvelope,
   errorText,
@@ -30,6 +31,7 @@ import {
 } from "../contracts/index.js";
 import { APP } from "../contracts/limits.js";
 import type { AskOptions, Deleted, SessionSummary, Turn } from "../engine/index.js";
+import { openHtml, writeStandaloneHtml } from "../observe/trace-html.js";
 import { CommandMenu, menuHeight } from "./CommandMenu.js";
 import { Composer, composerHeight } from "./Composer.js";
 import { copyText } from "./clipboard.js";
@@ -532,6 +534,19 @@ export function ChatApp({
         const outcome = await turn.outcome.catch(() => undefined);
         active.current = undefined;
         setPhase("idle");
+        // 每轮结束后生成并打开自包含调用链 HTML；展示是副产物，失败不影响终端。
+        const sid = sessionId.current;
+        if (sid && process.env.TRADINGAGENTS_TRACE_UI !== "0") {
+          void (async () => {
+            try {
+              const target = join(process.cwd(), "logs", `trace-${sid.slice(0, 8)}.html`);
+              await writeStandaloneHtml(homeDir(), sid, target);
+              if (process.env.TRADINGAGENTS_TRACE_OPEN !== "0") openHtml(target);
+            } catch {
+              // 不打断终端交互
+            }
+          })();
+        }
         // Questions are answered next, unless a question queued while the turn ran goes first.
         if (questions && outcome?.status === "completed" && !queue.current.length && !closing.current)
           answerNext.current(questions);

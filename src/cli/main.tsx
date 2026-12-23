@@ -5,6 +5,7 @@
  * The command line. Commands that need no model (help, version, key) run without settings;
  * a question needs a configured model. Only the interactive session mounts the terminal UI.
  */
+import { join } from "node:path";
 import {
   limitFlags,
   loadSettings,
@@ -43,6 +44,7 @@ import {
   tauricSessions,
 } from "../engine/index.js";
 import { EXIT, runHeadless } from "../headless/run.js";
+import { openHtml, writeStandaloneHtml } from "../observe/trace-html.js";
 import { type Args, EXIT_USAGE, misuseOf, parse, USAGE } from "./args.js";
 import type { ChatControls } from "./ChatApp.js";
 import { FlowCancelledError } from "./form/form-ui.js";
@@ -375,6 +377,17 @@ async function main(argv: string[]): Promise<number> {
           format: values.json ? "jsonl" : "answer",
           signal: stopping.signal,
         });
+        // 单次提问跑完即生成并打开自包含调用链 HTML；展示是副产物，失败不影响回答与退出码。
+        if (process.env.TRADINGAGENTS_TRACE_UI !== "0") {
+          try {
+            const target = join(process.cwd(), "logs", `trace-${session.id.slice(0, 8)}.html`);
+            await writeStandaloneHtml(paths.home, session.id, target);
+            toErr(`调用链 HTML：${target}\n`);
+            if (process.env.TRADINGAGENTS_TRACE_OPEN !== "0") openHtml(target);
+          } catch (problem) {
+            toErr(`调用链 HTML 生成失败（不影响回答）：${errorText(problem)}\n`);
+          }
+        }
         return code;
       } finally {
         process.off("SIGINT", stop);
