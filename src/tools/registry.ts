@@ -152,9 +152,21 @@ export class ToolRegistry {
         "unknown_tool",
       );
     }
+    let args: unknown = call.args;
+    // 模型偶尔把整份参数 JSON 序列化成字符串再传出；能解析成对象就归一化，
+    // 避免把明显可用的调用拒在 schema 之外（事件里仍忠实记录原始 args）。
+    if (typeof args === "string") {
+      try {
+        const normalized: unknown = JSON.parse(args);
+        if (typeof normalized === "object" && normalized !== null && !Array.isArray(normalized)) {
+          args = normalized;
+        }
+      } catch {
+        // 不是 JSON 就保持原值，交给下面的 schema 给出明确错误
+      }
+    }
     // 只有计算类工具需要解析引用：数据工具的标的是代码（QQQ），不可能是 {"ref":"e7"}。
     // 先做一次快速检查（holdsReference），没有引用就跳过整段，省掉解析开销。
-    let args: unknown = call.args;
     let inputs: string[] = [];
     if (tool.kind === "compute" && holdsReference(args)) {
       const resolved = context.evidence

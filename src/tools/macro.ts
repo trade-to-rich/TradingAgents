@@ -106,14 +106,16 @@ export function macroSeriesTool(macro: MacroSeries) {
         .number()
         .int()
         .min(1)
-        .max(36)
+        .max(72)
         .default(13)
-        .describe("Latest periods to read (13 covers a year earlier for monthly data)"),
+        .describe(
+          "Latest periods to read (13 covers a year earlier for monthly data, up to 72 for six years)",
+        ),
       end: isoDate.optional().describe("The latest period to include, by its first day; for paging back"),
     }),
     output: z.union([OBSERVATIONS, CANDIDATES]),
     async run({ series, periods, end }, { signal }) {
-        // 解析序列：给的如果是 key 就直接用；给的是名字就得搜，而且必须搜出确定的唯一匹配。
+      // 解析序列：给的如果是 key 就直接用；给的是名字就得搜，而且必须搜出确定的唯一匹配。
       let key: string;
       if (/^(series:)?[a-z0-9_]+(\.[a-z0-9_]+)+$/.test(series)) key = bare(series);
       else {
@@ -232,19 +234,21 @@ export function macroSeriesTool(macro: MacroSeries) {
  * 所以先按「有没有日期」过滤，再按日期排序，而不是按行序。
  */
 function latestLine(observations: Observation[], kind: string): string {
-  const dated = observations.filter((o) => o.period.kind === "day" || o.period.kind === "month" ||
-    o.period.kind === "quarter" || o.period.kind === "half_year" || o.period.kind === "year");
+  const dated = observations.filter(
+    (o) =>
+      o.period.kind === "day" ||
+      o.period.kind === "month" ||
+      o.period.kind === "quarter" ||
+      o.period.kind === "half_year" ||
+      o.period.kind === "year",
+  );
   const latest = dated.at(-1);
   if (!latest) return "";
   const months = PERIOD_MONTHS[latest.period.kind ?? ""];
   const start = latest.period.start ?? "";
   const previous =
-    months && start
-      ? dated.find((o) => o.period.start === monthsBefore(start, months))
-      : dated.at(-2);
-  const yearEarlier = start
-    ? dated.find((o) => o.period.start === monthsBefore(start, 12))
-    : undefined;
+    months && start ? dated.find((o) => o.period.start === monthsBefore(start, months)) : dated.at(-2);
+  const yearEarlier = start ? dated.find((o) => o.period.start === monthsBefore(start, 12)) : undefined;
   const change = (from: Observation | undefined, label: string) => {
     if (typeof latest.value !== "number")
       return `${label}: not available (no value for ${latest.period.label})`;

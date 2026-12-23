@@ -528,6 +528,11 @@ const ALIASES: Record<string, string> = {
   联邦基金利率: "DFEDTARU",
   政策利率: "DFEDTARU",
   加息: "DFEDTARU",
+  "FED FUNDS RATE": "DFEDTARU",
+  "FED FUNDS TARGET RANGE": "DFEDTARU",
+  "EFFECTIVE FED FUNDS RATE": "DFF",
+  "FEDERAL FUNDS EFFECTIVE RATE": "DFF",
+  EFFR: "DFF",
   M2: "M2SL",
 };
 
