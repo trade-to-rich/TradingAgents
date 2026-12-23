@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="680" viewBox="0 0 680 334" role="img" aria-label="上下文预算估算与两层裁剪流程">
+  <title>上下文预算与两层裁剪</title>
+  <desc>每步调用模型前估算总 token 是否超过窗口；超了先由轮间压缩写纪要，再由轮内裁剪把最老的可裁工具结果换成 eN 指针，需要时用引用取回原文。</desc>
+  <style>
+    :root {
+      --fg: #1f2328; --muted: #59636e;
+      --neutral-bg: #f6f8fa; --neutral-bd: #d0d7de;
+      --blue-bg: #ddf4ff; --blue-bd: #54aeff; --blue-fg: #0969da;
+      --orange-bg: #fff1e5; --orange-bd: #fb8f44; --orange-fg: #bc4c00;
+      --teal-bg: #d2f7f2; --teal-bd: #39c5cf; --teal-fg: #0f6b6b;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --fg: #e6edf3; --muted: #9198a1;
+        --neutral-bg: #161b22; --neutral-bd: #30363d;
+        --blue-bg: #0c2d6b; --blue-bd: #388bfd; --blue-fg: #79c0ff;
+        --orange-bg: #3d1e00; --orange-bd: #f0883e; --orange-fg: #ffa657;
+        --teal-bg: #0d3b39; --teal-bd: #2da6a6; --teal-fg: #7ee0d5;
+      }
+    }
+    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; fill: var(--fg); }
+    .ttl { font-size: 14px; font-weight: 600; }
+    .h { font-size: 10.5px; font-weight: 600; }
+    .m { font-size: 9.5px; font-weight: 400; }
+    .s { font-size: 9px; font-weight: 400; fill: var(--muted); }
+    .bf { fill: var(--blue-fg); }
+    .of { fill: var(--orange-fg); }
+    .tf { fill: var(--teal-fg); }
+    .arr { fill: none; stroke: var(--muted); stroke-width: 1.4; marker-end: url(#ah); }
+  </style>
+  <defs>
+    <marker id="ah" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M2 1L8 5L2 9" fill="none" stroke="var(--muted)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+    </marker>
+  </defs>
+  <text class="ttl" x="40" y="30">每步的上下文预算与两层裁剪</text>
+
+  <rect x="40" y="48" width="594" height="48" rx="8" fill="var(--blue-bg)" stroke="var(--blue-bd)" stroke-width="0.5"/>
+  <text class="h bf" x="56" y="66">每步调模型前：估算总 token = 上次实测输入 + 新增÷2 + 本步最大输出 + 2048 缓冲</text>
+  <text class="m" x="56" y="84">若 &gt; 窗口 bound（inputLimit 更小时取 min(window, inputLimit + output)），进入裁剪；否则直接请求</text>
+
+  <path class="arr" d="M337 96 L337 114 L160 114 L160 134"/>
+  <path class="arr" d="M337 96 L337 114 L520 114 L520 134"/>
+
+  <rect x="40" y="136" width="240" height="92" rx="8" fill="var(--orange-bg)" stroke="var(--orange-bd)" stroke-width="0.5"/>
+  <text class="h of" x="56" y="156">① 轮间压缩（轮首，先做）</text>
+  <text class="m" x="56" y="176">历史 + 本次问题 &gt; 窗口/2</text>
+  <text class="m" x="56" y="194">一次模型调用，把老轮次写成纪要</text>
+  <text class="s" x="56" y="214">失败不算错，交给②兜底</text>
+
+  <rect x="400" y="136" width="240" height="112" rx="8" fill="var(--teal-bg)" stroke="var(--teal-bd)" stroke-width="0.5"/>
+  <text class="h tf" x="416" y="156">② 轮内裁剪（每步，兜底）</text>
+  <text class="m" x="416" y="176">最老可裁结果 → 首行 + [eN] 指针</text>
+  <text class="m" x="416" y="194">只改 output，不删消息</text>
+  <text class="s" x="416" y="214">跳过：最后一条 tool / 无 eN /</text>
+  <text class="s" x="416" y="229">子 agent 报告 / &lt;400 字</text>
+  <text class="s" x="416" y="243">腾完仍超 → context 失败</text>
+
+  <path class="arr" d="M520 248 L520 266"/>
+  <rect x="250" y="268" width="390" height="46" rx="8" fill="var(--neutral-bg)" stroke="var(--neutral-bd)" stroke-width="0.5"/>
+  <text class="m" x="266" y="286">取回两路：evidence 工具 {"id":"e7"}（看原文）／计算参数 {"ref":"e7"}（只算不读）</text>
+  <text class="s" x="266" y="304">全文在 &lt;会话ID&gt;.local/eN.json，或内联在 &lt;会话ID&gt;.jsonl 的 evidence 行</text>
+</svg>

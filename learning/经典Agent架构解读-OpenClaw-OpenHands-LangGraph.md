@@ -1,12 +1,86 @@
 # 四个经典 Agent 架构解读：OpenClaw · Hermes · OpenHands · LangGraph
 
-> 第一章先立骨架（一个 while 循环、五个部位、每个部位要问的问题）；第二章用同一条推理链（定位 → 任务 → 功能要求 + 硬约束 → 设计 → 代价）对四个样本各走一遍：OpenClaw（常驻个人助手）、Hermes（会自己变强的个人助手）、OpenHands（事件溯源的编码 Agent）、LangGraph（有状态图编排）。第三～五章把三家机制和取舍讲清；第六章讲能搬回 TradingAgents 的做法与落盘细节；第七～十二章是架构师面的深水区：失效边界、企业横切、规模翻十倍、开放设计题、自测、够用判据。
+> 第一章先立骨架（核心词、一个 while 循环、五个部位、每个部位要问的问题）；第二章用同一条推理链（定位 → 任务 → 功能要求 + 硬约束 → 设计 → 代价）对四个样本各走一遍：OpenClaw（常驻个人助手）、Hermes（会自己变强的个人助手）、OpenHands（事件溯源的编码 Agent）、LangGraph（有状态图编排）。第三～五章把三家机制和取舍讲清；第六章讲能搬回 TradingAgents 的做法与落盘细节；第七～十二章是架构师面的深水区：失效边界、企业横切、规模翻十倍、开放设计题、自测、够用判据。
 >
 > 事实口径：OpenClaw / OpenHands / LangGraph 均按 2026-12 官方文档；标「推演」「判断」的段落是架构推理，不是官方实现承诺。
 
 ## 一、先立骨架：一个循环、五个部位、每段几问
 
-读任何 Agent 的架构之前，先把所有 Agent 共用的底子立住：**主体是一个 while 循环；循环伸出去五个接口（部位）；每个部位再配几个必答的问题（尺子）。** 这一章只做这一件事——看完它就带着一套词汇，后面读哪一家都在这一副骨架上对位置。
+读任何 Agent 的架构之前，先把所有 Agent 共用的底子立住：**先认一批核心词（1.0），再看主体是一个 while 循环（1.1）；循环伸出去五个接口（部位，1.2）；每个部位再配几个必答的问题（尺子，1.3）。** 这一章只做这一件事——看完它就带着一套词汇，后面读哪一家都在这一副骨架上对位置。
+
+### 1.0 先认核心词：后面每章都在用
+
+下面的词在后文不再重复解释。先通读一遍，读到后面遇到不熟的词再回来查。
+
+**一、模型与消息**
+
+| 词              | 一句话                                                                        |
+| -------------- | -------------------------------------------------------------------------- |
+| LLM（大模型）       | 输入一串文本，输出下一段文本。自己**不会执行任何动作**，也不会记得上一次调用                                   |
+| token          | 模型计长度和计费的单位；中文大约 1 个字对应 1～2 个 token                                        |
+| 上下文窗口          | 模型一次最多能看多少 token；超了就报错或被截断                                                 |
+| 消息（message）与角色 | 送给模型的内容按条组织，每条有角色：`system`（规则）、`user`（用户说的）、`assistant`（模型回的）、`tool`（工具结果） |
+| 上下文（context）   | **这一次**调用实际送给模型的全部内容：消息 + 工具定义。模型每次调用都是无状态的，所谓「记得」都是每次重新送进去的               |
+
+**二、工具与循环**
+
+| 词               | 一句话                                                 |
+| --------------- | --------------------------------------------------- |
+| 工具（tool）        | 一个函数，加上名字和参数说明（schema）。schema 随请求发给模型，让它知道有哪些工具可用   |
+| 工具调用（tool_call） | 模型的输出：「我要调用某个工具，参数是……」。**模型只提出请求，执行由代码做**           |
+| 观察（observation） | 工具执行的结果，包成一条 `tool` 消息回填给模型                         |
+| Agent           | LLM + 工具 + 一个循环：模型提出调用，代码执行，结果回填，再问模型，直到模型不再要工具     |
+| ReAct           | 上面这个循环的经典叫法：想（模型推理）→ 做（调工具）→ 看（观察）→ 再想              |
+| Harness（运行时）    | 模型以外的全部代码：循环、上下文构造、工具、权限、存储。本文四个样本讲的都是 harness 怎么设计 |
+
+**三、三个时间单位**（最容易混，先分清）
+
+| 词                    | 一句话                                       |
+| -------------------- | ----------------------------------------- |
+| 步（step）              | 一次模型调用，加上它触发的工具执行                         |
+| 回合（turn）             | 从用户发来一条消息，到 Agent 给出最终回复；一个回合里有一个或多个 step |
+| 会话（session / thread） | 多个回合累积的一段历史，由一把键标识                        |
+
+用「北京天气」走一遍：
+
+```text
+user:       北京今天天气怎么样？           ← 回合开始
+assistant:  tool_call get_weather(北京)   ← step 1：调模型，模型要工具
+tool:       晴，25 度                      ←          执行工具，回填观察
+assistant:  北京今天晴，25 度。            ← step 2：调模型，没有 tool_call，回合结束
+```
+
+（各家对 step、turn 的具体切法略有不同，以各章为准；这里先记住「回合包含多个 step」。）
+
+**四、状态与记忆**
+
+| 词                     | 一句话                                                   |
+| --------------------- | ----------------------------------------------------- |
+| 状态（state）             | 循环里随时在变的数据，最核心的是 `messages`。显式存成数据结构，不是藏在 prompt 字符串里 |
+| 持久化 / checkpoint（检查点） | 把状态存下来，进程崩了或等人回来后能接着跑                                 |
+| 会话 vs 记忆              | 会话是一次对话的历史；记忆是跨会话长期保留的事实和偏好。两份分开管（OpenClaw 就是两套存储）    |
+| 裁剪与压缩                 | 上下文装不下时：裁剪是丢掉或截短旧内容，压缩是把旧内容换成摘要                       |
+| 流式（streaming）         | 模型边生成边返回小片段，而不是等整段生成完再给；工具调用的参数也会被切成片段到达              |
+
+**五、权限与安全**
+
+| 词              | 一句话                                       |
+| -------------- | ----------------------------------------- |
+| 权限策略 / 沙箱 / 审批 | 三种限制手段：策略决定能不能调，沙箱限制调起来能碰什么，审批让人在高风险动作前确认 |
+| HITL（人在回路）     | 流程里留出让人介入的位置，通常就是审批                       |
+| 幂等             | 同一个操作执行两次，结果和执行一次相同；重试、恢复、重跑都要求工具幂等       |
+| 提示注入           | 网页、文件、邮件等外部内容里夹带指令，骗模型照做。所以外部内容一律当不可信输入   |
+| 硬上限            | 写在代码里的数字（最大步数、token 预算、超时），不靠模型自觉停        |
+
+**六、编排**
+
+| 词                 | 一句话                                       |
+| ----------------- | ----------------------------------------- |
+| 编排（orchestration） | 多个步骤、多个角色怎么排：谁先谁后、能不能并行、结果怎么合、在哪暂停        |
+| 子 Agent / 委派      | 主 Agent 把一部分任务交给另一个有独立上下文的 Agent，只收回结果    |
+| 工作流 vs Agent      | 工作流：路径由代码事先定好，模型只做其中某几步；Agent：由模型决定下一步做什么 |
+
+后面的 1.1 把这些词落成一段代码，1.2 把它们归到五个部位。
 
 ### 1.1 一个 while 循环就是 Agent 的全部
 
@@ -211,31 +285,32 @@ for c in calls.values():
 
 骨架（五个部位）和尺子（每个部位要问的问题）是「零件名」；下一章回答「为什么每一家长成了不同的样子」——从定位出发，把需求链推一遍。
 
+
 ### 1.4 拿 1.3 的表去问 OpenClaw 和 Hermes（2026-12 源码口径）
 
 1.3 的五组问题，这一节逐条填答案：每部位一张表，左列 OpenClaw、右列 Hermes，**表里只放结论**；路径、库、表名集中放在 ③ 的写入表与查询表里，出处列在节末。
 
 #### ① 入口与会话
 
-| 问题 | OpenClaw | Hermes |
-| --- | --- | --- |
-| 消息从哪进来 | 渠道 / CLI / Web / API 统一进 Gateway 的 `agent` RPC；进门先算 `sessionKey` | 平台适配器 → `build_session_key()`，键形 `<ns>:<platform>:<chat_type>:…`；`ns` 只是 profile 命名空间 |
-| 路由：消息归哪个 agent | `bindings` 规则按 channel / account / 聊天对象（peer）绑到 `agentId`，首个命中生效，否则默认 agent；一个 Gateway 可跑多 agent | 一个实例一个主 agent；`gateway_routing` 把 (platform, chat) 映射到会话；多身份靠 profile（多套配置/账号）命名空间 |
-| 什么算「一个会话」 | 一个聊天 = 一个会话桶 `sessionKey`（一直用它）；桶里当前那段对话 = `sessionId`（UUID，重置 / fork 换段不换桶） | 一个聊天 = 一个会话桶 `session_key`；桶里一段对话 = `sessions.id`（压缩时另起子会话行） |
-| 同会话串行还是并行 | 同 key 一次只跑一轮；要并行就换 key，全局容量 `maxConcurrent` 默认 `max(8, CPU×4)` | 同一 `session_id` 同一时刻只跑一轮：抢 `session_turn_leases` 租约，5 秒拿不到就拒收；并发上限 `max_concurrent_sessions`（默认不限） |
-| 干着活又来消息：四种队列模式 | `steer` 插进当前轮（工具批之间生效，默认）/ `followup` 排到下轮（Slack DM 默认）/ `collect` 合并成一批 / `interrupt` 顶掉当前轮 | `interrupt` 顶掉当前轮（默认）/ `queue` 排到当前轮后 / `steer` 注入当前轮 |
-| 会话与记忆一份还是两份 | 两份：会话记录在 SQLite，记忆在 workspace 的 Markdown | 两份：会话记录在 `state.db`，记忆在 `memories/` 的 Markdown |
+| 问题             | OpenClaw                                                                                         | Hermes                                                                                             |
+| -------------- | ------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------- |
+| 消息从哪进来         | 渠道 / CLI / Web / API 统一进 Gateway 的 `agent` RPC；进门先算 `sessionKey`                                 | 平台适配器 → `build_session_key()`，键形 `<ns>:<platform>:<chat_type>:…`；`ns` 只是 profile 命名空间              |
+| 路由：消息归哪个 agent | `bindings` 规则按 channel / account / 聊天对象（peer）绑到 `agentId`，首个命中生效，否则默认 agent；一个 Gateway 可跑多 agent | 一个实例一个主 agent；`gateway_routing` 把 (platform, chat) 映射到会话；多身份靠 profile（多套配置/账号）命名空间                 |
+| 什么算「一个会话」      | 一个聊天 = 一个会话桶 `sessionKey`（一直用它）；桶里当前那段对话 = `sessionId`（UUID，重置 / fork 换段不换桶）                     | 一个聊天 = 一个会话桶 `session_key`；桶里一段对话 = `sessions.id`（压缩时另起子会话行）                                       |
+| 同会话串行还是并行      | 同 key 一次只跑一轮；要并行就换 key，全局容量 `maxConcurrent` 默认 `max(8, CPU×4)`                                   | 同一 `session_id` 同一时刻只跑一轮：抢 `session_turn_leases` 租约，5 秒拿不到就拒收；并发上限 `max_concurrent_sessions`（默认不限） |
+| 干着活又来消息：四种队列模式 | `steer` 插进当前轮（工具批之间生效，默认）/ `followup` 排到下轮（Slack DM 默认）/ `collect` 合并成一批 / `interrupt` 顶掉当前轮     | `interrupt` 顶掉当前轮（默认）/ `queue` 排到当前轮后 / `steer` 注入当前轮                                              |
+| 会话与记忆一份还是两份    | 两份：会话记录在 SQLite，记忆在 workspace 的 Markdown                                                         | 两份：会话记录在 `state.db`，记忆在 `memories/` 的 Markdown                                                     |
 
 #### ② 执行循环
 
-| 问题 | OpenClaw | Hermes |
-| --- | --- | --- |
-| 一步怎么切 | 一次模型调用 + 一批工具；OpenAI Responses 协议下模型标 `end_turn:false` 会再请求一次，算同一步 | 一次 API 调用 + 工具；每个回合重置 `IterationBudget`（步数预算） |
-| 流式怎么推、半截输出落不落库 | 模型逐段输出（delta）边到边推给渠道，工具参数拼完才执行；半截输出只在内存，落库的是最终 assistant 消息 | 同：增量每 0.8s（`streaming.edit_interval`）编辑消息推平台；落库只写完整消息 |
-| 多个工具调用并行吗 | 一条 assistant 里的多个 `toolCall` 默认并行；声明不可重叠的工具独占（等前面的完、挡后面的） | 同一批进线程池并行，最多 8 个 worker；需审批 / 交互的调用串行 |
-| 上下文怎么装出来 | 系统提示 = 固定段 + 启动时读入的工作区文件（AGENTS / SOUL / USER / MEMORY / 日记；按字符预算截断，单文件默认 2 万字）+ 运行时上下文；技能清单开工时冻结；工具 schema 顺序固定以命中 prompt cache | `prompt_builder` 拼基础提示 + 记忆全文（MEMORY 2200 字 / USER 1375 字）+ 技能索引 + 平台信息；工具按工具集裁剪 |
-| 每轮看到什么、怎么裁 | 一次 run 开始时，从会话记录拼出初始上下文（压缩摘要 + 保留的近期原文 + 之后的新消息）；run 内新消息只追加到列表尾部；用量到 min(窗口 85%, 窗口−输出预留) 触发压缩，追加边界并按新边界重拼 | 当前消息 + prompt；压缩阈值默认 0.50（窗口 <512K 时抬到 0.75） |
-| 有没有硬上限 | 无步数上限；每次 run 最长 48h；watchdog（看门狗）在 2 分钟无进展时警告、5 分钟强制停这一轮 | 无步数上限（`max_turns` 默认不限）；不活动超时 1800s，可选墙钟 `run_budget_seconds` |
+| 问题             | OpenClaw                                                                                                                         | Hermes                                                                           |
+| -------------- | -------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| 一步怎么切          | 一次模型调用 + 一批工具；OpenAI Responses 协议下模型标 `end_turn:false` 会再请求一次，算同一步                                                               | 一次 API 调用 + 工具；每个回合重置 `IterationBudget`（步数预算）                                    |
+| 流式怎么推、半截输出落不落库 | 模型逐段输出（delta）边到边推给渠道，工具参数拼完才执行；半截输出只在内存，落库的是最终 assistant 消息                                                                      | 同：增量每 0.8s（`streaming.edit_interval`）编辑消息推平台；落库只写完整消息                            |
+| 多个工具调用并行吗      | 一条 assistant 里的多个 `toolCall` 默认并行；声明不可重叠的工具独占（等前面的完、挡后面的）                                                                        | 同一批进线程池并行，最多 8 个 worker；需审批 / 交互的调用串行                                            |
+| 上下文怎么装出来       | 系统提示 = 固定段 + 启动时读入的工作区文件（AGENTS / SOUL / USER / MEMORY / 日记；按字符预算截断，单文件默认 2 万字）+ 运行时上下文；技能清单开工时冻结；工具 schema 顺序固定以命中 prompt cache | `prompt_builder` 拼基础提示 + 记忆全文（MEMORY 2200 字 / USER 1375 字）+ 技能索引 + 平台信息；工具按工具集裁剪 |
+| 每轮看到什么、怎么裁     | 一次 run 开始时，从会话记录拼出初始上下文（压缩摘要 + 保留的近期原文 + 之后的新消息）；run 内新消息只追加到列表尾部；用量到 min(窗口 85%, 窗口−输出预留) 触发压缩，追加边界并按新边界重拼                      | 当前消息 + prompt；压缩阈值默认 0.50（窗口 <512K 时抬到 0.75）                                     |
+| 有没有硬上限         | 无步数上限；每次 run 最长 48h；watchdog（看门狗）在 2 分钟无进展时警告、5 分钟强制停这一轮                                                                         | 无步数上限（`max_turns` 默认不限）；不活动超时 1800s，可选墙钟 `run_budget_seconds`                    |
 
 #### ③ 状态与记忆
 
@@ -243,51 +318,51 @@ for c in calls.values():
 
 **写入：什么场景写哪个库**
 
-| 场景 | OpenClaw | Hermes |
-| --- | --- | --- |
-| 消息进门、还没开跑 | 会话库 `session_pending_inputs` 表插一行待消费输入（`state` 从 `queued` 起，被那轮吃掉后回填 `consumed_event_id`） | 库 `session_admissions` 表插一行（`intent` = queue / steer / redirect，`status` 从 `queued` 走到 `started`、`terminal`） |
-| 模型回话、工具调用与结果 | 会话库 `transcript_events` 表逐条追加：模型回复（assistant，`tool_calls` 的工具名与参数就在这一条里）**在工具执行前**落盘；每个工具结果（toolResult）各占一行；正文在 `event_json`，压缩后 `event_zstd` | 往 `messages` 表插入：模型回复（assistant 的 `tool_calls` 列存工具名与参数）一行，每个工具结果（role=tool）各占一行；每次工具尝试另记 `tool_attempts` 表 |
-| 压缩上下文 | 同会话追加一条 `compaction` 条目到 `transcript_events`，旧条目不动 | 在 `sessions` 表插一行子会话（`parent_session_id` 指父），往 `messages` 表写一条带 `_compressed_summary` 的消息；父会话收尾 |
-| 压缩保留什么 | 压缩后，**上下文里**仍原样保留最近 ≥2 万 token 原文（`keepRecentTokens`），工具调用与结果成对不拆，旧摘要事实继承；摘要按固定模板分段 | 摘要一条 + 近期消息留在子会话里，后续沿子会话继续 |
-| 开工时冻结什么（快照） | 记开工那一刻的样子、之后不再改。会话库 `session_entry_snapshots` 存三样：`sessionDiffBaseline`（文件路径 + 内容哈希，供 `sessions.diff` 算出这次改了哪些文件）、`skillsSnapshot`、`systemPromptReport`；不是文件内容备份 | 不落表：记忆与技能在构造 prompt 时读入，固定在这一轮 |
-| 工作区有哪些文件 | `AGENTS.md` 规矩 / `SOUL.md` 人格 / `USER.md` 用户画像 / `MEMORY.md` + `memory/YYYY-MM-DD.md` 笔记 / `skills/` 技能说明书 | `memories/MEMORY.md`、`memories/USER.md`（只由 memory 工具改）；`skills/` 按需加载 |
-| 沉淀长期记忆 | 写库外 Markdown：`workspace/MEMORY.md`、`workspace/memory/YYYY-MM-DD.md`（memory 工具写，或压缩前把要点写进记忆文件） | 写库外 Markdown：`memories/MEMORY.md`（2200 字上限）、`memories/USER.md`（1375 字），只由 memory 工具改 |
-| 记路由：会话键 → 当前会话 | 会话库 `session_nodes` 表，`session_key` 是主键，`current_session_id` 指当前那段 | `sessions` 表自带 `session_key`、`chat_id`、`thread_id`；`gateway_routing` 表另存键到会话的映射 |
+| 场景             | OpenClaw                                                                                                                                                         | Hermes                                                                                                       |
+| -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| 消息进门、还没开跑      | 会话库 `session_pending_inputs` 表插一行待消费输入（`state` 从 `queued` 起，被那轮吃掉后回填 `consumed_event_id`）                                                                        | 库 `session_admissions` 表插一行（`intent` = queue / steer / redirect，`status` 从 `queued` 走到 `started`、`terminal`） |
+| 模型回话、工具调用与结果   | 会话库 `transcript_events` 表逐条追加：模型回复（assistant，`tool_calls` 的工具名与参数就在这一条里）**在工具执行前**落盘；每个工具结果（toolResult）各占一行；正文在 `event_json`，压缩后 `event_zstd`                    | 往 `messages` 表插入：模型回复（assistant 的 `tool_calls` 列存工具名与参数）一行，每个工具结果（role=tool）各占一行；每次工具尝试另记 `tool_attempts` 表  |
+| 压缩上下文          | 同会话追加一条 `compaction` 条目到 `transcript_events`，旧条目不动                                                                                                               | 在 `sessions` 表插一行子会话（`parent_session_id` 指父），往 `messages` 表写一条带 `_compressed_summary` 的消息；父会话收尾              |
+| 压缩保留什么         | 压缩后，**上下文里**仍原样保留最近 ≥2 万 token 原文（`keepRecentTokens`），工具调用与结果成对不拆，旧摘要事实继承；摘要按固定模板分段                                                                              | 摘要一条 + 近期消息留在子会话里，后续沿子会话继续                                                                                   |
+| 开工时冻结什么（快照）    | 记开工那一刻的样子、之后不再改。会话库 `session_entry_snapshots` 存三样：`sessionDiffBaseline`（文件路径 + 内容哈希，供 `sessions.diff` 算出这次改了哪些文件）、`skillsSnapshot`、`systemPromptReport`；不是文件内容备份 | 不落表：记忆与技能在构造 prompt 时读入，固定在这一轮                                                                               |
+| 工作区有哪些文件       | `AGENTS.md` 规矩 / `SOUL.md` 人格 / `USER.md` 用户画像 / `MEMORY.md` + `memory/YYYY-MM-DD.md` 笔记 / `skills/` 技能说明书                                                       | `memories/MEMORY.md`、`memories/USER.md`（只由 memory 工具改）；`skills/` 按需加载                                        |
+| 沉淀长期记忆         | 写库外 Markdown：`workspace/MEMORY.md`、`workspace/memory/YYYY-MM-DD.md`（memory 工具写，或压缩前把要点写进记忆文件）                                                                    | 写库外 Markdown：`memories/MEMORY.md`（2200 字上限）、`memories/USER.md`（1375 字），只由 memory 工具改                         |
+| 记路由：会话键 → 当前会话 | 会话库 `session_nodes` 表，`session_key` 是主键，`current_session_id` 指当前那段                                                                                               | `sessions` 表自带 `session_key`、`chat_id`、`thread_id`；`gateway_routing` 表另存键到会话的映射                              |
 
 **查询 / 恢复：什么场景读哪个库**
 
-| 场景 | OpenClaw | Hermes |
-| --- | --- | --- |
-| 消息进来先定位会话 | 读 `session_nodes`：按 `session_key` 取 `current_session_id` | 读 `gateway_routing` 或 `sessions`：按 `session_key` 取 `sessions.id` |
-| 拼这一轮给模型看的上下文 | 读 `transcript_events`：从最新 `compaction` 条目往后取（摘要条目 + 保留的近期原文 + 之后的新消息），更早的留在库里不读 | 读 `messages`，沿压缩链拼：父会话的 `_compressed_summary` 消息 + 子会话的消息 |
-| 崩溃 / 重启后接着干 | 读 `session_pending_inputs` 里没消费的行，按 FIFO 重放；已写进 `transcript_events` 的历史直接沿用；重放不了记 `restart-unrecoverable`；被停止或中断的轮不续跑 | 启动时扫 `sessions` 表里未结束的行，标 `end_reason = startup_orphan_reap`，并对照 `gateway_heartbeats` 表确认原进程是否已死；中断的新鲜会话自动续跑一次，也可 `/resume` 或 `--resume`；子 agent 读 `resumable_subagents` 表重建 |
-| 查旧对话原文 | `sessions_search` 搜索 → `sessions_history` 读 `transcript_events`（可带工具输出） | `session_search` 工具，FTS5 查 `state.db` 的 `messages`（可按 `around_message_id` 取前后文） |
-| 搜得到多远、索引什么 | `session_transcript_fts`（FTS5）只索引 user / assistant 消息，摘要与工具结果不进；默认 `tools.sessions.visibility = all`，跨会话、跨 agent 可搜；记忆另走 `memory_search` 查 workspace Markdown | `messages_fts` 索引全部消息行（含摘要行），按压缩链去重；默认跨会话，排除 subagent / tool 来源与当前 live 上下文；记忆不检索、全量注入 |
-| 看某会话现在有没有人在跑 | 正在跑这一轮的 writer 在会话上记 `activeWriterRunId`；被顶掉的旧 run 想再写会被拒 | 读 `session_turn_leases` 表（谁持有回合租约、何时过期）与 `compression_locks` 表（谁在压缩） |
+| 场景           | OpenClaw                                                                                                                                                      | Hermes                                                                                                                                                                       |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 消息进来先定位会话    | 读 `session_nodes`：按 `session_key` 取 `current_session_id`                                                                                                      | 读 `gateway_routing` 或 `sessions`：按 `session_key` 取 `sessions.id`                                                                                                             |
+| 拼这一轮给模型看的上下文 | 读 `transcript_events`：从最新 `compaction` 条目往后取（摘要条目 + 保留的近期原文 + 之后的新消息），更早的留在库里不读                                                                               | 读 `messages`，沿压缩链拼：父会话的 `_compressed_summary` 消息 + 子会话的消息                                                                                                                    |
+| 崩溃 / 重启后接着干  | 读 `session_pending_inputs` 里没消费的行，按 FIFO 重放；已写进 `transcript_events` 的历史直接沿用；重放不了记 `restart-unrecoverable`；被停止或中断的轮不续跑                                         | 启动时扫 `sessions` 表里未结束的行，标 `end_reason = startup_orphan_reap`，并对照 `gateway_heartbeats` 表确认原进程是否已死；中断的新鲜会话自动续跑一次，也可 `/resume` 或 `--resume`；子 agent 读 `resumable_subagents` 表重建 |
+| 查旧对话原文       | `sessions_search` 搜索 → `sessions_history` 读 `transcript_events`（可带工具输出）                                                                                       | `session_search` 工具，FTS5 查 `state.db` 的 `messages`（可按 `around_message_id` 取前后文）                                                                                              |
+| 搜得到多远、索引什么   | `session_transcript_fts`（FTS5）只索引 user / assistant 消息，摘要与工具结果不进；默认 `tools.sessions.visibility = all`，跨会话、跨 agent 可搜；记忆另走 `memory_search` 查 workspace Markdown | `messages_fts` 索引全部消息行（含摘要行），按压缩链去重；默认跨会话，排除 subagent / tool 来源与当前 live 上下文；记忆不检索、全量注入                                                                                       |
+| 看某会话现在有没有人在跑 | 正在跑这一轮的 writer 在会话上记 `activeWriterRunId`；被顶掉的旧 run 想再写会被拒                                                                                                     | 读 `session_turn_leases` 表（谁持有回合租约、何时过期）与 `compression_locks` 表（谁在压缩）                                                                                                         |
 
 #### ④ 工具与权限
 
-| 问题 | OpenClaw | Hermes |
-| --- | --- | --- |
-| 工具权限存在哪 | 策略写在配置文件 `~/.openclaw/openclaw.json`：`tools.*`（allow / deny / profile、`tools.exec.mode`）、按 agent 的 `agents.entries.<id>.tools.*`、按渠道覆盖；沙箱在 `agents.defaults.sandbox`。exec 的 allowlist 与默认值存在全局库 `~/.openclaw/state/openclaw.sqlite` 的 `exec_approvals_config` 表（`raw_json` 存整份批准配置，含各 agent 的 allowlist）；`allow-always` 变成的常驻授权在 `operator_approval_standing_grants` 表 | 工具集开关写在配置文件 `~/.hermes/config.yaml`（如 `disabled_toolsets`；工具集定义在 `toolsets.py`）；危险命令 allowlist 是同一份 config 的顶层键 `command_allowlist`，由 `approval/gate.py` 读改写；终端隔离在 `terminal.*` 后端配置 |
-| 工具怎么声明和校验（契约） | 名字 + 描述 + JSON Schema；调用前按 schema 校验参数，结果按 `toolCallId` 回填 `toolResult` 行，超长输出截断后才给模型（全文另存） | 同一套声明式注册（name / description / schema）；结果按 `tool_call_id` 回填，各工具自带输出截断，全文另存 |
-| 注册表：怎么登记、怎么取 | 程序里一张按「工具名」查的表：名字是模型会回的那个字符串（作键，和在代码里给函数起的名字可以不同）；对应的值里记说明、参数格式和指向本地执行函数的引用。登记动作：内置工具在核心清单里声明后由代码构造记录；插件调 `api.registerTool(tool)` 写进去；MCP 连上后按对方返回的工具列表逐个包装后登记。发请求前按配置（套餐 / 黑白名单 / agent / 渠道）筛出能用的，把说明发给模型；模型点名调用时按名字取执行函数。子 agent 另有硬禁用清单 | 工具文件加载时执行 `registry.register(name=…, toolset=…, schema=…, handler=…, check_fn=…)`，记录存进中央表；`toolsets.py` 按组决定某会话 / 平台能用哪些（`disabled_toolsets` 可整组关）；给模型的工具说明和实际调用都查这张表 |
-| 沙箱：命令在哪执行 | `agents.defaults.sandbox.mode` = off 全关 / non-main 除主会话外进沙箱 / all 全进；`tools.fs.workspaceOnly` 圈住文件工具；exec 另有 `safeBins` 白名单与 `elevated` 临时提权开关 | 无独立沙箱策略层；`terminal.backend` 选 local / docker / ssh / modal / daytona，默认 local 即在本机跑 |
-| 风险分级：要不要问人 | `tools.exec.mode` 五档：deny 全拒 / allowlist 只放行白名单 / ask 每次问 / auto 安全项自动放行、其余问 / full 全放；触发后按 allow-once / allow-always / deny 决定，超时过期，allow-always 变常驻授权（下次不再问） | `approval/gate.py` 把命令判成 allow / ask / deny 三档（对照 `command_allowlist` 与危险模式）；ask 时阻塞等 `/approve` 或 `/deny`，always 才落盘 |
-| 审批怎么存：落库还是内存 | 是落库的状态：待决审批写全局库 `operator_approvals` 表（`kind` = exec / plugin / system-agent，`status` 从 pending 到 allowed / denied / expired / cancelled，`decision` = allow-once / allow-always / deny，带 `source_session_key`、`source_run_id`、`expires_at_ms`，`terminal_reason` 里有 `gateway-restart`）；网关内存另有一份 pending 表在等回执，审批挂起期间 attempt 计时暂停 | 也是状态，但只在内存：`approval/gate.py` 的 `_gateway_queues`（session_key → 待决队列，每项一个 `threading.Event`，线程阻塞等 `/approve`、`/deny` 或超时）；「本会话内都允许」的 `_session_approved` 也在内存，只有 `always` 才落盘到 config 的 `command_allowlist`；进程重启后待决与会话级状态都消失，对应那轮也已中断 |
+| 问题            | OpenClaw                                                                                                                                                                                                                                                                                                                                                               | Hermes                                                                                                                                                                                                                                |
+| ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 工具权限存在哪       | 策略写在配置文件 `~/.openclaw/openclaw.json`：`tools.*`（allow / deny / profile、`tools.exec.mode`）、按 agent 的 `agents.entries.<id>.tools.*`、按渠道覆盖；沙箱在 `agents.defaults.sandbox`。exec 的 allowlist 与默认值存在全局库 `~/.openclaw/state/openclaw.sqlite` 的 `exec_approvals_config` 表（`raw_json` 存整份批准配置，含各 agent 的 allowlist）；`allow-always` 变成的常驻授权在 `operator_approval_standing_grants` 表 | 工具集开关写在配置文件 `~/.hermes/config.yaml`（如 `disabled_toolsets`；工具集定义在 `toolsets.py`）；危险命令 allowlist 是同一份 config 的顶层键 `command_allowlist`，由 `approval/gate.py` 读改写；终端隔离在 `terminal.*` 后端配置                                                  |
+| 工具怎么声明和校验（契约） | 名字 + 描述 + JSON Schema；调用前按 schema 校验参数，结果按 `toolCallId` 回填 `toolResult` 行，超长输出截断后才给模型（全文另存）                                                                                                                                                                                                                                                                            | 同一套声明式注册（name / description / schema）；结果按 `tool_call_id` 回填，各工具自带输出截断，全文另存                                                                                                                                                            |
+| 注册表：怎么登记、怎么取  | 程序里一张按「工具名」查的表：名字是模型会回的那个字符串（作键，和在代码里给函数起的名字可以不同）；对应的值里记说明、参数格式和指向本地执行函数的引用。登记动作：内置工具在核心清单里声明后由代码构造记录；插件调 `api.registerTool(tool)` 写进去；MCP 连上后按对方返回的工具列表逐个包装后登记。发请求前按配置（套餐 / 黑白名单 / agent / 渠道）筛出能用的，把说明发给模型；模型点名调用时按名字取执行函数。子 agent 另有硬禁用清单                                                                                                                           | 工具文件加载时执行 `registry.register(name=…, toolset=…, schema=…, handler=…, check_fn=…)`，记录存进中央表；`toolsets.py` 按组决定某会话 / 平台能用哪些（`disabled_toolsets` 可整组关）；给模型的工具说明和实际调用都查这张表                                                                 |
+| 沙箱：命令在哪执行     | `agents.defaults.sandbox.mode` = off 全关 / non-main 除主会话外进沙箱 / all 全进；`tools.fs.workspaceOnly` 圈住文件工具；exec 另有 `safeBins` 白名单与 `elevated` 临时提权开关                                                                                                                                                                                                                         | 无独立沙箱策略层；`terminal.backend` 选 local / docker / ssh / modal / daytona，默认 local 即在本机跑                                                                                                                                                   |
+| 风险分级：要不要问人    | `tools.exec.mode` 五档：deny 全拒 / allowlist 只放行白名单 / ask 每次问 / auto 安全项自动放行、其余问 / full 全放；触发后按 allow-once / allow-always / deny 决定，超时过期，allow-always 变常驻授权（下次不再问）                                                                                                                                                                                                         | `approval/gate.py` 把命令判成 allow / ask / deny 三档（对照 `command_allowlist` 与危险模式）；ask 时阻塞等 `/approve` 或 `/deny`，always 才落盘                                                                                                                 |
+| 审批怎么存：落库还是内存  | 是落库的状态：待决审批写全局库 `operator_approvals` 表（`kind` = exec / plugin / system-agent，`status` 从 pending 到 allowed / denied / expired / cancelled，`decision` = allow-once / allow-always / deny，带 `source_session_key`、`source_run_id`、`expires_at_ms`，`terminal_reason` 里有 `gateway-restart`）；网关内存另有一份 pending 表在等回执，审批挂起期间 attempt 计时暂停                                       | 也是状态，但只在内存：`approval/gate.py` 的 `_gateway_queues`（session_key → 待决队列，每项一个 `threading.Event`，线程阻塞等 `/approve`、`/deny` 或超时）；「本会话内都允许」的 `_session_approved` 也在内存，只有 `always` 才落盘到 config 的 `command_allowlist`；进程重启后待决与会话级状态都消失，对应那轮也已中断 |
 
 #### ⑤ 编排与恢复、失控怎么停
 
-| 问题 | OpenClaw | Hermes |
-| --- | --- | --- |
-| 派活的工具 | `sessions_spawn`（下面那张图的 7 步管线）；另有 `sessions_send`（给别的会话发消息）、`agents_wait`、`subagents`（看/停子任务）、cron 与 ACP 外部 runtime | `delegate_task`（进程内开线程跑子 agent）；另有 `async_delegations` 账本、Kanban 任务板由 dispatcher 拉起 worker |
-| 一次能派多少 | 同一父会话：**未结束的子任务最多 5 个**，第 6 个直接被拒（`maxChildrenPerAgent`）；**同时执行最多 8 个**，超出排队（`maxConcurrent`）；子还能再派，**最多 5 层**（`maxSpawnDepth`） | **一次最多 10 个并行子**（`delegation.max_concurrent_children`）；**只能一层**，子不能再派（`max_spawn_depth` 默认 1）；每个子步数默认不限、默认无超时 |
-| 有没有图 | 无图，单 ReAct 循环；多步编排靠子 agent + cron / 心跳，不表达依赖边 | 无图；Kanban 任务板让 dispatcher 拉 worker，同样没有条件边（图/条件跳转在 LangGraph，见第五节） |
-| 失控怎么强制停 | 用户 `/stop`：停当前轮 + 清该会话排队消息 + 停它的子 agent；`chat.abort` 按 runId 只停那一轮；系统侧 watchdog 停停滞轮、每次模型调用 48h 超时 | 用户发新消息默认 `interrupt` 顶掉当前轮，或 `/stop`；系统侧 `hard_interrupt()`（超时 / watchdog / 关机 / 丢租约）与 `gateway_timeout`（默认 30 分钟不活动）；`hermes pause` 写 `ESTOP` 标记：只拦新任务，不打断已在跑的 |
+| 问题      | OpenClaw                                                                                                                        | Hermes                                                                                                                                                          |
+| ------- | ------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 派活的工具   | `sessions_spawn`（下面那张图的 7 步管线）；另有 `sessions_send`（给别的会话发消息）、`agents_wait`、`subagents`（看/停子任务）、cron 与 ACP 外部 runtime             | `delegate_task`（进程内开线程跑子 agent）；另有 `async_delegations` 账本、Kanban 任务板由 dispatcher 拉起 worker                                                                      |
+| 一次能派多少  | 同一父会话：**未结束的子任务最多 5 个**，第 6 个直接被拒（`maxChildrenPerAgent`）；**同时执行最多 8 个**，超出排队（`maxConcurrent`）；子还能再派，**最多 5 层**（`maxSpawnDepth`） | **一次最多 10 个并行子**（`delegation.max_concurrent_children`）；**只能一层**，子不能再派（`max_spawn_depth` 默认 1）；每个子步数默认不限、默认无超时                                                   |
+| 有没有图    | 无图，单 ReAct 循环；多步编排靠子 agent + cron / 心跳，不表达依赖边                                                                                   | 无图；Kanban 任务板让 dispatcher 拉 worker，同样没有条件边（图/条件跳转在 LangGraph，见第五节）                                                                                              |
+| 失控怎么强制停 | 用户 `/stop`：停当前轮 + 清该会话排队消息 + 停它的子 agent；`chat.abort` 按 runId 只停那一轮；系统侧 watchdog 停停滞轮、每次模型调用 48h 超时                              | 用户发新消息默认 `interrupt` 顶掉当前轮，或 `/stop`；系统侧 `hard_interrupt()`（超时 / watchdog / 关机 / 丢租约）与 `gateway_timeout`（默认 30 分钟不活动）；`hermes pause` 写 `ESTOP` 标记：只拦新任务，不打断已在跑的 |
 
 **OpenClaw 派子 agent：模型只调一个工具，后面是固定管线（7 步）**
 
-![OpenClaw 派子 agent 的固定管线：模型只调 sessions_spawn，闸门 → 定身份 → 建会话 → 排队 → 回传 → 收尾](openclaw-subagent-spawn.svg)
+![OpenClaw 派子 agent 的固定管线：模型只调 sessions\_spawn，闸门 → 定身份 → 建会话 → 排队 → 回传 → 收尾](openclaw-subagent-spawn.svg)
 
 **一句话对比**：OpenClaw 的状态是「会话库里一条追加的日志 + 工作区里的 Markdown 记忆」，恢复靠重放没消费的输入行，停机靠会话级 abort、全局超时和 watchdog；Hermes 的状态是「`state.db` 里一条压缩链（父会话 → 子会话）」，压缩时换子会话、并发靠租约、恢复靠启动扫描加自动续跑，急停靠 `interrupt` 和只拦新任务的 `ESTOP` 标记。
 
@@ -297,12 +372,12 @@ for c in calls.values():
 
 同样是不把历史全塞进上下文，两家选了不同方向，原因在**任务有没有终点**。
 
-| 维度 | TradingAgents | OpenClaw |
-| --- | --- | --- |
-| 一次 run 的边界 | 固定管线跑一次、出决策就结束（几十步） | 常驻：同一 `sessionKey` 长期累积，用户随时回来续聊 |
-| 上下文怎么拼 | 按需裁剪：每个角色用私有消息历史 + state 里的报告字段，这次只要哪几块就给哪几块；大结果截断、原文留指针 | 按时间压缩：run 开始时取「摘要 + 最近保留原文 + 新消息」，run 内只追加；用量到阈值追加新边界 |
-| 旧内容去哪 | 原文落本地，state 留指针，随时可读 | 留在 `transcript_events` 不删；压缩后默认不回上下文，`sessions_search` / `sessions_history` 按需取回 |
-| 为什么不换对方的做法 | 改成摘要会把能精确定位的报告字段糊成一段文字，丢精度 | 改成逐条指针，长对话里模型不知道该取哪条，也没法保证每轮取对；摘要兜底更稳 |
+| 维度         | TradingAgents                                            | OpenClaw                                                                         |
+| ---------- | -------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| 一次 run 的边界 | 固定管线跑一次、出决策就结束（几十步）                                      | 常驻：同一 `sessionKey` 长期累积，用户随时回来续聊                                                 |
+| 上下文怎么拼     | 按需裁剪：每个角色用私有消息历史 + state 里的报告字段，这次只要哪几块就给哪几块；大结果截断、原文留指针 | 按时间压缩：run 开始时取「摘要 + 最近保留原文 + 新消息」，run 内只追加；用量到阈值追加新边界                            |
+| 旧内容去哪      | 原文落本地，state 留指针，随时可读                                     | 留在 `transcript_events` 不删；压缩后默认不回上下文，`sessions_search` / `sessions_history` 按需取回 |
+| 为什么不换对方的做法 | 改成摘要会把能精确定位的报告字段糊成一段文字，丢精度                               | 改成逐条指针，长对话里模型不知道该取哪条，也没法保证每轮取对；摘要兜底更稳                                            |
 
 **按场景看**：
 
@@ -321,7 +396,6 @@ for c in calls.values():
 | 先分清两个词：**功能要求是「要做什么」，硬约束是「不能怎么做」**（来自物理、成本、安全、人）——设计是在两者的夹缝里被逼出来的，「不这么做会怎样」就是违反约束的后果。下面 2.2～2.5 都按这条链推一遍：OpenClaw 写成「四块核心设计 + 速查表」，Hermes 列成表（表长这样：\*\*任务 → 功能要求 | 硬约束 → 设计 → 不这么做会怎样\*\*），OpenHands 与 LangGraph 写成「要解决什么问题 → 怎么设计」。 |
 
 ![一条因果链怎么读：需求 → 功能要求 + 硬约束 → 设计 → 后果](requirement-chain-example.svg)
-
 
 ### 2.1 四个样本，先一句话说清各是干什么的
 
@@ -563,7 +637,7 @@ for c in calls.values():
 | 主循环 | 「改 → 测 → 报错回灌 → 再改」就是循环本身     | 循环是通用的，不专为验证改动设计；是否跑测试取决于提示词和模型                                   |
 | 工具  | 围绕代码：读写文件、bash、搜索；每个都有表单和风险标签 | 单个工具不差（有 `edit`、`apply_patch`、`exec`），但同一张列表里还有消息、渠道、浏览器、定时，目标不聚焦 |
 | 长任务 | 几百步按事件落盘，崩了续跑                 | 面向一问一答 + 定时的会话；长任务能做，但不是围绕「不丢进度」设计                                |
-| 度量  | 有 SWE-bench 这类客观分数，可对着调       | 没有（两家都没有产品级评测）                                               |
+| 度量  | 有 SWE-bench 这类客观分数，可对着调       | 没有（两家都没有产品级评测）                                                    |
 
 这不等于「通用 agent 做不了」：OpenClaw 可以通过 ACP agents / Codex harness 把编码交给专门的编码运行时（`docs/tools/acp-agents.md`）——**差距在 harness，不在模型**。
 
@@ -594,24 +668,25 @@ LangGraph 的答案一句话：**把流程从「代码里的控制流」变成�
 - **节点**：普通函数——读 state，返回要改的那几个字段；可以是确定性代码，也可以是调模型的步骤。
 - **边**：决定下一步去哪。条件边按 state 选下一个节点；`Command` 把「改状态 + 跳转」合成一步；`Send` 在运行时扇出多份并行节点（map-reduce）。
 
-为什么这样：流程变成数据，能整张看、局部改、按节点落盘；并行写入交给 reducer 合并，结果不依赖谁先跑完（5.3、5.4）。
+为什么这样：流程变成数据，能整张看、局部改、按节点落盘；并行写入交给 reducer 合并，结果不依赖谁先跑完（5.4、5.5）。
 
 **二、长跑怎么续：每个超步边界落一份快照（checkpoint）**
 
 - 执行是 Pregel 式超步：同一超步里的节点读同一份状态、并行跑，全部完成后把更新合并，再进入下一超步。
-- checkpointer 只在**超步边界**存档，不进节点函数内部。崩溃后从最后一份快照恢复，只重跑没跑完的那个超步；同一超步里已完成节点的写入已经落盘，不用重做。存取靠 `thread_id`，`invoke` 时必须带（5.2）。
+- checkpointer 只在**超步边界**存档，不进节点函数内部。崩溃后从最后一份快照恢复，只重跑没跑完的那个节点；同一超步里已完成节点的写入已经落盘，不用重做。存取靠 `thread_id`，`invoke` 时必须带（5.3）。
 - 为什么是超步边界：每步都存是写放大，只在最后存是全丢；边界存档让「恢复要重跑多少」可预期。代价：节点跑到一半崩了，这个节点从头重跑——所以才有下一条。
 
 **三、人怎么介入：`interrupt()` 暂停，`Command(resume)` 继续**
 
 - 节点里调 `interrupt(问题)`：抛出暂停，问题写进快照，进程可以退出。人回答后，用同一个 `thread_id` 调 `invoke(Command(resume=回答))`，图接着跑。
 - **恢复时节点从头重跑**，不是从暂停那一行接着走（那要序列化函数调用栈，跨进程不可靠）：这次 `interrupt()` 直接返回人给的回答，然后执行后面的代码。所以 **interrupt 之前的副作用必须幂等**，重复做结果一样。
-- `recursion_limit` 限制一次运行最多几个超步，兜底死循环（5.5）。
+- `recursion_limit` 限制一次运行最多几个超步（默认 10,007），兜底死循环，超限抛 `GraphRecursionError`（5.6）。
 
 **四、它不做什么，以及代价**
 
-- **不规定 Agent 怎么写**：节点就是你自己的函数，prompt、Agent 架构它不碰；要更高层就用 Deep Agents / LangChain agents。
-- **代价**：单 Agent 单循环用不上它——为了一个 `if` 引入一整套状态机是负收益（5.6）。最厚是 ⑤ 编排与恢复、③ 状态与记忆。
+- **不规定 Agent 怎么写**：节点就是你自己的函数，prompt、Agent 架构它不碰；要更高层就用 LangChain 的 `create_agent`（底层就是这张图）或 Deep Agents。
+- **封装的只是运行时管道**：State 合并、超步存档与恢复、interrupt、并行调度、流式、时间旅行是它给的；工具幂等、同一 thread 的并发控制、审批策略与身份、上下文压缩与记忆检索、评测审计仍要自己写（对照 5.1 的表）。
+- **代价**：单 Agent 单循环用不上它——为了一个 `if` 引入一整套状态机是负收益（5.7）。最厚是 ⑤ 编排与恢复、③ 状态与记忆。
 
 ### 2.6 划一条常被问的边界：通用助手 vs 专业编码 Agent
 
@@ -657,11 +732,11 @@ LangGraph 的答案一句话：**把流程从「代码里的控制流」变成�
 
 **推荐顺序：三遍走，不按目录平推。** 每一遍都带着同一条链（定位 → 任务 → 要求与约束 → 设计 → 代价）去读，读完一家当场产出一页笔记（定位 / 硬约束 / 最厚段 / 代价 / 可抄回 TradingAgents 的一件事），产出不了就等于没读。
 
-| 遍                   | 读什么（顺序）                                                                         | 目的                                                                      | 读完要能回答                                  |
-| ------------------- | ------------------------------------------------------------------------------- | ----------------------------------------------------------------------- | --------------------------------------- |
-| **第一遍 · 立骨架**       | 第一章 1.1 → 1.3（骨架 + 每段的问题）→ 2.1（四个定位）→ 2.2 OpenClaw（当完整样例走一遍链）                   | 学会用 1.3 那张表逐段问问题（入口 / 循环 / 状态 / 工具权限 / 编排）；顺手建立「渠道 / 会话 / 记忆 / 权限」的日常直觉 | 不看稿说出：一个 while 循环的四个接口 + 五把尺子           |
-| **第二遍 · 纵读三家**      | 三（OpenClaw）→ 2.3（Hermes，只对比差异：nudge、记忆上限）→ 四（OpenHands）→ 五（LangGraph）           | 每章按「全貌 → 一条主流程 → 独门机制 → 取舍与 60 秒口述」读；OpenClaw / Hermes 读完各过一遍 11.1 的对应题            | 每家 60 秒口述；每家的「最厚一段」是哪段、代价是什么            |
-| **第三遍 · 横向 + 落回自己** | 六（抄回四件事 + 落盘细节）→ 11 章自测 → 7（失效边界）→ 9（翻十倍）→ 10（设计题）→ 8（企业横切）→ 12（够用判据） | 把做法拉回 TradingAgents：缺什么、先补什么                                 | 任意两案能说出「选 X 不选 Y，因为 Z」；能当场做一道 10.x 的设计题 |
+| 遍                   | 读什么（顺序）                                                               | 目的                                                                      | 读完要能回答                                  |
+| ------------------- | --------------------------------------------------------------------- | ----------------------------------------------------------------------- | --------------------------------------- |
+| **第一遍 · 立骨架**       | 第一章 1.1 → 1.3（骨架 + 每段的问题）→ 2.1（四个定位）→ 2.2 OpenClaw（当完整样例走一遍链）         | 学会用 1.3 那张表逐段问问题（入口 / 循环 / 状态 / 工具权限 / 编排）；顺手建立「渠道 / 会话 / 记忆 / 权限」的日常直觉 | 不看稿说出：一个 while 循环的四个接口 + 五把尺子           |
+| **第二遍 · 纵读三家**      | 三（OpenClaw）→ 2.3（Hermes，只对比差异：nudge、记忆上限）→ 四（OpenHands）→ 五（LangGraph） | 每章按「全貌 → 一条主流程 → 独门机制 → 取舍与 60 秒口述」读；OpenClaw / Hermes 读完各过一遍 11.1 的对应题 | 每家 60 秒口述；每家的「最厚一段」是哪段、代价是什么            |
+| **第三遍 · 横向 + 落回自己** | 六（抄回四件事 + 落盘细节）→ 11 章自测 → 7（失效边界）→ 9（翻十倍）→ 10（设计题）→ 8（企业横切）→ 12（够用判据） | 把做法拉回 TradingAgents：缺什么、先补什么                                            | 任意两案能说出「选 X 不选 Y，因为 Z」；能当场做一道 10.x 的设计题 |
 
 **为什么是这个次序**：
 
@@ -679,11 +754,12 @@ LangGraph 的答案一句话：**把流程从「代码里的控制流」变成�
 | 三 / 四 / 五 | OpenClaw / OpenHands / LangGraph：全貌 → 一条主流程 → 独门机制 → 取舍与 60 秒口述 | 这段机制在我的 TradingAgents 里有没有对应物？缺什么？ |
 | 六         | 横向对照、选择链、能抄回 TradingAgents 的四件事                                 | 如果只抄一件，抄哪件？                        |
 | 七～十       | 失效边界、企业横切、翻十倍、开放设计题                                             | 哪个机制在什么条件下会坏？                      |
-| 十一～十二     | 自测、够用判据                                               | 哪条判据我还过不了？                         |
+| 十一～十二     | 自测、够用判据                                                         | 哪条判据我还过不了？                         |
 
 **不要这样读**：从第三章开始逐章平推到底（没有主线，读完就忘）；或者一上来翻第七章的深挖题（会看得很「懂」，其实是在背结论）；或者把四家各读一遍却从不对照（横向对照那一步才是把知识变成判断力的地方）。
 
 ## 三、OpenClaw：gateway-first 的常驻助手
+
 
 ### 3.1 全貌：一个 Gateway，两套存储（会话在 SQLite，记忆在 Markdown）
 
@@ -756,7 +832,7 @@ OpenClaw 的东西落在两处：`~/.openclaw/`（配置与运行状态）和 ag
 | `users/<profileId>/USER.md`                                        | 多用户网关（≥2 个未合并身份）里的**个人版** `USER.md`：覆盖共享版的冲突偏好，不覆盖项目规则与安全策略                               | 跟在共享 `USER.md` 后面加载，按会话的 owner / creator 选                                  | 本人（`personal_instructions` 工具 / Settings → Profile） |
 | `skills/`                                                          | 工作区技能                                                                                     | 索引一行 + 按需读正文                                                                | 人 + agent                                           |
 | `BOOT.md`                                                          | Gateway 启动清单（要开 `boot-md` hook 才跑）                                                        | 启动时跑一次                                                                      | 人                                                   |
-| `TOOLS.md` / `HEARTBEAT.md`                                        | **已退役**：`TOOLS.md` 迁进 `AGENTS.md`；`HEARTBEAT.md` 配置里仍接受但为 no-op（主动检查已并入自动化任务）       | —                                                                           | —                                                   |
+| `TOOLS.md` / `HEARTBEAT.md`                                        | **已退役**：`TOOLS.md` 迁进 `AGENTS.md`；`HEARTBEAT.md` 配置里仍接受但为 no-op（主动检查已并入自动化任务）             | —                                                                           | —                                                   |
 
 **注入预算与会话级过滤**：
 
@@ -880,7 +956,7 @@ OpenClaw 的东西落在两处：`~/.openclaw/`（配置与运行状态）和 ag
 
 - **链**：`混合相关度 × 时效衰减 × 重要度乘数` → MMR 重排。`minScore`（默认 0.35）只看衰减前的相关度，衰减与重要度只影响排序、不影响门槛。
 - **时效**：带日期的 `memory/**/YYYY-MM-DD.md`（含 `-<slug>`）按 `exp(−ln2 × 天数 / 30)` 衰减，默认 30 天半衰期；`MEMORY.md`、`USER.md`、`memory/` 下无日期文件 evergreen。
-- **重要度（谁定）**：写入时由**写记忆的那条工作流（带模型的写入器）**打 1–10 分，只打一次，存成条目行尾注释 `<!-- importance: 9 -->`（索引表 `importance` 列）；乘数 `0.75 + n×0.05`（1→0.80、5→1.00、10→1.25），没写（NULL）按 1。不是用户手填，也不是查询时再叫模型打分。
+- **重要度（谁定）**：写入时由**写记忆的那条工作流（带模型的写入器）**&#x6253; 1–10 分，只打一次，存成条目行尾注释 \`\`（索引表 `importance` 列）；乘数 `0.75 + n×0.05`（1→0.80、5→1.00、10→1.25），没写（NULL）按 1。不是用户手填，也不是查询时再叫模型打分。
 - **MMR**：λ 0.7，Jaccard 算片段 token 重叠，打分为 `0.7 × 归一化相关度 − 0.3 × 最大相似度`；只重排，不改分数和 `minScore` 资格，只在 hybrid 路径跑。
 
 ![混合检索：三路召回 → 衰减 + 去重 → 默认只搜记忆文件](openclaw-memory-search.svg)
@@ -1089,12 +1165,12 @@ OpenClaw 的东西落在两处：`~/.openclaw/`（配置与运行状态）和 ag
 
 **② 跟三个开源样本对起来看**：
 
-| 看什么     | WorkBuddy 的公开答案                                                             | 可以对照谁                                                                   |
-| ------- | --------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| 看什么     | WorkBuddy 的公开答案                                                             | 可以对照谁                                                          |
+| ------- | --------------------------------------------------------------------------- | -------------------------------------------------------------- |
 | 恢复从哪重跑  | 会话级 Checkpoint（不可变快照、可回滚），沙箱挂了按 Session ID 起新 Harness 续跑；只有 Version 才可发布或分享 | LangGraph 超步 checkpoint、OpenHands 事件日志、TradingAgents 轮级 commit |
-| 权限放在哪   | 模型之外：Sandbox + Approval Gate + 审计；Prompt 只能引导                               | OpenClaw 三层闸门（策略 → 沙箱 → 审批）                                             |
-| 上下文怎么组织 | 四层：System / Workspace 规则 / Skill / 动态，按需注入                                  | TradingAgents 的七段拼装 + Skills                                            |
-| 自主到什么程度 | 半自动：保留人工确认、限制可访问目录——「帮用户做繁琐的事，但不替用户做决定」                                     | OpenClaw 的高度自主                                                          |
+| 权限放在哪   | 模型之外：Sandbox + Approval Gate + 审计；Prompt 只能引导                               | OpenClaw 三层闸门（策略 → 沙箱 → 审批）                                    |
+| 上下文怎么组织 | 四层：System / Workspace 规则 / Skill / 动态，按需注入                                  | TradingAgents 的七段拼装 + Skills                                   |
+| 自主到什么程度 | 半自动：保留人工确认、限制可访问目录——「帮用户做繁琐的事，但不替用户做决定」                                     | OpenClaw 的高度自主                                                 |
 
 **③ 一句话**：闭源给不了源码，但官方把「Harness 管什么、恢复按什么粒度、权限放在哪、上下文怎么分层」都讲清了——架构层面够用。面试里引用它要标出处（官方博客 / 团队文章），别说成读过代码。
 
@@ -1370,67 +1446,448 @@ class RunCommandObservation(Observation):   # 出参：同样有 schema
 
 ## 五、LangGraph：把流程画成图，把恢复做成超步
 
-### 5.1 最小骨架
+> 读法：先看 5.1 弄清它是什么、什么时候用、有哪些概念和功能，5.2 把代码跑通，再按 5.3–5.6 逐个机制理解；每节末尾有自测，先自己答，再点开对照；5.9 有上手练习。示例代码和实测结论基于 langgraph 1.3 / langchain 1.7。
+
+### 5.1 LangGraph 是什么、什么时候用、有哪些核心概念和功能
+
+**一句话**：LangGraph 是一个把 Agent 流程建成「图」来运行的底层运行时。你用 **State（状态）+ 节点 + 边** 描述流程，它负责按步推进、每步存档、随时暂停、崩溃后恢复、并行执行和流式输出。官方定位是低层编排框架，**不规定 prompt，也不规定 Agent 怎么写**。
+
+**什么时候用**
+
+适合，流程里有下面任何一项，就值得考虑：
+
+- 有分支或并行：按条件走不同路径，或者几路同时跑再汇总。
+- 要暂停等人：审批、确认、补充信息，等待期间进程可能已经退出。
+- 要长跑、要断点续跑：崩了不想从头来。
+- 要按节点审计和回放：每一步的状态都能查，能从历史某一步重跑。
+- 多角色协作、流程固定、需要显式控制：例如 TradingAgents 里分析师 → 多空辩论 → 风控的流水。
+
+不适合：
+
+- 单个 Agent、单个工具循环，没有暂停也没有并行：直接写 while 循环（OpenClaw、OpenHands 都没有用图）。
+- 只想要一个能调工具的 Agent：用 LangChain 的 `create_agent`（见本节下面的关系说明）。
+
+判断方法见 5.7 的三问。
+
+**核心概念**：先认这几个词，后面各节逐个展开。
+
+| 概念                                    | 是什么                                                           | 解决什么问题               | 详见  |
+| ------------------------------------- | ------------------------------------------------------------- | -------------------- | --- |
+| State（状态）                             | 整个流程共享的一份数据，常用 `MessagesState` 或自定义 TypedDict；每个字段是一个 channel | 数据放哪里、节点之间怎么传        | 5.4 |
+| 节点（Node）                              | 一个普通函数：读 state，返回要改的字段（只返回增量）                                 | 一步做什么：调模型、执行工具、纯计算都行 | 5.2 |
+| 边（Edge）                               | 决定下一步去哪：普通边固定走；条件边按 state 选；`Command` 改状态同时跳转；`Send` 运行时扇出多份  | 流程怎么走                | 5.5 |
+| Reducer                               | 每个字段的合并规则：覆盖、追加、按 id 更新                                       | 并行节点写同一字段时怎么合        | 5.4 |
+| 超步（Superstep）                         | 同时执行的一批节点，全部完成才进入下一批                                          | 并行调度和存档的最小单位         | 5.3 |
+| Checkpoint / Checkpointer / thread_id | 每个超步边界存一份快照；checkpointer 负责存取；`thread_id` 标识一个会话              | 崩溃恢复、暂停续跑、回放         | 5.3 |
+| interrupt / resume                    | 节点里 `interrupt()` 暂停，`Command(resume=...)` 继续                 | 人在回路                 | 5.6 |
+| Store                                 | 跨 thread 的长期记忆；不能替代 checkpoint 做恢复依据                          | 跨会话记住东西              | 5.6 |
+| 子图（Subgraph）                          | 一张图当作另一张图的一个节点，用 `checkpoint_ns` 隔离快照                         | 把复杂流程或多 Agent 拆开     | 5.3 |
+
+**核心功能**：把上面的概念组合起来，LangGraph 对外提供这几项能力。
+
+| 功能    | 做什么                                              | 靠哪些概念                            |
+| ----- | ------------------------------------------------ | -------------------------------- |
+| 持久执行  | 崩溃后从最后完成的超步恢复，已完成节点的写入不重做                        | checkpoint + `thread_id`         |
+| 人工介入  | 暂停等人，进程可以退出，回答后继续                                | interrupt + checkpointer         |
+| 并行与扇出 | 同一超步并行执行，结果按 reducer 合并；数量运行时才知道就用 `Send`        | 超步 + reducer + `Send`            |
+| 流式输出  | 边跑边输出状态（values）、增量更新（updates）、模型 token（messages） | stream 模式                        |
+| 时间旅行  | 从历史某个 checkpoint 回放，或改状态后分叉重跑                    | `checkpoint_id` + `update_state` |
+| 长期记忆  | 跨会话保存和检索                                         | Store                            |
+| 防死循环  | 限制一次运行最多几个超步                                     | `recursion_limit`                |
+
+**对照 1.1 的 while 循环**：每个概念都能在循环里找到原型。
+
+| while 循环里的东西                   | LangGraph 里对应什么               |
+| ------------------------------ | ----------------------------- |
+| `messages` 列表                  | State（每个字段有合并规则）              |
+| 循环体里的一段逻辑（调模型、执行工具）            | 节点（一个函数）                      |
+| `if 有 tool_calls: 继续 else: 结束` | 条件边（读 state，决定下一个节点）          |
+| 每步结束后把 messages 存库             | checkpoint，由 checkpointer 自动存 |
+| 等人确认后再往下走                      | interrupt 与 resume            |
+| 两件事同时做、再汇总                     | 并行节点 + reducer                |
+
+**它到底封装了什么**：上面的功能，都是你在手写循环里要自己做的事（OpenClaw、Hermes 就是自己做的）。LangGraph 封装的是「while 循环外面那层运行时管道」，不是 Agent 逻辑。它**不封装**这些，仍要自己写：
+
+- 工具幂等：重跑不能让下单、发信重复执行。
+- 同一 thread 的并发控制：两个请求同时跑一个会话。
+- 审批策略与身份：谁能批、批什么值算数。
+- 上下文压缩与记忆检索：何时压、留多少。
+- 工具注册表、选择策略、prompt 装配。
+- 评测、审计、可观测（LangSmith 是外部服务）。
+
+不神秘的地方：checkpoint 本质上是把 State 序列化后按 `(thread_id, 超步)` 存进存储（内存字典 / SQLite / Postgres 都行），恢复就是读回来接着跑；所以 state 要可序列化，生产环境只是换一个 checkpointer。
+
+**它和 LangChain 的关系**：
+
+- **LangChain**：模型、工具、消息的统一接口；`create_agent` 一行就能得到一个带工具循环的 Agent，并支持中间件（摘要、人工审批、脱敏等）。
+- **LangGraph**：底层的图运行时，提供状态、检查点、中断、并行、流式。
+- `create_agent` 底层就是一张 LangGraph 图（LangGraph 自带的 `create_react_agent` 已弃用，改用它）。
+- 选择：简单场景用 `create_agent`；要自定义流程、精细控制恢复与中断，就直接写 LangGraph。
+
+**自测**
+
+**1. LangGraph 的核心概念有哪些？一个流程要做到「崩溃后能恢复」，最少要用到哪几个？**
+
+<details>
+
+<summary>看答案</summary>
+
+- 核心概念：State、节点、边、reducer、超步、checkpoint（含 checkpointer 和 `thread_id`）、interrupt、Store、子图。
+- 崩溃恢复最少要用到：State + 节点 + 边描述流程，再挂一个 checkpointer，调用时带 `thread_id`。
+- 要暂停等人，再加 interrupt。
+
+</details>
+
+**2. 把 1.1 的 while 循环对应到 LangGraph：消息列表、循环体、「继续还是结束」的判断、每步存档，分别对应什么？**
+
+<details>
+
+<summary>看答案</summary>
+
+- 消息列表 → State。
+- 循环体 → 节点。
+- 「继续还是结束」的判断 → 条件边。
+- 每步存档 → checkpoint。
+
+</details>
+
+**3. LangChain 的 `create_agent` 和 LangGraph 是什么关系？什么时候该直接写 LangGraph？**
+
+<details>
+
+<summary>看答案</summary>
+
+- `create_agent` 是封装好的 ReAct Agent，底层就是一张 LangGraph 图。
+- 简单工具循环用它即可。
+- 需要自定义流程（分支、并行、多个人工节点）或精细控制恢复时，直接写 LangGraph。
+
+</details>
+
+**4. checkpoint 已经封装好了，为什么还说自己要保证工具幂等？**
+
+<details>
+
+<summary>看答案</summary>
+
+- checkpoint 只保证「从哪一步继续」，不保证「那一步的副作用只发生一次」。
+- 恢复粒度是超步：interrupt 恢复会让被中断的节点从头重跑，崩溃恢复会重跑未完成的节点。
+- 所以工具里的外部副作用要用幂等键（例如 `tool_call_id`）去重。
+
+</details>
+
+### 5.2 最小骨架：一个 ReAct 图，和一行的 create_agent
+
+下面是一个完整的 ReAct 图（模型名换成自己的；已用假模型跑通）：
 
 ```python
-from typing import Annotated, TypedDict
-import operator
-from langgraph.graph import StateGraph, START, END
+from langchain.chat_models import init_chat_model
+from langchain.messages import ToolMessage
+from langchain.tools import tool
+from langgraph.graph import StateGraph, MessagesState, START, END
+from langgraph.checkpoint.memory import InMemorySaver
 
 
-class State(TypedDict):
-    messages: Annotated[list, operator.add]   # channel + reducer：追加
-    draft: str                                # 默认 reducer：后写覆盖
+@tool
+def get_weather(city: str) -> str:
+    """查询城市天气"""
+    return f"{city}：晴，25 度"
 
 
-def plan(state: State):
-    return {"draft": f"基于 {len(state['messages'])} 条输入的计划"}   # 只返回部分更新
+tools = {"get_weather": get_weather}
+model = init_chat_model("anthropic:claude-sonnet-4-5").bind_tools(list(tools.values()))
 
 
-def act(state: State):
-    return {"messages": ["done"]}
+def call_model(state: MessagesState):            # 节点 1：调模型
+    return {"messages": [model.invoke(state["messages"])]}   # 只返回增量
 
 
-builder = StateGraph(State)
-builder.add_node("plan", plan)
-builder.add_node("act", act)
-builder.add_edge(START, "plan")
-builder.add_conditional_edges("plan", lambda s: "act", {"act": "act"})
-builder.add_edge("act", END)
+def run_tools(state: MessagesState):             # 节点 2：执行工具
+    last = state["messages"][-1]
+    results = [
+        ToolMessage(content=tools[c["name"]].invoke(c["args"]), tool_call_id=c["id"])
+        for c in last.tool_calls
+    ]
+    return {"messages": results}
 
-graph = builder.compile(checkpointer=checkpointer)     # 不挂 checkpointer 就没有恢复
+
+def should_continue(state: MessagesState):       # 条件边：继续还是结束
+    return "run_tools" if state["messages"][-1].tool_calls else END
+
+
+builder = StateGraph(MessagesState)
+builder.add_node("call_model", call_model)
+builder.add_node("run_tools", run_tools)
+builder.add_edge(START, "call_model")
+builder.add_conditional_edges("call_model", should_continue, ["run_tools", END])
+builder.add_edge("run_tools", "call_model")      # 工具结果回到模型：这条边就是「循环」
+
+graph = builder.compile(checkpointer=InMemorySaver())    # 不挂 checkpointer 就没有存档与恢复
 
 graph.invoke(
-    {"messages": ["hi"]},
-    config={"configurable": {"thread_id": "t1"}},      # 没有 thread_id 存取不了检查点
+    {"messages": [{"role": "user", "content": "北京天气？"}]},
+    config={"configurable": {"thread_id": "t1"}},        # 挂了 checkpointer 就必须带 thread_id
 )
 ```
 
-四个点：`State` 是 channels + reducers；节点返回**部分更新**；`compile` 时挂 checkpointer；`invoke` 必须带 `thread_id`。
+要点：
 
-### 5.2 超步与 checkpoint
+- **State**：`MessagesState` 自带 `messages` 字段，合并规则是「追加」，所以节点只返回新增的消息。
+- **节点**：一个函数，读 state，返回**部分更新**，不是完整 state。
+- **条件边**：读 state，返回下一个节点名或 `END`。
+- **循环**：`run_tools → call_model` 这条边就是 while 循环。
+- **存档**：`compile` 时挂 checkpointer；`invoke` 必须带 `thread_id`。
+
+**一行版**：功能相同，用 `create_agent`：
+
+```python
+from langchain.agents import create_agent
+
+agent = create_agent(
+    model="anthropic:claude-sonnet-4-5",
+    tools=[get_weather],
+    checkpointer=InMemorySaver(),
+)
+```
+
+需要自定义流程时，再拆成上面的写法。
+
+**自测**
+
+**1. 节点返回 `{"messages": [...]}`，为什么不会把旧消息覆盖掉？**
+
+<details>
+
+<summary>看答案</summary>
+
+`MessagesState` 的 `messages` 字段合并规则是追加；节点只返回增量，由合并规则并到原列表后面。
+
+</details>
+
+**2. 挂了 checkpointer 却不传 `thread_id`，会怎样？不挂 checkpointer 又会怎样？**
+
+<details>
+
+<summary>看答案</summary>
+
+- 挂了不传：直接报错，提示需要 `thread_id`。
+- 不挂：能跑，但没有存档，无法暂停恢复，也无法崩溃后续跑。
+
+</details>
+
+
+### 5.3 超步与 checkpoint
 
 ![LangGraph 的超步与 checkpoint](langgraph-superstep.svg)
 
-- **Pregel 式消息传递**：节点收到入边消息才变 active；并行节点在同一个超步；顺序节点占不同超步；没有活跃节点、也没有在途消息 → 运行结束。
+- **超步**：一批同时执行的节点。前一批全部跑完，才进入下一批；并行的节点在同一个超步，顺序的节点各占一个超步；没有节点要跑了，运行结束。
 - **落盘时机**：checkpointer 在每个超步边界存快照，**不在节点函数中途存**。所以节点中途崩溃，恢复时这个节点从头重跑。
 - **快照字段**：`StateSnapshot` = values + next + tasks + metadata（外加 config / parent_config）；`pending writes`：同一个超步里已成功节点的写入已经落盘，恢复时不用重做它。
-- **三把钥匙**：`thread_id` 是存取主键，`checkpoint_ns` 隔离子图，`checkpoint_id` 定位线程里的某一份快照；`durability` 可选 `exit`（最快，崩溃不恢复）/ `async`（异步落盘，崩溃有小概率丢最近一步）/ `sync`（下一步开始前同步写）——官方文档没写默认值，工程上别靠猜，显式传。
+- **三把钥匙**：`thread_id` 是存取主键，`checkpoint_ns` 隔离子图，`checkpoint_id` 定位线程里的某一份快照。
+- **`durability` 三档**：`exit`（最快，崩溃不恢复）/ `async`（异步落盘，崩溃有小概率丢最近一步）/ `sync`（下一步开始前同步写）；当前版本源码默认 `async`，生产里建议显式传，不依赖默认值。
+- **怎么看存档**：`graph.get_state(config)` 看最新快照，`graph.get_state_history(config)` 看每个超步的快照。
+- **实测**：并行超步里节点 b 崩溃、节点 a 已完成；再 `invoke(None, config)` 续跑，a 只执行 1 次，b 执行 2 次。
 
-为什么：恢复的最小单位等于超步，「恢复要重跑多少」可预期；代价就是上一条——节点内部的崩溃要重跑整个节点，这直接引出 5.5 节的幂等要求。
+为什么：恢复的最小单位等于超步，「恢复要重跑多少」可预期；代价就是上一条——节点内部的崩溃要重跑整个节点，这直接引出 5.6 节的幂等要求。
 
-### 5.3 状态合并：channel + reducer
+**一步是怎么定的**：不是一次模型调用、不是时间片，也不是一行代码；**一步 = 一次超步 = 一批同时被激活的节点**。
+
+- **别和 1.0 的「步」混了**：1.0 / OpenHands 里的 step 指手写循环里「一次模型调用 + 工具执行 + 回填观察」；LangGraph 源码与 `metadata.step` 里的 step 是**超步编号**，`recursion_limit` 数的也是它。把 ReAct 循环画成图时，一个手写 step 通常拆成 `call_model`、`run_tools` 两个节点，也就是两个超步。
+- 运行时看上一超步哪些 channel 被写过（`updated_channels`），通过 `trigger_to_nodes` 找到订阅这些 channel 的节点，它们构成本超步的任务（PULL）；`Send` 扇出的算 PUSH 任务。
+- 这批任务并行跑；全部结束后，把写入按 reducer 合并进 channel，然后 `after_tick()` 自动存一份 checkpoint，`step` 加 1——`recursion_limit` 数的就是这个 step。
+- 所以「什么是一步」由**你划的节点边界**（`add_node` 里的函数）和**边**（哪些节点被同一批激活）共同决定；运行时不会把节点函数内部再拆成多步。
+- 例：`START → A → (B,C) → D → END`，A 写 `log`，B / C 并行写 `log`（配 `operator.add`），D 写 `log`。实测 4 个超步：`[A]`、`[B,C]`、`[D]`、结束；`get_state_history` 共 5 份快照（含 `step = -1` 的初始空快照），metadata 的 step 依次 -1 / 0 / 1 / 2 / 3。B、C 同属一个超步，D 必须等两者都完成。若 B / C 写没有 reducer 的同一字段，合并时会抛 `InvalidUpdateError`，正好反证它们被当成同一批。
+- `stream_mode="updates"` 按节点产出 chunk，B 和 C 会各出一条，但仍是一个超步、只有一份 checkpoint；别把一个流式 chunk 当成一步。
+- 想更细就拆节点，或把节点里多个带副作用的操作包成 task（5.5）：已完成的 task 结果会从 checkpoint 恢复。
+
+**「超步前后」不是各存一份，而是同一份快照**：每个超步边界写一次，这份快照同时是「上一超步结束的结果」和「下一超步开始的起点」。
+
+- 快照里既有合并后的状态（`values`），也有 `next` / `tasks`——下一超步待跑的节点，由 `create_checkpoint` 用 `trigger_to_nodes` 算出来。所以 `get_state` 能直接告诉你「现在停在哪、接下来跑谁」。
+- 实测例子里 `step = 1` 的快照是 `values = ['A']`、`next = ('B','C')`：A 跑完的结果和 B / C 待跑，记在同一份里。
+- 常规循环里每超步一份（源码 `after_tick()` 的 `_put_checkpoint({"source": "loop"})`）；另外输入时写一份 `source = input`（就是 `step = -1` 的初始快照），`update_state` 分叉时写 `source = fork`。所以「4 个超步、5 份快照」多出来的那份是输入快照。
+- **所以「运行前」不会再存一份**：本超步开始时直接读上一超步末尾那份快照——它的 `values` 就是本超步的起始状态，`next` / `tasks` 就是本超步要跑的节点。整条链只在第一次收到输入时存一次开头，之后每个超步末尾存一次，首尾相接。
+
+**超步内部也有记录，但那不是 checkpoint**：节点一完成，`put_writes(task_id, writes)` 就把它的输出作为 **pending write** 写到与当前 checkpoint 关联的表里。这是增量写入，不是完整快照；作用是崩溃恢复时知道「同一超步里哪些节点已经成功」，不用重做它们。`after_tick()` 里先用 `apply_writes` 把这些写入按 reducer 合并进 channel，再清掉 pending writes，最后才保存新快照。另外 `durability = async` 时保存是提交到后台、按序执行，调用发生不等于已经落盘；`sync` 才保证下一步开始前写完。
+
+**`thread_id` 到底标识什么**：它标识的是**一条执行线（会话）的检查点链**，不是图、不是节点、也不是某次 `invoke`。
+
+- 编译好的 `graph` 是**模板**（结构只有一份），`thread_id` 标出这个模板下的一条**运行时执行线**；一张图可以有很多条线，**一条线 = 一个 `thread_id` = 一条 checkpoint 链**。同一条线上可以有多个回合，不等于「一次 `invoke`」。
+- 它写在 `config["configurable"]["thread_id"]` 里，checkpointer 拿它当存取主键：同一 thread 的快照串成一条链（每份有 `checkpoint_id`，`parent_config` 指回上一份），`get_state_history` 看的就是这条链。
+- 完整定位一份快照要三把钥匙合起来：`(thread_id, checkpoint_ns, checkpoint_id)`——`thread_id` 选哪条线，`checkpoint_ns` 选这条线里哪个子图，`checkpoint_id` 选哪一份。
+- 挂了 checkpointer 就必须带它（`invoke` 实测报 `ValueError: Checkpointer requires one or more of the following 'configurable' keys: thread_id, checkpoint_ns, checkpoint_id`）；不挂 checkpointer 就没有持久化，也就不存在这把钥匙。
+- 同一个 `thread_id` 反复 `invoke` 是往同一条链追加快照，不是新开一条；要隔离就换 `thread_id`，或让 `thread_id` 带上租户 / 用户 / 会话维度。
+- 它**只是一个 key，不提供互斥**：两个 worker 用同一个 `thread_id` 会互相覆盖或交错，串行化要在外部做锁 / 租约 / 单写者分区（5.9 追问 3、7.3 Q1）。
+- 跨 thread 共享的数据不放在 checkpoint 里，放 `BaseStore`：按 `(namespace, key)` 存取，不受 `thread_id` 隔离。
+
+**代码里怎么定义超步**：没有 `add_superstep()` 这种 API，**超步是推导出来的**——你定义节点和边，运行时按 Pregel 循环把「这一批被激活的节点」算成一个超步。
+
+| 你写的代码                                              | 对超步划分的影响                        |
+| -------------------------------------------------- | ------------------------------- |
+| `builder.add_node("A", fn)`                        | `fn` 是超步里的最小执行单元；函数体内部**不再切超步** |
+| `add_edge("A", "B")` / `add_edge("A", ["B", "C"])` | A 之后的下一个超步跑 B，或 B、C 同超步并行       |
+| `add_conditional_edges` 返回列表                       | 返回的几个节点在下一个超步并行                 |
+| `Send` / `Command(goto=...)`                       | 扇出的 PUSH 任务在下一个超步               |
+| `START` / `END`                                    | 也是特殊节点，`__start__` 自己占一个超步      |
+
+`compile()` 生成 Pregel 运行时：`tick()` 用 `prepare_next_tasks` 算出本超步的任务，`after_tick()` 合并写入并 `_put_checkpoint`，`step` 在 `_put_checkpoint` 里加 1。想看划分结果，用 `get_state_history` 的 `metadata.step`，或 `stream_mode="debug"` / `"checkpoints"`。
+
+**想记录，就必须把操作改成和超步同步吗**：看你要的是哪种「记录」。
+
+- 要**可恢复、可回放、可时间旅行**：是。让结果落进 State 的某个 channel，并处在节点边界上——最直接的做法就是把操作拆成节点，或者让节点返回这个字段。**节点 = checkpoint 边界 = 重试边界**。实测：a / b / c 三件事写在同一个节点里，`get_state_history` 只有 3 份快照（step -1 / 0 / 1）；拆成三个节点变成 5 份（step -1 / 0 / 1 / 2 / 3）。
+- 只是要**日志 / 审计 / 看进度**：不用改超步，用流式输出（`values` / `updates` / `messages` / `debug`）、回调或自己的日志系统。checkpoint 是恢复机制，不是通用日志。
+- 要**更细的恢复粒度但不想拆节点**：把节点里多个带副作用的操作包成 `@task`，结果由 checkpointer 缓存，恢复时不重跑（见 5.5）。
+
+不需要在节点里手动调存档，也不用「等超步」：节点正常返回部分更新，运行时等本超步所有任务结束后统一 `apply_writes` 合并再存。切节点的依据是「崩溃后愿意重跑多少」；另外 State 里的字段必须可序列化，大对象外置只放 handle，否则每个超步都写全量状态（5.9 追问 4、7.3 Q2）。
+
+**自测**
+
+**1. 节点函数执行到一半崩溃，恢复时从哪里重跑？同一个超步里已经成功的节点呢？**
+
+<details>
+
+<summary>看答案</summary>
+
+- 这个节点从头重跑，不是从崩溃的那一行继续。
+- 同一超步里已成功节点的写入已经落盘，恢复时不重做。
+
+</details>
+
+**2. `thread_id`、`checkpoint_ns`、`checkpoint_id` 各是做什么的？**
+
+<details>
+
+<summary>看答案</summary>
+
+- `thread_id`：存取主键，一个会话一个。  
+  |  |  |  
+  | --- | --- |
+- `checkpoint_ns`：给同一 thread 里不同层级的图分开存快照；主图是空字符串 `""`，子图是 `节点名:任务id`，再嵌一层用 `|` 连接。
+- `checkpoint_id`：定位线程里的某一份快照，用于回放或分叉。
+
+</details>
+
+**3. LangGraph 怎么判断「什么是一步」？一个节点函数里做了三件事，崩溃后恢复会重跑几件事？**
+
+<details>
+
+<summary>看答案</summary>
+
+- 一步是一次超步：由上一超步被写过 channel 所触发的一批节点，外加 `Send` 扇出的任务。
+- 边界由 `add_node` 的节点粒度和边决定，运行时不拆节点内部。
+- 三件事都在一个节点里就是一步，崩溃后整个节点从头重跑，三件事都会再执行；想更细就拆节点，或包成 task 让已完成的结果从 checkpoint 恢复。
+
+</details>
+
+**4. 超步前后各存一份 checkpoint 吗？超步内部有没有记录？**
+
+<details>
+
+<summary>看答案</summary>
+
+- 不是前后各一份，一个超步边界只有一份快照：里面既有上一步合并后的 `values`，也有下一步待跑的 `next` / `tasks`。
+- 超步内部有记录：节点完成时写 pending writes（增量，不是快照），恢复时用来判断哪些节点已经成功。
+- `after_tick()` 先合并写入、清 pending writes，再保存新快照；输入、分叉时另有 `source = input` / `fork` 的快照。
+
+</details>
+
+**5. `thread_id` 是图的唯一标识吗？怎么唯一定位一份快照？**
+
+<details>
+
+<summary>看答案</summary>
+
+- 不是：它标识一条执行线（会话）的检查点链，写在 config 里由 checkpointer 当存取主键用。
+- 唯一定位一份快照要 `(thread_id, checkpoint_ns, checkpoint_id)`：哪条线、线里哪个子图、哪一版。
+- 同一个 `thread_id` 反复 `invoke` 只是往同一条链追加快照；换 `thread_id` 才新开一条线。
+- 它只是 key，不保证互斥；跨 thread 共享的数据放 `BaseStore`。
+
+</details>
+
+**6. 代码里怎么定义超步？想让某个中间结果可恢复，要改什么？**
+
+<details>
+
+<summary>看答案</summary>
+
+- 没有定义超步的 API；用 `add_node` 划节点、用边决定哪些节点同一批被激活，运行时据此推导超步。
+- 节点函数内部不会再切超步，所以节点就是 checkpoint 边界和重试边界。
+- 要可恢复就把结果写进 State 的 channel，并把操作拆到节点边界上；只想记日志则不用改超步，用流式或回调。
+
+</details>
+
+### 5.4 状态合并：channel + reducer
 
 ![LangGraph 的状态合并：channel + reducer](langgraph-state-reducer.svg)
 
-- State 的每个 key 是一个 **channel**；默认 reducer 是「right 覆盖 left」；节点返回的是部分更新，不是完整 state。
-- reducer 签名：`new = reducer(left=当前值, right=节点更新)`。
-- 三种常见规则：`add_messages`（追加 + 按 id 原地更新，HITL 改消息要用它）/ `operator.add`（纯追加）/ `Overwrite`（绕过 reducer 直接清空或替换）。
-- 重置合并型字段必须显式用 `Overwrite`：返回空列表会被 reducer 当成「追加一个空」而保留旧值。
+**先记两个词**：
 
-为什么：并行节点写同一个 key 必须有确定性的合并规则，否则结果依赖调度顺序。代价是 reducer 写错会悄悄累加（例如重试时消息重复追加）。
+- **channel**：State 里的一个字段（一个「格子」）。TypedDict 里写几个字段，框架就建几个 channel。
+- **reducer**：这个字段的**合并规则**——节点返回了新值，旧值和新值怎么合成最新值。
 
-### 5.4 控制流：条件边、Command、Send
+**你只需要掌握 4 件事**：
+
+1. **默认是覆盖**：字段没配规则，后写的值直接顶掉旧值。
+2. **想追加要显式写**：`log: Annotated[list, operator.add]`；对话消息直接用 `MessagesState`，它的 `messages` 已经是追加规则（`add_messages`，追加并按 id 原地更新）。
+3. **节点只返回要改的字段**，不返回完整 State；所以消息节点只返回新增的那几条。
+4. **并行节点写同一个字段，必须有 reducer**，否则合并时抛 `InvalidUpdateError`（一个超步里这个字段只能收到一个值）。
+
+**实测**（顺序 / 并行，都在 langgraph 1.3.6 上跑过）：
+
+| 字段规则            | 写入                          | 结果                |
+| --------------- | --------------------------- | ----------------- |
+| 默认（覆盖）          | a 写 `x=1`，b 写 `x=2`（顺序）     | `x = 2`           |
+| `operator.add`  | a 写 `['a']`，b 写 `['b']`（顺序） | `['a', 'b']`      |
+| `operator.add`  | b、c 并行各写一条                  | `['a', 'b', 'c']` |
+| 自定义 `max(旧, 新)` | 并行写 3、7、5                   | `7`               |
+
+**什么时候才要关心 reducer**：
+
+- 只有顺序、单节点写的字段：默认覆盖就够。
+- 要累积（消息、日志、结果列表），或有并行写：必须配 reducer。
+
+**自己写 reducer**：就是一个函数 `(旧值, 新值) -> 合并后的值`，例如 `Annotated[int, lambda old, new: max(old, new)]`。并行写入的 reducer 至少要满足结合律，别依赖节点完成顺序。
+
+**两个坑**：
+
+- **清空要用 `Overwrite`**：`operator.add` 把返回 `[]` 当成「追加一个空」，旧值保留；用 `Overwrite([])` 绕过 reducer 才能清空（实测：返回 `[]` 旧值不变）。
+- **重试会重复追加**：reducer 写错会悄悄累加，例如节点重试时同一批消息被追加两次。
+
+**不需要掌握**：channel 的内部类型（`LastValue`、`BinaryOperatorAggregate`、`Topic` 等）。知道「channel = 带规则的字段」就够。
+
+**自测**
+
+**1. 两个顺序节点都写同一个字段，没配 reducer，最后是什么？**
+
+<details>
+
+<summary>看答案</summary>
+
+- 后写的覆盖先写的：默认规则就是覆盖。
+
+</details>
+
+**2. 两个并行节点都写同一个 key，却没给它配 reducer，会发生什么？怎么修？**
+
+<details>
+
+<summary>看答案</summary>
+
+- 报 `InvalidUpdateError`：一个超步里这个 key 只能收到一个值。
+- 修法：给这个 key 配 reducer，例如 `Annotated[list, operator.add]`。
+
+</details>
+
+**3. 一个用 `operator.add` 的列表想清空，为什么返回 `[]` 没用？怎么办？**
+
+<details>
+
+<summary>看答案</summary>
+
+- `operator.add` 把 `[]` 当成「追加一个空列表」，旧值保留。
+- 要用 `Overwrite([])` 绕过 reducer，直接替换。
+
+</details>
+
+### 5.5 控制流：条件边、Command、Send
 
 | 原语                          | 做什么                                             | 什么时候用                    | 注意                                 |
 | --------------------------- | ----------------------------------------------- | ------------------------ | ---------------------------------- |
@@ -1440,27 +1897,288 @@ graph.invoke(
 
 - **节点粒度规则**：节点 = checkpoint 边界 = 重试边界 = 可以放 interrupt 的地方。纯计算不必单独成节点；节点里有多个带副作用的操作，包成 task——已完成的 task 结果会从 checkpoint 恢复，恢复时不用重做。
 
-### 5.5 暂停与恢复：interrupt 的真实语义
+**自测**
+
+**1. 条件边、`Command`、`Send` 分别在什么时候用？**
+
+<details>
+
+<summary>看答案</summary>
+
+- 条件边：只决定下一步去哪。
+- `Command`：既要改状态又要路由，或者在工具内部路由、中断后恢复。
+- `Send`：运行时才知道要并行处理多少份（map-reduce），每份各发一个 `Send`。
+
+</details>
+
+**2. 为什么同一个节点不要既连静态边、又用 `Command` 路由？**
+
+<details>
+
+<summary>看答案</summary>
+
+- 静态边是写死的路：`add_edge("A", "C")` 表示 A 跑完**一定**去 C；`Command(goto="B")` 是节点运行时临时决定去 B。
+- 两者不会二选一，而是**叠加**：A 跑完后 B 和 C 都会被激活，一起进入下一个超步。
+- 实测：只用 `Command(goto="B")`，结果 `['A','B']`；再加一条静态边 `A → C`，结果变成 `['A','B','C']`，C 也跑了，和写 `goto` 的本意不符。
+- 所以一个节点要么全部用静态边 / 条件边，要么全部用 `Command` 路由；用 `Command` 路由时别再给它连出边。
+
+</details>
+
+### 5.6 暂停与恢复：interrupt
 
 ![LangGraph interrupt 与 resume 的真实语义](langgraph-interrupt-resume.svg)
 
-- 节点里调 `interrupt(payload)`：抛出暂停，值写进 checkpoint（快照的 tasks 里带 interrupt 数据）。
-- 外部回答后，用同一 config 调 `invoke(Command(resume=value), config)`：图从断点恢复，**节点从头重跑**，这次 `interrupt()` 直接返回 `value`，然后继续执行节点后面的代码。
-- 所以：**`interrupt()` 之前的副作用必须幂等**（幂等键、upsert、先读后写）。
-- 语义区分：`invoke(dict, config)` 传新输入 = 从 START 开新回合；`invoke(Command(resume=...), config)` = 继续被中断的工作；`invoke(None, config)` = 续跑未完成工作。
-- **时间旅行**：拿历史 `snapshot.config` 调用可以回放之后的节点；`update_state` 可以从任意检查点造分支。
-- `BaseStore` 是跨 thread 的长期记忆，不能替代 checkpoint 做恢复依据。
-- **递归上限**：`recursion_limit` 限制一次运行的超步数，默认 10,007（1.1.4 起；1.0.6–1.1.3 是 10,000），要在顶层 config 传，超限抛 `GraphRecursionError`。
+**这一节只讲一件事**：让图跑到一半**停下来等人**，人回复以后再接着往下跑，等的这段时间里进程可以退出。
 
-### 5.6 什么时候不需要 LangGraph
+**什么时候用：先看四个具体场景**
+
+1. **退款审批**：客服 Agent 处理退款，金额超过 500 元必须主管批准。Agent 查完订单后暂停，主管在后台点「批准」，Agent 再去执行退款。主管可能一小时后才看到。
+2. **高风险动作确认**：Agent 要执行删库、群发邮件、下单交易。暂停时把「要做什么、参数是什么」给人看，人确认后才执行（对应 4.6 的确认态）。
+3. **信息缺失要追问**：订机票 Agent 发现用户没说日期，暂停去问；用户第二天才回复，Agent 接着订。
+4. **人工修改草稿**：Agent 写好一份报告，暂停让人改；人改完的内容作为恢复值传回，后面的节点用改过的版本。
+
+**什么时候不用**：用户就在对话里、问一句答一句，直接让模型回复、下一轮用户再回答即可，不需要 interrupt。它解决的是「等待时间不确定、进程可能退出、之后要从断点接着跑」。
+
+**为什么不用普通代码等**：在代码里 `input()` 或循环轮询，线程会一直卡着，进程必须一直活着；进程重启、扩缩容就丢了。`interrupt` 把现场存进 checkpoint 就返回，不占线程，之后在任意进程里凭 `thread_id` 就能接上。
+
+**怎么用：退款审批的完整例子**（已实测跑通）
+
+```python
+from typing import TypedDict
+from langgraph.graph import StateGraph, START, END
+from langgraph.types import interrupt, Command
+from langgraph.checkpoint.memory import InMemorySaver
+
+
+class S(TypedDict):
+    order_id: str
+    amount: int
+    result: str
+
+
+def lookup_order(s):                       # 节点 1：查订单，只读，重跑无害
+    return {"amount": 800}
+
+
+def approve_and_refund(s):                 # 节点 2：金额大，必须人批
+    decision = interrupt({"question": f"订单 {s['order_id']} 退款 {s['amount']} 元，批准吗？"})
+    if decision == "yes":
+        return {"result": f"已退款 {s['amount']} 元"}
+    return {"result": "已拒绝"}
+
+
+b = StateGraph(S)
+b.add_node("lookup_order", lookup_order)
+b.add_node("approve_and_refund", approve_and_refund)
+b.add_edge(START, "lookup_order")
+b.add_edge("lookup_order", "approve_and_refund")
+b.add_edge("approve_and_refund", END)
+graph = b.compile(checkpointer=InMemorySaver())     # interrupt 必须挂 checkpointer
+
+cfg = {"configurable": {"thread_id": "refund-1001"}}
+
+r1 = graph.invoke({"order_id": "1001"}, cfg)        # 第一次：跑到 interrupt 就返回
+# r1 里带 "__interrupt__"，值是上面传给 interrupt 的问题；graph.get_state(cfg).next == ("approve_and_refund",)
+
+r2 = graph.invoke(Command(resume="yes"), cfg)       # 人批准后：同一个 thread_id 恢复
+# r2["result"] == "已退款 800 元"
+```
+
+发生了什么：
+
+- 第一次调用：`lookup_order` 跑完并存快照；`approve_and_refund` 里 `interrupt()` 抛出暂停，现场存进 checkpoint，调用返回，结果里带 `__interrupt__`。
+- 人那边看到问题，决定批准；中间隔多久都行，进程可以退出。
+- 第二次调用：`Command(resume="yes")` 带着同一个 `thread_id`，框架读回快照，让 `approve_and_refund` **从头重跑**；这次 `interrupt()` 不再暂停，直接返回 `"yes"`，往下执行退款。
+- 实测：`lookup_order` 的调用次数始终是 1，它在第一次已经完成并存档，恢复时不会重跑；重跑的只有被中断的那个节点。
+
+**三种 `invoke` 的区别**（都带同一个 `thread_id`）：
+
+| 调用                                 | 含义                           | 什么时候用     |
+| ---------------------------------- | ---------------------------- | --------- |
+| `invoke({"order_id": "..."}, cfg)` | 传新输入，开新一轮，从 START 开始         | 正常发起      |
+| `invoke(Command(resume=值), cfg)`   | 回答被中断的 `interrupt()`，继续原来的工作 | 人审批 / 回答后 |
+| `invoke(None, cfg)`                | 不传新输入，续跑没跑完的工作               | 崩溃之后接着跑   |
+
+**一个必须知道的语义：被中断的节点会从头重跑**
+
+- 恢复不是「从 `interrupt()` 那一行接着走」（那要序列化函数调用栈，跨进程不可靠），而是整个节点重新执行，只是这次 `interrupt()` 直接返回人给的值。
+- 所以 **`interrupt()` 之前的代码会执行两次**。实测：在 `interrupt()` 前放一个计数器，恢复后计数器是 2。
+- 最简单的避免办法：**把有副作用的操作放到 `interrupt()` 之后**。上面的例子里退款就写在 `interrupt()` 后面，所以只执行一次。
+
+**超步里的函数都要幂等吗**：**要，但准确说是「节点里对外部的副作用」要幂等**，纯计算不需要。
+
+- 框架只在节点函数**返回之后**记 pending writes，从不记录函数执行到哪一行；中途崩溃时这个 task 没有 writes，被判定为未完成，恢复时整个节点从头重跑。
+- 框架也不会帮你回滚外部系统：数据库里已经改了一半的那部分还在，重跑会从第一行再来一次。所以 checkpoint 保证的是「从哪继续」，不保证「外部世界一致」。
+- **能包在一个事务里就用事务**：同库多次写入放进一个事务，崩溃时回滚，数据库回到未改状态，重跑天然安全。事务解决的是「改动一半」的原子性。
+- **跨系统 / 不可回滚的副作用只能靠幂等**：发消息、支付、写文件、多个独立提交，要用稳定的幂等键（`tool_call_id`、业务单号、`checkpoint_id` + 节点名）、upsert、先读后写；或先写本地 outbox 再由投递端去重。本质上是 **at-least-once 重跑 + 幂等 = 效果上的 exactly-once**。
+- 想少重跑：把副作用挪到 `interrupt()` 之后、拆细节点，或包成 `@task` 让已完成结果由 checkpointer 缓存（5.5）；节点重试策略 `RetryPolicy` 也会导致重跑，同样要求幂等。
+
+**顺带两个相关能力**：
+
+- **时间旅行**：拿历史 `snapshot.config` 调用可以回放之后的节点；`update_state` 可以从任意检查点造分支。
+- **递归上限**：`recursion_limit` 限制一次运行的超步数，默认 10,007（可用环境变量 `LANGGRAPH_DEFAULT_RECURSION_LIMIT` 改），要在顶层 config 传，超限抛 `GraphRecursionError`。
+- `BaseStore` 是跨 thread 的长期记忆，不能替代 checkpoint 做恢复依据。
+
+**自测**
+
+**1. 下面哪个场景适合用 `interrupt`？① 订机票缺日期，用户第二天才回复；② 用户在聊天窗口里问「你叫什么」；③ 退款超过 500 元要主管审批。**
+
+<details>
+
+<summary>看答案</summary>
+
+- ① 和 ③ 适合：等待时间不确定、进程可能退出，之后要从断点接着跑。
+- ② 不适合：用户就在对话里，直接回复即可，不需要暂停图。
+
+</details>
+
+**2. 审批节点里先写数据库、再 `interrupt()` 等人批准。人批准后恢复，会发生什么？怎么改？**
+
+<details>
+
+<summary>看答案</summary>
+
+- 节点从头重跑，写数据库的代码会执行第二次。
+- 不是必须先 `interrupt()` 再写库，约束只有一条：`interrupt()` 之前的代码会执行两次。
+- 会改变业务结果的动作（退款、扣余额）放到 `interrupt()` 之后：只执行一次，也符合「批准后才能做」。
+- 一定要放前面，就必须幂等：例如以审批单号为主键 `upsert` 一条 `pending` 记录，重跑结果不变。
+- 反例：无唯一键的 `INSERT` 流水、先扣余额，放前面会重复写、还没批准就生效。
+
+</details>
+
+**3. `invoke(dict, config)`、`invoke(Command(resume=...), config)`、`invoke(None, config)` 有什么区别？**
+
+<details>
+
+<summary>看答案</summary>
+
+- `invoke(dict, config)`：传新输入，开一个新回合，从 START 开始。
+- `invoke(Command(resume=...), config)`：回答被中断的 `interrupt()`，继续原来的工作。
+- `invoke(None, config)`：不传新输入，续跑上次没跑完的工作（比如崩溃之后）。
+
+</details>
+
+**4. `interrupt` 为什么必须配 checkpointer？**
+
+<details>
+
+<summary>看答案</summary>
+
+- 暂停时要把当前状态和中断信息存下来，恢复时才能从断点继续。
+- 没有 checkpointer 就没有地方存，也就无法恢复。
+
+</details>
+
+**5. 节点执行到一半崩溃，数据库已经改了一半，恢复时会怎样？怎么兜底？**
+
+<details>
+
+<summary>看答案</summary>
+
+- 框架不记录函数内部的执行位置，也不回滚外部系统；这个节点被判定为未完成，恢复时从头重跑，已改的那部分还在。
+- 同一个库里的多次写入尽量包进一个事务：崩溃回滚，重跑天然安全。
+- 跨系统、不可回滚的副作用用幂等键、upsert、先读后写或 outbox 去重；at-least-once 重跑 + 幂等 = 效果上的 exactly-once。
+- 想少重跑：副作用后移、拆细节点或包成 `@task`。
+
+</details>
+
+### 5.7 什么时候不需要 LangGraph
 
 只有一个 Agent、一轮工具循环、不需要暂停和并行 → 直接写 while 循环（OpenHands 和 OpenClaw 都没有用图）。图的价值在分支路由、并行扇出、超步级恢复、人机中断、按节点审计；为了一个 `if` 引入一整个状态机是负收益。
 
-### 5.7 取舍与 60 秒口述
+判断三问：
 
-> **60 秒口述**：LangGraph 把 agent 流程建模成有状态图：State 是带 reducer 的 channels，节点读 state 返回部分更新，边决定下一步。执行是 Pregel 式超步，checkpointer 在每个超步边界落快照，所以崩溃后从最后完成的超步恢复，同一个超步里成功节点的写入也不会重做。控制流有三种：条件边、Command 和 Send。人工介入靠 interrupt：节点抛出暂停，回答用 Command(resume) 送回来，但节点会从头重跑，所以 interrupt 之前的副作用必须幂等。它解决的是多步、分支、并行和需要人确认的流程，简单的单 Agent 不该上它。
+- 流程里有没有**分支或并行**？
+- 中途要不要**暂停等人**，或者崩溃后要**从中间续跑**？
+- 要不要**按节点审计**每一步？
+
+三个都没有，就写循环。
+
+**自测**
+
+**1. 给出一个该用 LangGraph 的场景和一个不该用的场景，并说明理由。**
+
+<details>
+
+<summary>看答案</summary>
+
+- 该用：多步审批流程，中间有人工确认、条件分支、崩溃后要续跑。
+- 不该用：单个 Agent 的「调模型 → 调工具」循环，没有暂停、没有并行，写 while 循环更简单。
+
+</details>
+
+### 5.8 取舍与 60 秒口述
+
+> **60 秒口述**：LangGraph 把 agent 流程建模成有状态图：State 是带 reducer 的 channels，节点读 state 返回部分更新，边决定下一步。执行是分批的超步，checkpointer 在每个超步边界落快照，所以崩溃后从最后完成的超步恢复，同一个超步里成功节点的写入也不会重做。控制流有三种：条件边、Command 和 Send。人工介入靠 interrupt：节点抛出暂停，回答用 Command(resume) 送回来，但节点会从头重跑，所以 interrupt 之前的副作用必须幂等。它解决的是多步、分支、并行和需要人确认的流程，简单的单 Agent 不该上它。
 
 三个设计点：超步粒度的 checkpoint；reducer 决定并行写入怎么合并；interrupt 的重跑语义。
+
+### 5.9 上手练习与面试追问
+
+**上手练习**（约一周，每个都动手跑一遍）：
+
+1. **ReAct 图**：用 5.2 的代码跑通；再换成 `create_agent`，对比两种写法。
+2. **检查点**：挂上 checkpointer，在工具节点里故意抛异常，再 `invoke(None, config)` 续跑；用 `get_state_history` 看每个超步的快照。
+3. **中断**：加一个 `interrupt` 审批节点，在它前面放计数器，观察恢复后重跑；再改成幂等。
+4. **选做**：把 TradingAgents 里的一段流程（如多空辩论）对照源码，画成节点和边。
+
+**面试高频追问**
+
+**1. 状态怎么合并？并行节点写同一个字段怎么办？**
+
+<details>
+
+<summary>看答案</summary>
+
+- 每个字段是一个 channel，配 reducer 决定合并方式（覆盖、追加、按 id 更新等）。
+- 并行节点写同一个字段，必须有 reducer，否则报错。
+
+</details>
+
+**2. 检查点什么时候写？中断后从哪里重跑？**
+
+<details>
+
+<summary>看答案</summary>
+
+- 每个超步边界写，不在节点中途写。
+- 恢复时从被中断或崩溃的那个节点的开头重跑；同一超步里已成功节点的写入不重做。
+
+</details>
+
+**3. 两个 worker 同时跑同一个 `thread_id`，会怎样？怎么办？**
+
+<details>
+
+<summary>看答案</summary>
+
+- checkpointer 只负责存取，不保证互斥，两个 worker 会互相覆盖或交错。
+- 要在外部做 thread 级的锁、租约，或让同一 thread 只由一个 worker 处理。
+
+</details>
+
+**4. `messages` 越滚越大，checkpoint 的写入成本怎么办？**
+
+<details>
+
+<summary>看答案</summary>
+
+- 每个超步都会写 state，随步数增长。
+- 优化：state 里放引用而不是大对象；限制保留的历史版本；压缩 `messages`；调整 `durability`。
+
+</details>
+
+**5. 和自己写 while 循环相比，怎么取舍？**
+
+<details>
+
+<summary>看答案</summary>
+
+- 图的好处：分支、并行、暂停、超步级恢复、按节点审计。
+- 代价：多一层抽象，调试和理解成本更高；简单循环用不上。
+- 判断依据见 5.7 的三问。
+
+</details>
 
 ## 六、能搬回 TradingAgents 的做法与落盘细节
 
@@ -1476,11 +2194,11 @@ graph.invoke(
 
 ReAct 循环是线性的（`user → llm → (tool → llm)* → reply`），没有分支、并行扇出、人工节点，所以「执行到哪」永远等于日志的尾部——**没有 LangGraph 那种图状态的 checkpoint**。控制流由 ReAct（模型）自主决定，**落盘由宿主在每个事件后固定执行**，模型没有「这次不落盘」的选项。这里有三样常被混叫成 checkpoint 的东西，先分清它们：
 
-| 说法          | 是什么                                        | 产物                 |
-| ----------- | ------------------------------------------ | ------------------ |
-| 崩溃 / 重启后接着跑 | **追加日志 + 持久输入行**，不是快照                      | 读日志重建模型视图          |
+| 说法          | 是什么                                                                                                                                                         | 产物                 |
+| ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------ |
+| 崩溃 / 重启后接着跑 | **追加日志 + 持久输入行**，不是快照                                                                                                                                       | 读日志重建模型视图          |
 | 上下文压缩       | compaction 的产物（OpenClaw 文档原词就叫 checkpoint；**不是恢复快照**，只是替换模型看到的旧消息；落会话库：OpenClaw transcript 的 `compaction` 条目 / Hermes `state.db` 消息行 `_compressed_summary`） | 一条摘要条目 / 新代际行替换旧历史 |
-| 优雅停机 / 重启恢复 | **恢复标记**（resume marker），不是摘要               | 记「恢复到哪、还有哪些输入未消费」  |
+| 优雅停机 / 重启恢复 | **恢复标记**（resume marker），不是摘要                                                                                                                                | 记「恢复到哪、还有哪些输入未消费」  |
 
 **落点时机**一句话：**所有工具调用一视同仁**——调用前写意图行（模型返回的 assistant 消息，含 `tool_calls`）并落盘（查询也写，否则恢复时「有结果无调用」），执行后写结果行并落盘、**再**回调 / 推 UI。「不可逆」和「用户可见」不是代码里的分支，而是解释这个统一顺序为何必须如此的两条理由：意图必须先于副作用落盘，结果必须先于用户可见落盘；再加三个状态边界（输入准入、压缩前、轮末）。
 
@@ -1488,13 +2206,13 @@ ReAct 循环是线性的（`user → llm → (tool → llm)* → reply`），没
 
 ![没有图的 ReAct 怎么 checkpoint：追加日志与五个写入点](react-append-log-landing.svg)
 
-| 落点                             | 为什么选这里                                     | Hermes（`~/quant/agent-src/hermes-agent`）                                                                                                                                                                                                                                | OpenClaw（`~/quant/agent-src/openclaw`）                                                                                                             |
-| ------------------------------ | ------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
-| ① 用户输入准入                       | 输入先可靠落库，才谈得上重放；消费标记防重                      | 回合开始 append user 行并 `_persist_session`（`agent/turn_context.py:1321`）                                                                                                                                                                                                    | 「Inbound messages can be persisted before their turn enters the mailbox」（`docs/concepts/queue.md:23`），accepted row 一直拥有该输入直到 transcript 消费（`:287`） |
-| ② 模型给出 `tool_calls`、**工具执行之前** | **先写意图行**（模型这条带 `tool_calls` 与参数的 assistant 消息）：外部副作用不可撤销，崩了库里要看得出「发出过这个调用」       | `agent/turn_tool_round.py:126` append 后 `:144-146` flush，注释原话：“Persist the tool-call turn before any tool side effects so resume sees the executed block if a destructive tool restarts Hermes”                                                                         | transcript 追加式条目（`id` + `parentId`）；流式开始前先记 writer claim，每次写带 `expectedWriterRunId`（`docs/concepts/agent-loop.md:54`）                              |
-| ③ 工具结果返回时                      | **先落库、再发回调**：否则 UI 看到了库里却没有；且工具副作用可能把进程杀掉  | `agent/tool_executor.py:1160` append → `_flush_session_db_after_tool_progress` → **之后**才 `tool.completed` 回调；函数注释（`:214`）：“Flush tool-call progress to the session DB before any UI sees it (a tool side effect can kill the process before turn-end persistence runs)” | `tool_result_persist` 钩子**同步**在工具结果写入前跑（`docs/concepts/agent-loop.md:102`）；“Completed tool results stay in the transcript”（`:222`）                 |
-| ④ 异常分支                         | 取消 / 跳过 / 参数非法也要补一行 tool 结果，否则历史断在「有调用无结果」 | `agent/tool_executor.py:1616 / 1790 / 1925 / 1956`：cancelled、skipped、invalid arguments 都补行 + flush                                                                                                                                                                      | 失败有失败通知或终态记录；已完成工具结果保留                                                                                                                             |
-| ⑤ 压缩前 + 轮末                     | 压缩基线不能漏掉未落库的行；回复先落库再外发                     | `agent/conversation_compression.py:2720` 压缩前先 flush；`agent/turn_final_response.py:360` 轮末 `_persist_session`（失败不中止本轮、靠重试）                                                                                                                                               | 压缩生成为 `compaction` 条目（`firstKeptEntryId`、`tokensBefore`），生成期间新追加的消息保留；active branch 变了就中止不写（`docs/concepts/compaction.md:78`）                      |
+| 落点                             | 为什么选这里                                                                      | Hermes（`~/quant/agent-src/hermes-agent`）                                                                                                                                                                                                                                | OpenClaw（`~/quant/agent-src/openclaw`）                                                                                                             |
+| ------------------------------ | --------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| ① 用户输入准入                       | 输入先可靠落库，才谈得上重放；消费标记防重                                                       | 回合开始 append user 行并 `_persist_session`（`agent/turn_context.py:1321`）                                                                                                                                                                                                    | 「Inbound messages can be persisted before their turn enters the mailbox」（`docs/concepts/queue.md:23`），accepted row 一直拥有该输入直到 transcript 消费（`:287`） |
+| ② 模型给出 `tool_calls`、**工具执行之前** | **先写意图行**（模型这条带 `tool_calls` 与参数的 assistant 消息）：外部副作用不可撤销，崩了库里要看得出「发出过这个调用」 | `agent/turn_tool_round.py:126` append 后 `:144-146` flush，注释原话：“Persist the tool-call turn before any tool side effects so resume sees the executed block if a destructive tool restarts Hermes”                                                                         | transcript 追加式条目（`id` + `parentId`）；流式开始前先记 writer claim，每次写带 `expectedWriterRunId`（`docs/concepts/agent-loop.md:54`）                              |
+| ③ 工具结果返回时                      | **先落库、再发回调**：否则 UI 看到了库里却没有；且工具副作用可能把进程杀掉                                   | `agent/tool_executor.py:1160` append → `_flush_session_db_after_tool_progress` → **之后**才 `tool.completed` 回调；函数注释（`:214`）：“Flush tool-call progress to the session DB before any UI sees it (a tool side effect can kill the process before turn-end persistence runs)” | `tool_result_persist` 钩子**同步**在工具结果写入前跑（`docs/concepts/agent-loop.md:102`）；“Completed tool results stay in the transcript”（`:222`）                 |
+| ④ 异常分支                         | 取消 / 跳过 / 参数非法也要补一行 tool 结果，否则历史断在「有调用无结果」                                  | `agent/tool_executor.py:1616 / 1790 / 1925 / 1956`：cancelled、skipped、invalid arguments 都补行 + flush                                                                                                                                                                      | 失败有失败通知或终态记录；已完成工具结果保留                                                                                                                             |
+| ⑤ 压缩前 + 轮末                     | 压缩基线不能漏掉未落库的行；回复先落库再外发                                                      | `agent/conversation_compression.py:2720` 压缩前先 flush；`agent/turn_final_response.py:360` 轮末 `_persist_session`（失败不中止本轮、靠重试）                                                                                                                                               | 压缩生成为 `compaction` 条目（`firstKeptEntryId`、`tokensBefore`），生成期间新追加的消息保留；active branch 变了就中止不写（`docs/concepts/compaction.md:78`）                      |
 
 **「未消费输入行」到底是什么（OpenClaw）**
 
@@ -1540,32 +2258,32 @@ ReAct 循环是线性的（`user → llm → (tool → llm)* → reply`），没
 
 ### 7.1 OpenClaw 深挖
 
-| # | 追问 | 一句话结论 | 什么时候坏 | 怎么兜底 / 代价 |
-| --- | --- | --- | --- | --- |
-| Q1 | 单 Gateway 是单点，怎么水平扩展？ | 要搬的是状态与串行，不是推理 | 会话存本地文件、lane / queue 在内存；多实例会让同一个 sessionKey 落到两个写者，互相覆盖 | 顺序：会话存储外置（每会话写租约）→ 按 sessionKey 粘性分片 → 队列与锁外置 → 渠道连接与调度分离。保住「同 key 单写者」，串行语义就还在 |
-| Q2 | prompt 注入把模型说服了，还剩几道防线？ | 四道闸门拦的是能力，不是意图 | 工具策略配宽；沙箱没关网或挂了宿主目录；审批卡片只写工具名不写参数；群聊谁都能唤起；identityLinks 配错 | 默认拒绝 + 最小能力集合 + 出站网络关闭 + 审计；系统提示词不算防线。记忆反而是攻击面：投毒一次，之后每个会话都自带指令 |
-| Q3 | 记忆为什么用 Markdown 文件？什么时候坏？ | 人可读、模型可写、不需要 schema 迁移 | 并发写；`MEMORY.md` 膨胀后注入被截断；工作区是目录、不是租户边界；检索召回错比没记忆更糟 | 索引当可重建的二级索引；写记忆要可审计、可按条删除，否则投毒和膨胀都没法治 |
-| Q4 | 主动检查每 30 分钟跑一次，成本怎么摊？ | 48 轮 / 天 / agent，20 个 agent = 960 轮 / 天，是常驻的固定税 | 每轮带主会话上下文，token 成本随主会话变长而涨 | 没事回 `NO_REPLY`；轻上下文或隔离执行；清单只留「值得主动说的事」；事件驱动优先（任务完成、阻塞走即时 follow-up）；按 agent 日预算 |
+| #  | 追问                        | 一句话结论                                           | 什么时候坏                                                      | 怎么兜底 / 代价                                                                       |
+| -- | ------------------------- | ----------------------------------------------- | ---------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| Q1 | 单 Gateway 是单点，怎么水平扩展？     | 要搬的是状态与串行，不是推理                                  | 会话存本地文件、lane / queue 在内存；多实例会让同一个 sessionKey 落到两个写者，互相覆盖   | 顺序：会话存储外置（每会话写租约）→ 按 sessionKey 粘性分片 → 队列与锁外置 → 渠道连接与调度分离。保住「同 key 单写者」，串行语义就还在 |
+| Q2 | prompt 注入把模型说服了，还剩几道防线？   | 四道闸门拦的是能力，不是意图                                  | 工具策略配宽；沙箱没关网或挂了宿主目录；审批卡片只写工具名不写参数；群聊谁都能唤起；identityLinks 配错 | 默认拒绝 + 最小能力集合 + 出站网络关闭 + 审计；系统提示词不算防线。记忆反而是攻击面：投毒一次，之后每个会话都自带指令                 |
+| Q3 | 记忆为什么用 Markdown 文件？什么时候坏？ | 人可读、模型可写、不需要 schema 迁移                          | 并发写；`MEMORY.md` 膨胀后注入被截断；工作区是目录、不是租户边界；检索召回错比没记忆更糟         | 索引当可重建的二级索引；写记忆要可审计、可按条删除，否则投毒和膨胀都没法治                                           |
+| Q4 | 主动检查每 30 分钟跑一次，成本怎么摊？     | 48 轮 / 天 / agent，20 个 agent = 960 轮 / 天，是常驻的固定税 | 每轮带主会话上下文，token 成本随主会话变长而涨                                 | 没事回 `NO_REPLY`；轻上下文或隔离执行；清单只留「值得主动说的事」；事件驱动优先（任务完成、阻塞走即时 follow-up）；按 agent 日预算 |
 
 ![把单机 OpenClaw 改成多实例：先动哪三样](openclaw-scale-out.svg)
 
 ### 7.2 OpenHands 深挖
 
-| # | 追问 | 一句话结论 | 什么时候坏 | 怎么兜底 / 代价 |
-| --- | --- | --- | --- | --- |
-| Q1 | EventLog 只增不减，跑 1000 个长任务 / 天会爆吗？ | 线性涨：约 200 事件 × 2KB ≈ 400KB / 任务 → 400MB / 天 | 存储线性涨；恢复时间随会话变长变差（先红的是恢复 SLA）；命令输出单条 MB 级，实际可能再 ×5–10 | 周期物化快照 + 之后的日志重放；冷热分层；大结果外置只存引用；按租户 TTL。压缩只在视图层，存储层快照要自己补 |
-| Q2 | 用 LLM 给命令风险打分，它错了怎么办？ | 只是降噪器，不是硬边界 | 对抗输入（base64、拼接命令）能骗过分类器；同一动作评分不一致；换模型后阈值漂移；多一次调用多一份延迟和成本 | 硬边界是三件确定性的事：最小能力集合、隔离执行环境、高风险默认确认。纯黑名单会漏、纯人工会疲劳、纯 LLM 可骗 |
-| Q3 | 为什么事件溯源，而不是每步存一份 state 快照？ | 快照读快但写放大、没历史；事件写小、可审计，但要靠快照压重放 | 事件数 ×10 → 重放时间 ×10；不可变日志遇到「删除用户数据」 | 事件 + 周期快照（和 LangGraph「超步 checkpoint + pending writes」同一形状）；隐私靠 crypto-shredding，或追加删除事件 + 所有投影脱敏 |
-| Q4 | 并行工具为什么默认 1？ | 「稳定地慢」好过「偶发地错」 | 共享状态竞态（同一文件、同一仓库、有状态 bash）、死锁、资源耗尽 | 先让每个工具声明读 / 写哪些资源，调度按资源分区：读并发、写互斥 |
+| #  | 追问                                | 一句话结论                                       | 什么时候坏                                                    | 怎么兜底 / 代价                                                                                        |
+| -- | --------------------------------- | ------------------------------------------- | -------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| Q1 | EventLog 只增不减，跑 1000 个长任务 / 天会爆吗？ | 线性涨：约 200 事件 × 2KB ≈ 400KB / 任务 → 400MB / 天 | 存储线性涨；恢复时间随会话变长变差（先红的是恢复 SLA）；命令输出单条 MB 级，实际可能再 ×5–10    | 周期物化快照 + 之后的日志重放；冷热分层；大结果外置只存引用；按租户 TTL。压缩只在视图层，存储层快照要自己补                                        |
+| Q2 | 用 LLM 给命令风险打分，它错了怎么办？             | 只是降噪器，不是硬边界                                 | 对抗输入（base64、拼接命令）能骗过分类器；同一动作评分不一致；换模型后阈值漂移；多一次调用多一份延迟和成本 | 硬边界是三件确定性的事：最小能力集合、隔离执行环境、高风险默认确认。纯黑名单会漏、纯人工会疲劳、纯 LLM 可骗                                         |
+| Q3 | 为什么事件溯源，而不是每步存一份 state 快照？        | 快照读快但写放大、没历史；事件写小、可审计，但要靠快照压重放              | 事件数 ×10 → 重放时间 ×10；不可变日志遇到「删除用户数据」                       | 事件 + 周期快照（和 LangGraph「超步 checkpoint + pending writes」同一形状）；隐私靠 crypto-shredding，或追加删除事件 + 所有投影脱敏 |
+| Q4 | 并行工具为什么默认 1？                      | 「稳定地慢」好过「偶发地错」                              | 共享状态竞态（同一文件、同一仓库、有状态 bash）、死锁、资源耗尽                       | 先让每个工具声明读 / 写哪些资源，调度按资源分区：读并发、写互斥                                                                |
 
 ### 7.3 LangGraph 深挖
 
-| # | 追问 | 一句话结论 | 什么时候坏 | 怎么兜底 / 代价 |
-| --- | --- | --- | --- | --- |
-| Q1 | 两个 worker 同时跑同一个 thread_id 会怎样？ | checkpointer 只管存取、不管锁 | 各自读同一份 checkpoint、各自写回 → 后写覆盖前写；累加型 reducer 合并顺序不定；外部副作用执行两次 | 串行化是调用方的事：按 thread_id 加锁 / 租约，或「一个 thread 固定一个 worker」的单写者分区。OpenClaw 的 sessionKey、OpenHands 的 FIFO 是同一个问题 |
-| Q2 | state 里的 messages 越滚越大，checkpoint 先炸哪？ | 写入 ≈ 超步数 × state 大小，累积型 channel 让它变成 O(N²) | 默认每个超步写全量 channel 值；100 超步、state 从 20KB 涨到 100KB 约 6MB，塞进 1MB 检索结果就是 100MB 级 | state 只放 handle、正文外置 → 限制历史版本数 → DeltaChannel（≥1.2，beta）→ durability 降级 → 摘要 messages。「什么该进 state」是架构决策 |
-| Q3 | interrupt 的「从头重跑」会踩什么坑？ | 副作用会执行两次 | 节点里先调支付 / 发短信 / 写库，再 interrupt 问确认；resume 时节点从头重跑，支付调了两次 | 先问再做（把副作用挪到 interrupt 之后，最便宜）；幂等键 / upsert；把「问」拆成独立纯节点；外部调用走 outbox。不从暂停那一行继续，是因为序列化调用栈跨进程太脆弱 |
-| Q4 | 并行分支的 reducer 合并顺序不定，怎么保证结果对？ | 默认后写覆盖会丢增量 | 数值型 count 并发写被覆盖；在 state 里生成随机 id 或时间戳，重放对不上 | 并行写入的 reducer 至少满足结合律（交换律看语义），用累加而不是覆盖 |
+| #  | 追问                                     | 一句话结论                                      | 什么时候坏                                                                        | 怎么兜底 / 代价                                                                                                  |
+| -- | -------------------------------------- | ------------------------------------------ | ---------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| Q1 | 两个 worker 同时跑同一个 thread_id 会怎样？        | checkpointer 只管存取、不管锁                      | 各自读同一份 checkpoint、各自写回 → 后写覆盖前写；累加型 reducer 合并顺序不定；外部副作用执行两次                 | 串行化是调用方的事：按 thread_id 加锁 / 租约，或「一个 thread 固定一个 worker」的单写者分区。OpenClaw 的 sessionKey、OpenHands 的 FIFO 是同一个问题 |
+| Q2 | state 里的 messages 越滚越大，checkpoint 先炸哪？ | 写入 ≈ 超步数 × state 大小，累积型 channel 让它变成 O(N²) | 默认每个超步写全量 channel 值；100 超步、state 从 20KB 涨到 100KB 约 6MB，塞进 1MB 检索结果就是 100MB 级 | state 只放 handle、正文外置 → 限制历史版本数 → DeltaChannel（≥1.2，beta）→ durability 降级 → 摘要 messages。「什么该进 state」是架构决策    |
+| Q3 | interrupt 的「从头重跑」会踩什么坑？                | 副作用会执行两次                                   | 节点里先调支付 / 发短信 / 写库，再 interrupt 问确认；resume 时节点从头重跑，支付调了两次                     | 先问再做（把副作用挪到 interrupt 之后，最便宜）；幂等键 / upsert；把「问」拆成独立纯节点；外部调用走 outbox。不从暂停那一行继续，是因为序列化调用栈跨进程太脆弱              |
+| Q4 | 并行分支的 reducer 合并顺序不定，怎么保证结果对？          | 默认后写覆盖会丢增量                                 | 数值型 count 并发写被覆盖；在 state 里生成随机 id 或时间戳，重放对不上                                 | 并行写入的 reducer 至少满足结合律（交换律看语义），用累加而不是覆盖                                                                     |
 
 ![checkpoint 的成本 = 超步数 × state 大小](langgraph-checkpoint-cost.svg)
 
@@ -1601,14 +2319,14 @@ P0 / P1 / P2 整改顺序（按投入产出）：
 
 **答**：骨架确实是同一套老手艺，八成照搬；但 Agent 把三件事从「工程细节」抬成了「架构决策」——成本、质量、信任边界。
 
-| 维度     | 互联网后台的老做法                        | Agent 的增量差异                                                          | 结论                                              |
-| ------ | -------------------------------- | -------------------------------------------------------------------- | ----------------------------------------------- |
-| 鉴权与多租户 | SSO / RBAC / 租户 namespace / 行级权限 | 权限对象多了一层「Agent 代表谁操作」（委派链、最小权限）；隔离要覆盖会话、记忆、技能三类状态                    | 骨架照搬，加委派语义                                      |
-| 隔离     | 数据隔离、网络隔离                        | 运行时隔离：每个租户的工具白名单、沙箱、出网、可访问目录；副作用不可逆（发消息、改库、转账），不是行级权限能挡住的            | 能力隔离 + 沙箱 + 审批，不能只靠 ACL                         |
-| 成本     | 容量规划，成本随 QPS 近似线性                | 成本随「步数 × 上下文 × 模型」浮动，失败重试会放大；缓存命中与否差一个量级                             | 从容量规划变成「计量 + 硬预算 + 降级 + 缓存策略」                   |
-| 质量与发布  | 单测 + 集成测试，确定性断言                  | 输出非确定：同一输入两次结果不同；要统计指标（成功率、pass^k）、LLM-as-judge 校准、评测集当回归门禁          | 评测升级为一级工程                               |
+| 维度     | 互联网后台的老做法                        | Agent 的增量差异                                                          | 结论                                       |
+| ------ | -------------------------------- | -------------------------------------------------------------------- | ---------------------------------------- |
+| 鉴权与多租户 | SSO / RBAC / 租户 namespace / 行级权限 | 权限对象多了一层「Agent 代表谁操作」（委派链、最小权限）；隔离要覆盖会话、记忆、技能三类状态                    | 骨架照搬，加委派语义                               |
+| 隔离     | 数据隔离、网络隔离                        | 运行时隔离：每个租户的工具白名单、沙箱、出网、可访问目录；副作用不可逆（发消息、改库、转账），不是行级权限能挡住的            | 能力隔离 + 沙箱 + 审批，不能只靠 ACL                  |
+| 成本     | 容量规划，成本随 QPS 近似线性                | 成本随「步数 × 上下文 × 模型」浮动，失败重试会放大；缓存命中与否差一个量级                             | 从容量规划变成「计量 + 硬预算 + 降级 + 缓存策略」            |
+| 质量与发布  | 单测 + 集成测试，确定性断言                  | 输出非确定：同一输入两次结果不同；要统计指标（成功率、pass^k）、LLM-as-judge 校准、评测集当回归门禁          | 评测升级为一级工程                                |
 | 信任边界   | 数据是数据，租户数据不可互读                   | 内容可能是指令（间接注入）：网页、邮件、RAG 文档、记忆都能左右模型行为；跨租户的知识 / 记忆是攻击面                | 多租户隔离之外，还要来源标注 + 不可信内容处理 + 记忆投毒防线（3.7 节） |
-| 变更管理   | 代码与配置版本化、灰度、回滚                   | prompt / 技能 / 记忆是运行时资产，甚至会被 Agent 自己改写（Hermes 学习闭环）→ 审计对象从「代码」扩到「行为」 | 版本化 + 回滚 + 审计要覆盖运行时资产                           |
+| 变更管理   | 代码与配置版本化、灰度、回滚                   | prompt / 技能 / 记忆是运行时资产，甚至会被 Agent 自己改写（Hermes 学习闭环）→ 审计对象从「代码」扩到「行为」 | 版本化 + 回滚 + 审计要覆盖运行时资产                    |
 
 一句收口：**企业的门槛没变——身份、隔离、账本、门禁；变的是「隔离要隔离能力，账本要算推理，门禁要评非确定性，内容本身可能是攻击面」。** 面试时先答「骨架和互联网后台同构、可复用成熟方案」，再答这四条增量，就是架构师口径。
 
@@ -1637,40 +2355,174 @@ P0 / P1 / P2 整改顺序（按投入产出）：
 
 架构师面试常给开放题，考的不是「选什么框架」，是**先问约束、再定形态、再谈取舍、最后给兜底**。四道题 + 一道评估题，每题都写清「借三者各什么」。
 
-### 10.1 企业级审批 Agent（IM 进入 → 查规则 → 给建议 → 高风险人工确认 → 落库）
+### 10.1 企业级审批（IM 进入 → 查规则 → 给建议 → 高风险人工确认 → 落库）：该用 Agent 还是工作流？
 
-**结论**：单体多工具 + 显式审批状态机；HITL 用「前端确认工具 + 后端执行工具」双工具，AI 不能绕过确认落库。
+**一、先判断：这个场景真需要 Agent 吗**
 
-- 约束：内部员工；失败代价 = 错批 / 错放款，不可逆；已有 IM、审批流、规则库。
-- 形态：对话 + 审批 → 单体多工具 + 显式状态机；不要多 Agent 自由对话（责任无法界定、审计讲不清）。
-- 映射：入口会话抄 OpenClaw（sessionKey 单会话串行，防重复提交）；审批状态机抄 OpenHands（待确认动作 pending、状态 WAITING_FOR_CONFIRMATION、下步先执行）；审计抄事件日志（append-only，谁在何时批准了什么）；暂停恢复可用 LangGraph interrupt（注意重跑幂等）。
-- **HITL 双工具**：前端确认工具只写「确认意图」（带业务单号），后端执行工具服务端二次校验——校验审批单 id、token、权限、金额限额，AI 永远不能绕过确认直接落库。
-- 兜底：幂等键防重复提交；审批卡片必须展示完整参数；大额加双人复核；对账任务日终核对。
+- **流程是固定的**：理解请求 → 查规则 → 给建议 → 人确认 → 落库，路径事先就知道，不需要模型决定「下一步做什么」。这是**工作流**，不是自主 Agent。
+- **真正需要模型的只有三处**：① 从自然语言里提取字段、补问缺项；② 读非结构化材料（发票、合同、聊天记录）；③ 判断模糊规则（制度里的例外条款）适用哪一条，并写出建议和依据。
+- **其余都是普通后端工程，不涉及 AI**：状态机、金额与权限校验、审批流转、幂等、审计、落库。
+- **所以结论**：「固定工作流 + 几个模型节点」，别把它包装成 Agent。
 
-### 10.2 7×24 多租户客服 Agent，接 5 个渠道
+**二、什么时候才值得上 Agent**
 
-**结论**：路由 + 垂直 Agent，不要单体大 prompt；租户隔离靠 namespace + 行级权限 + 每租户配额。
+- 审批前的调查本身是开放的：不知道要查哪些系统、追问哪些材料、对比哪些历史案例才能判断（如费用异常调查、合规审查）。
+- 此时让模型在受限的只读工具集里自己决定查什么、查几步；最终输出仍是结构化建议。
 
-- 映射：渠道层抄 OpenClaw 的 gateway（tenant_id + channel + peer 进 sessionKey）；意图层三级路由（关键词预筛 → LLM 分类 → 置信度兜底）；知识用 RAG（bge-m3 + pgvector HNSW），不要拿 Markdown 记忆当租户知识库；工单 / 退款工具走 HITL 双工具；租户隔离靠 namespace + 行级权限 + 每租户配额。
-- 关键决策：「路由 + 垂直 Agent」而不是「单体大 prompt」——意图域不同、工具权限不同、评测口径不同。
-- 兜底：三层降级（模型 → 规则 → 转人工）；token 预算截断；每租户成本硬闸。
+**三、设计：AI 放哪，确定性放哪**
+
+- **模型层（可能出错，只给建议）**：入口解析、读材料、规则适用判断、建议与依据、追问缺项。输出必须是结构化结果（结论、依据条款、置信度、缺失材料）。
+- **确定性层（由代码保证）**：状态机、限额与权限校验、审批流转、落库、幂等、审计。
+- **边界**：模型不直接写业务库；高风险动作走双工具——前端只记录确认意图，后端服务端二次校验单号、token、权限、金额。
+- **兜底**：审批卡片展示完整参数；大额双人复核；日终对账；失败回人工。
+
+**四、架构师该答的一句话**：先问「哪里真需要模型判断」，把模型放在那几个节点上，其余用确定性代码；能用工作流解决的，不上自主 Agent。
+
+### 10.2 7×24 多租户客服，接 5 个渠道
+
+**一、它解决什么问题**
+
+传统客服靠「菜单 / 关键词机器人 + 人工坐席 + 工单系统」，做不好下面四件事：
+
+- **问题表达是开放的**：同一个问题有上百种说法，菜单和关键词匹配不上。
+- **答案散在各处**：FAQ、产品文档、历史工单，要检索后组织成答复，并带来源。
+- **一个问题常要多步**：先查订单、再查物流、再看售后政策，才能回答；固定流程要穷举分支。
+- **人力成本高**：夜间和高峰靠人工撑不住。
+
+所以 Agent 的价值是：理解开放问题、基于知识给出答复、必要时调用工具办事；复杂或高风险的转人工。
+
+**二、哪些要模型，哪些是工程**
+
+- **要模型**：理解开放问题、检索后组织答复、多步查询时决定下一步查什么、判断何时追问或转人工。
+- **纯工程，不涉及 AI**：渠道接入、身份绑定与权限校验、租户隔离、配额、会话串行与幂等、工单与退款落库、降级、审计、脱敏。
+
+**三、核心设计**
+
+- **入口**：5 个渠道经统一网关接入，适配器把消息归一化，并标明渠道来源、商家、客户；渠道账号要先绑定到真实客户账号，未绑定的只能问通用 FAQ。
+- **主循环**：用一个 ReAct Agent；工具是查订单、查物流、查工单、查知识库（只读），以及少量写操作（改地址、退款、建工单）。
+- **多租户有两层**：商家之间隔离知识库、配置、配额；同一商家下客户之间隔离订单与会话。
+- **权限由代码强制**：工具执行时用网关已认证的客户身份自动注入并校验，模型传的 `user_id` 不生效；不能靠提示词让模型「只查自己的」。
+- **知识库**：FAQ / 产品文档做成知识库（向量 + 关键词混合检索）；检索必须带商家 id 过滤，防止串库；答复带来源；知识库有版本与更新机制。
+- **不可逆操作**：退款、改单这类写操作由用户在受信的确认卡片上点同意（显示单号和金额），服务端校验后才执行；不能是聊天里模型问一句、用户回「是」；大额再转人工审批。
+- **状态与记忆**：会话日志与记忆写入分布式数据库，既用于排查，也满足合规；中断后按日志进度继续；写操作带幂等键，续跑时不会重复执行。
+- **合规**：日志里的手机号、地址等个人信息要脱敏，设保留期限，支持按用户删除，存储加密。
+- **可观测**：统一 trace id 从会话串到每一步和每次工具调用；每层上报成功率、耗时、token、业务成功率；另看解决率、转人工率。
+- **评测**：用户满意度；RAG 拆成两项看——检索命中率（找没找对）和回答是否基于检索内容（有没有编）；再准备一批真实对话作回归集，改提示或模型后都要跑。
+- **兜底**：转人工时带上摘要和已查到的信息，别让客户重讲；模型挂了走规则兜底再转人工；每商家限额、高峰限流、token 预算；用户输入和知识库文档里的注入指令要防，回复不得承诺退款或泄露他人信息。
+
+**四、一句话**：模型负责「理解 + 多步查询」，身份、权限、确认、落库都由代码保证；只读由模型自主，写操作必须确认。
 
 ### 10.3 一小时不崩的代码修复 Agent
 
-**结论**：循环抄 OpenHands（事件日志 + Condenser + 沙箱），人工审查节点用 LangGraph 的 interrupt，每任务独立容器。
+**一、为什么适合用 Agent**
 
-- 映射：循环抄 OpenHands（事件日志 + Condenser + 沙箱 + 确认模式）；任务编排 / 人工审查节点用 LangGraph（interrupt 在节点边界）；每任务独立容器，读并发写串行。
-- 关键决策：事件溯源做审计与恢复（而非「内存里跑完算数」）；沙箱放远端（DockerWorkspace / agent-server）而不是宿主机；每步 token 预算 + 触顶留一次不带工具的收尾（TradingAgents 已有）。
-- 兜底：stuck 检测（步数 / 重复动作 / 无进展）；工具结果外置引用；失败快照可回放。
+代码修复适合用 Agent：路径是开放的（不知道要读哪些文件、怎么复现、改几处），而且有客观的验证手段（编译、测试、lint），可以让模型自主循环，用验证结果判断修没修好。
 
-### 10.4 在单体系统里嵌一个 Agent 小助手（低风险）
+**二、开发流程怎么落到 prompt / skill**
 
-**结论**：while 循环 + 工具白名单 + 限流 + 可选确认；不上状态机、不上事件溯源、不自研网关。
+- **先复现再修**：先让失败用例变红，再改，改完变绿；验证分层，先跑相关用例，再跑全量回归。
+- **开发流程写进 prompt / skill**：把「读代码 → 复现 → 改 → 编译 → 测试 → 回归」做成闭环，由客观反馈判断结果，不靠模型自评。
 
-- 形态：while 循环 + 工具白名单 + 限流 + 可选确认。不要 LangGraph（5.6 节），不要事件溯源（快照够），不要自研网关（复用现有鉴权）。
-- 判断：为一句 if 上状态机、为一次查询上事件溯源，是架构师最该避免的过度设计。
+**三、哪些要模型，哪些是工程**
 
-### 10.5 评估一个开源 Agent 能不能进公司：10 个维度
+- **要模型**：读代码定位原因、决定改哪里、解读编译和测试的报错、写修复。
+- **纯工程，不涉及 AI**：沙箱与隔离、工具参数校验、编译与测试执行、检查点与回滚、预算与卡死检测、审批、日志与评测。
+
+**四、核心设计**
+
+- **主循环**：ReAct；工具是搜索、读文件、编辑、执行命令、跑测试、git 操作。
+- **分批读取**：大仓库不能整个塞进上下文；用搜索（ripgrep、AST、LSP）按需读文件，按行区间读。
+- **分批修改**：小步改，每改一批就编译和跑测试，有问题能回滚。
+- **工具参数强校验**：参数按 schema 校验，路径限定在工作区内；编辑工具要求「旧文本精确匹配且唯一」，匹配不上就报错；校验失败的错误原样回填给模型让它改正。
+- **隔离**：每个任务用独立容器或 git worktree，网络受限、密钥隔离；同一仓库并发写时分支隔离或加锁。
+- **状态与续跑**：事件只追加写日志，崩溃后沿日志进度继续；但日志只恢复「对话」，文件系统可能改了一半，续跑前要用 git 状态对账；用分支或 commit 当检查点，编辑工具要能判断「是否已应用」，避免重复应用。
+- **长任务上下文**：一小时有几百步，需要压缩历史；编译输出、测试日志这类大结果外置，上下文里只留摘要加指针。
+- **防卡死**：设步数上限、总超时、token 预算；检测重复动作和无进展；触顶时留一次不带工具的收尾，输出诊断报告，别无限重试。
+- **验证口径别被绕过**：模型可能改测试、跳过用例来「修好」；限制测试文件的修改，或让 diff 审查重点看测试改动。
+- **可回滚、可交付**：每个有效改动一个 commit；最终以 PR / diff 交付，不直接合并；删文件、改配置、升级依赖等高风险操作走审批。
+- **可观测与评测**：每步的工具、耗时、token、测试结果都记录，失败可回放；评测用缺陷集（自建或 SWE-bench 类）统计修复率和成本。
+
+**五、一句话**：代码 Agent 的可靠性来自客观验证闭环、隔离加可回滚、防空转的预算，不是靠让模型更聪明。
+
+### 10.4 在已有单体系统里加一个 Agent 小助手（低风险）
+
+**一、场景与价值**
+
+场景：公司已有一个单体业务系统（如 ERP、OA、CRM），想在页面里加一个对话助手，让用户用自然语言查数据、解释报表、辅助填单。系统已有登录、权限、数据库，助手只是新增的一个功能，不是新平台。
+
+- **查数据**：用户不用找菜单和筛选条件，直接问「上个月华东区销售额」。
+- **解释与总结**：解释报表、总结一条工单的处理过程。
+- **辅助填单**：根据一句话生成表单草稿，由用户确认后提交。
+
+**二、哪些要模型，哪些是工程**
+
+- **要模型**：理解问题、选择调用哪个工具、把查询结果组织成回答、生成表单草稿。
+- **纯工程，不涉及 AI**：登录与权限、数据查询、表单提交、限流、日志、监控。
+
+**三、核心设计**
+
+- **形态**：单个 ReAct 循环，嵌在现有应用里或旁路一个小服务；不需要独立网关、状态机、事件溯源、图编排。
+- **工具**：把系统已有的 service 层方法包装成工具，以只读为主，设白名单；不让模型直接拼 SQL 或直连数据库。
+- **权限**：复用现有登录态，以当前用户身份调用，工具内走原有鉴权；不另建一套权限体系。
+- **写操作**：只生成草稿，由用户在原有页面点保存；确需直接执行的，走页面确认。
+- **会话**：在现有库里加一张表，按用户和会话保存最近几轮消息，超长截断；不用事件溯源，快照即可。
+- **上下文**：系统提示 + 当前页面信息（所在页面、选中的记录）+ 最近几轮对话。
+- **限流与成本**：每用户限频；设最大步数（如 5–8 步）、超时、token 预算。
+- **故障隔离**：模型调用设超时和熔断；助手故障时入口置灰，不能影响主系统。
+- **数据安全**：敏感字段脱敏后再给模型；数据出境与合规要先确认；防输入和数据里的注入指令；模型输出不直接当代码或 SQL 执行。
+- **体验**：流式输出到前端；回答带数据来源，能点回原记录。
+- **可观测与评测**：记录问题、工具调用、耗时、token、点赞点踩；准备几十条典型问题的用例集，改提示或模型后回归。
+
+**四、别过度设计**
+
+- 为一句 if 上状态机。
+- 为一次查询上事件溯源。
+- 自研网关，或为了「像 Agent」引入多 Agent、LangGraph（5.7 节）。
+
+**五、一句话**：低风险场景用最简单的循环，权限、限流、故障隔离靠现有系统和少量工程，不要为了架构而架构。
+
+### 10.5 什么时候该用 MCP
+
+**一、MCP 是什么**
+
+Agent 连接外部工具和数据的标准协议：Agent 当客户端，工具和数据由独立的 MCP 服务端提供。
+
+**二、什么时候该用**
+
+- **工具要被多个 Agent 或产品复用**：实现一次服务端，OpenClaw、Hermes、Claude Code、Cursor 等都能接。
+- **工具由别的团队或第三方提供**：如 GitHub、数据库、文档系统，已有现成的 MCP 服务端，直接连即可。
+- **想不改 Agent 代码就增删工具**：新增一个服务端，改配置即可，Agent 启动时发现并登记。
+- **工具要跑在别的进程、语言或机器上**：权限边界和凭据放在服务端，Agent 拿不到密钥。
+
+**三、什么时候不必用**
+
+- **工具就是本进程里的函数**：如 10.4 的单体助手：直接调用更快、更好鉴权，多一跳只增加复杂度。
+- **只有几个固定工具、只有一个 Agent**：没有复用需求，写成普通函数即可。
+- **身份和权限必须由代码强制**：如 10.2 的「只能查自己的订单」：MCP 多一跳，已认证身份要透传到服务端并在那里校验，处理不好反而容易出漏洞。
+
+**四、企业级的典型结构**
+
+- **Agent 平台层（自己做）**：统一网关与会话、身份与租户、权限、审批确认、状态与审计、限流与成本、可观测与评测。
+- **工具接入层**：跨应用、跨团队的系统（订单、CRM、工单、知识库、数据平台）通过 MCP 暴露给 Agent。
+- **MCP 网关**：在 Agent 与各 MCP 服务端之间加一层，集中做认证、授权、限流、审计、租户隔离、工具白名单。
+- **本地原生工具**：读写文件、执行命令、本进程函数，仍直接调用。
+
+**五、MCP 解决不了、仍要自己做的**
+
+- **身份透传**：已认证的用户身份要带到 MCP 服务端并在那里校验，常见做法是 OAuth 代用户令牌（on-behalf-of），而不是用一个万能账号调用。
+- **权限与租户隔离**：由服务端和网关强制，不靠模型自觉。
+- **不可逆操作确认、审计、幂等**：属于 Agent 平台层。
+- **工具内容的可信度**：第三方服务端返回的内容按不可信输入处理，防注入。
+- **工具太多时的上下文膨胀**：工具 schema 都要进上下文，需要按需发现（如 `tool_search`）。
+
+**六、其他说明**
+
+- 内部系统已有 REST / gRPC 接口时，用 OpenAPI 生成工具定义或手写适配层，也是常见做法；MCP 的优势是标准化与现成生态。
+- Agent 之间互相委派任务用的是另一类协议（如 A2A），MCP 是 Agent 连工具和数据。
+
+**七、一句话**：用 MCP 的位置在「跨应用集成」这条边界上；身份、权限、审批、审计这些核心仍由 Agent 平台自己保证，MCP 不替你做。工具在自家进程、只给自己用，就直接写函数。
+
+### 10.6 评估一个开源 Agent 能不能进公司：10 个维度
 
 | 维度     | 判据（一句话）                                     |
 | ------ | ------------------------------------------- |
@@ -1685,7 +2537,7 @@ P0 / P1 / P2 整改顺序（按投入产出）：
 | 部署形态   | 单机 / 多用户 / K8s；有没有多租户概念                     |
 | 迁移成本   | 退出时数据与状态能不能带走                               |
 
-### 10.6 架构师答开放题的 5 句固定句式
+### 10.7 架构师答开放题的 5 句固定句式
 
 1. 「先对齐约束：用户是谁、失败代价是什么、现有系统形态是什么——这三件事决定形态。」
 2. 「我的默认选择是 X 而不是 Y，因为 Z；如果 A 不成立，我会换成 B。」
@@ -1700,272 +2552,366 @@ P0 / P1 / P2 整改顺序（按投入产出）：
 **1. OpenClaw 和 Hermes 都是常驻个人助手，但侧重点不同。它们各自加厚了哪几块？对应的需求链和代价是什么？**
 
 <details>
+
 <summary>看答案</summary>
 
-OpenClaw 的需求是「随时被找、替我办事、长任务能续、事后能查」：除了权限 / 审批 / 审计 / 多 agent 治理，还每天把做过的事沉淀进每日笔记（`memory/YYYY-MM-DD.md`）、记忆与会话各一条检索线、长任务压缩留原文可续、Skill Workshop 默认开也能自动提取 skill；代价是配置重、上手慢。Hermes 的需求是「越用越懂我、跑哪都在」：自动从会话里提取记忆和 skill，但记忆有 2200 / 1375 字符硬上限，只能在受限空间里不断更新、合并精简与归档；代价是容量硬顶，放不下的只能退到检索或 skill 里
+两家侧重不同：
+
+- **OpenClaw**：需求是「随时被找、替我办事、长任务能续、事后能查」；加厚权限 / 审批 / 审计 / 多 agent 治理，并每天把做过的事写进每日笔记（`memory/YYYY-MM-DD.md`）、记忆与会话各一条检索线、长任务压缩留原文可续、Skill Workshop 默认开也能自动提取 skill。代价：配置重、上手慢。
+- **Hermes**：需求是「越用越懂我、跑哪都在」；自动从会话提取记忆和 skill，但记忆有 2200 / 1375 字符硬上限，只能在受限空间里不断更新、合并精简与归档。代价：容量硬顶，放不下的只能退到检索或 skill 里。
 
 </details>
 
 **2. 为什么两家都把「会话记录」和「长期记忆」分开存？各自的分工是什么？**
 
 <details>
+
 <summary>看答案</summary>
 
-会话是「这一次干过什么」的过程记录，供恢复与回放；记忆是「长期成立的事实与偏好」，供之后直接注入。会话会压缩、按会话过期；记忆要持久、可控、跨会话
+- **会话记录**：「这一次干过什么」的过程记录，供恢复与回放；会压缩、按会话过期。
+- **长期记忆**：「长期成立的事实与偏好」，供之后直接注入；要持久、可控、跨会话。
 
 </details>
 
 **3. OpenClaw 用 sessionKey 分桶、Hermes 靠单库加租约：各自解决什么并发问题？代价是什么？**
 
 <details>
+
 <summary>看答案</summary>
 
-OpenClaw 一个会话一条串行队列，按 sessionKey 分桶，避免同一对话并发交错；代价是跨会话不共享状态、路由要按 key 设计。Hermes 单库 + 租约保证同一会话单写者，代价是单点数据库与锁竞争
+- **OpenClaw**：一个会话一条串行队列，按 sessionKey 分桶，避免同一对话并发交错；代价是跨会话不共享状态、路由要按 key 设计。
+- **Hermes**：单库 + 租约保证同一会话单写者；代价是单点数据库与锁竞争。
 
 </details>
 
 **4. 同样是压缩，OpenClaw 做结构化摘要、Hermes 起子会话：为什么会不一样？原文到底丢没丢？**
 
 <details>
+
 <summary>看答案</summary>
 
-原文都没丢——OpenClaw 留在 transcript 条目里、Hermes 留在 `messages` 表里，只是模型当前看到的活动视图里，旧消息被摘要替换；要回查靠检索 / 会话历史，原文是恢复与审计的底料。差别在组织方式：OpenClaw 在同一会话追加一条 `compaction` 条目（摘要 + 保留最近原文 `firstKeptEntryId` + 之后的新消息），连续性好，适合一个长期会话不断续；Hermes 压缩时新建子会话存摘要、父会话收尾，上下文按压缩链拼、旧代可整代归档，代际清晰、单代大小可控
+- **原文都没丢**：OpenClaw 留在 transcript 条目里、Hermes 留在 `messages` 表里；只是模型当前视图里旧消息被摘要替换，回查靠检索 / 会话历史。原文是恢复与审计的底料。
+- **OpenClaw**：在同一会话追加一条 `compaction` 条目（摘要 + 保留最近原文 `firstKeptEntryId` + 之后的新消息），连续性好，适合一个长期会话不断续。
+- **Hermes**：压缩时新建子会话存摘要、父会话收尾，上下文按压缩链拼，旧代可整代归档；代际清晰、单代大小可控。
 
 </details>
 
 **5. 记忆写入口：OpenClaw 放开写、读端兜底；Hermes 硬上限拒写。各自的适合场景和代价是什么？**
 
 <details>
+
 <summary>看答案</summary>
 
-OpenClaw：放开写、原样留盘，读端截断 + 检索兜底。适合长期积累、事实多的个人助理或项目（跨周跨月、细节随时要回查），代价是上下文会带进旧值、得靠检索核对。Hermes：写入端硬上限（2200 / 1375 字符）拒写，整份注入。适合偏好少而精的个人助手（记忆当常驻小抄，大块知识放 skill 或项目文件），上下文成本固定可预测；代价是装不下时逼模型自己合并删减，细节只能外置。
+- **OpenClaw**：写入放开、原样留盘，读端截断 + 检索兜底。适合事实多、长期积累、细节要回查的个人助理或项目；代价是上下文会带旧值、要检索核对。
+- **Hermes**：写入端硬上限（2200 / 1375 字符）拒写、整份注入。适合偏好少而精的个人助手，记忆当常驻小抄、大块知识放 skill 或项目文件；上下文成本固定可预测，代价是装不下时逼模型删减、细节只能外置。
 
 </details>
 
 **6. 两家的工具都不写死在 agent 代码里，而是登记成一张表、运行时再按策略过滤。为什么这样设计？**
 
 <details>
+
 <summary>看答案</summary>
 
-工具本来就是随请求把 schema 发给模型（模型只看得到本轮允许的工具），宿主执行时按名字查表找处理函数。做成注册表是为了三点：① 可插拔——内置、插件、MCP 都往同一张表登记，加工具不用改循环；② 可按场景裁剪——按 agent、渠道、权限过滤出本轮该给模型的工具集，不该给的不发，而不是在提示里写「别用」；③ 可治理——审计、风险分级、审批都挂在表上。硬编码进代码，每加一个工具都要改循环和授权判断
+工具本来就是随请求把 schema 发给模型（只发本轮允许的），宿主执行时按名字查表找处理函数。注册表的作用：
+
+- **可插拔**：内置 / 插件 / MCP 都往同一张表登记，加工具不用改循环。
+- **可按场景裁剪**：按 agent、渠道、权限过滤出本轮工具集，不该给的不发，而不是在提示里写「别用」。
+- **可治理**：审计、风险分级、审批都挂在表上。
+- 硬编码进代码的话，每加一个工具都要改循环和授权判断。
 
 </details>
 
 **7. 为什么权限和审批必须放在模型之外？OpenClaw 的三道限制（工具策略 → 沙箱 → 审批）各管哪一段？**
 
 <details>
+
 <summary>看答案</summary>
 
-模型输出不可信（会被注入、会被骗），权限必须由宿主强制：策略管「允许哪些工具」并逐层收紧，沙箱管「在哪执行」（Docker / 无网 / 只读根），审批管「这次高风险动作要不要人点头」
+模型输出不可信（会被注入、会被骗），权限必须由宿主强制：
+
+- **工具策略**：允许哪些工具，逐层收紧。
+- **沙箱**：在哪执行（Docker / 无网 / 只读根）。
+- **审批**：这次高风险动作要不要人点头。
 
 </details>
 
 **8. 两家都有「后台复盘、沉淀技能」的学习闭环，为什么说机制同构？真正的差别在哪？**
 
 <details>
+
 <summary>看答案</summary>
 
-都是默认每 10 次迭代后台 review 一次，把做法沉淀成 `SKILL.md`、可回滚；差别在治理：OpenClaw 只管 skill（有 draft / 归档 / Undo），Hermes 的 review 同时管 memory 与 skill、curator 归档可恢复
+- **相同**：都是默认每 10 次迭代后台 review 一次，把做法沉淀成 `SKILL.md`、可回滚。
+- **差别**：OpenClaw 只管 skill（draft / 归档 / Undo）；Hermes 的 review 同时管 memory 与 skill，curator 归档可恢复。
 
 </details>
 
 **9. TradingAgents 按角色裁剪上下文，OpenClaw 用单循环 + 会话压缩：为什么 TradingAgents 要按角色拆、OpenClaw 不拆？各自代价是什么？**
 
 <details>
+
 <summary>看答案</summary>
 
-TradingAgents 的交易场景本身能按领域分开：基本面、行情、新闻、情绪，还有多空、风险偏好、组合决策。所以按领域设计不同专家角色，每个角色只看自己领域要看的材料（按角色裁剪），再汇到共享状态里做判断——用领域分工换质量和可复现，代价是角色和协作关系要预先设计、新增领域要改代码。OpenClaw 是通用个人助手，问题边界不清、随时变，所以不按领域拆固定角色，用单循环 + 会话压缩、需要时临时派子代理；代价是行为不定、质量看提示与模型
+- **TradingAgents**：交易场景本身按领域分（基本面、行情、新闻、情绪，多空、风险偏好、组合决策），按领域设计专家角色，每个角色只看自己领域的材料（按角色裁剪），再汇到共享状态。用领域分工换质量和可复现；代价是角色与协作关系要预先设计、新增领域要改代码。
+- **OpenClaw**：通用个人助手，问题边界不清、随时变，不按领域拆固定角色；用单循环 + 会话压缩，需要时临时派子代理。代价是行为不定、质量看提示与模型。
 
 </details>
 
 **10. 要给 OpenClaw 加一个新能力（比如接一个内部系统），最小要动哪几层？为什么不改 agent 循环？**
 
 <details>
+
 <summary>看答案</summary>
 
-最小动「配置 + 技能」两层：注册工具（内置 / 插件 / MCP），在 `tools.profile` 与 allow / deny 里开权限，需要时写个 skill 说明用法；agent 循环、会话、压缩都不用改。因为循环只认注册表和策略，工具是数据不是代码分支
+- 最小只动「配置 + 技能」两层：注册工具（内置 / 插件 / MCP），在 `tools.profile` 与 allow / deny 里开权限，需要时写个 skill 说明用法。
+- agent 循环、会话、压缩都不用改：循环只认注册表和策略，工具是数据不是代码分支。
 
 </details>
 
 **11. 入口：一条微信 / 飞书消息进来，到进入某个会话开始干活，中间经过哪几步？OpenClaw 和 Hermes 分别怎么分桶、怎么排队？**
 
 <details>
+
 <summary>看答案</summary>
 
-渠道适配器先把平台消息归一化（发件人、会话、线程、附件），再按绑定 / 路由找 agent 与 sessionKey（OpenClaw 像 `agent:<id>:<channel>:<peer>` 按会话分桶，Hermes 按频道 / 会话），同 key 进同一队列串行、不同 key 并行
+- 渠道适配器先把平台消息归一化（发件人、会话、线程、附件）。
+- 按绑定 / 路由找到 agent 与 sessionKey（OpenClaw 如 `agent:<id>:<channel>:<peer>` 按会话分桶；Hermes 按频道 / 会话）。
+- 同一个 key 进同一队列串行，不同 key 并行。
 
 </details>
 
-**12. 执行循环：一次 step 怎么切？模型流式输出和工具调用分别在什么时候、落到哪里？**
+**12. 执行循环：一个 step 由什么组成？模型流式输出与工具调用分别在什么时机、写入哪里？**
 
 <details>
+
 <summary>看答案</summary>
 
-一次 step = 读装配好的上下文 → 调模型 → 若有 `tool_calls` 就逐个执行、结果回填 → 再做下一步。流式 token 不落库，最终 assistant 消息（含 `tool_calls`）在工具执行前落一行，每个工具结果各落一行；并行工具调用共用这一条 assistant 消息，各自结果分行、按调用 id 配对
+- **一个 step 是一次迭代**：读装配好的上下文 → 调用模型 → 返回 assistant 消息（可能带 `tool_calls`）→ 有工具调用就执行、结果写回消息历史 → 下一个 step；并行工具调用属于同一个 step。
+- **流式 token 不落库**。
+- **assistant 消息**（含 `tool_calls`）在工具执行前写一行；每个工具结果各写一行，按 `tool_call_id` 配对。
 
 </details>
 
 **13. 状态与记忆：为什么同一套上下文里既有「会话日志」又有「Markdown 记忆文件」？会话快照又是什么、什么时候写？**
 
 <details>
+
 <summary>看答案</summary>
 
-日志记「这次干了什么」、供恢复与回放；Markdown 记忆记「长期成立的事实」，跨会话直接注入。会话快照在开工时把基线冻结下来（`sessionDiffBaseline` 的文件路径 + 内容哈希、`skillsSnapshot`、`systemPromptReport`），用来事后对账、看当时加载了哪些技能和系统提示
+- **会话日志**：记「这次干了什么」，供恢复与回放。
+- **Markdown 记忆**：记「长期成立的事实」，跨会话直接注入。
+- **会话快照**：开工时冻结基线（`sessionDiffBaseline` 的文件路径 + 内容哈希、`skillsSnapshot`、`systemPromptReport`），用于事后对账、看当时加载了哪些技能和系统提示。
 
 </details>
 
 **14. 工具与权限：工具注册表里一条记录记什么？有了 allow / deny，为什么还需要风险分级和审批？**
 
 <details>
+
 <summary>看答案</summary>
 
-记四样：工具名、说明、参数 schema、执行函数。allow / deny 只回答「这个工具能不能用」，回答不了「这一次这组参数危不危险」——所以高风险工具还要风险分级 / 审批 / 沙箱兜底
+- 注册表一条记四样：工具名、说明、参数 schema、执行函数。
+- allow / deny 只回答「这个工具能不能用」，回答不了「这一次这组参数危不危险」；所以高风险工具还要风险分级 / 审批 / 沙箱兜底。
 
 </details>
 
 **15. 编排与恢复：OpenClaw 没有图，那「委派」和「恢复」靠什么撑？什么场景下图反而更合适？**
 
 <details>
+
 <summary>看答案</summary>
 
-委派靠 `sessions_spawn` 开临时子代理（主 agent 决定派不派，结果回传）；恢复靠追加日志 + 未消费输入行重建上下文。它没有条件边、并行汇聚和人工节点，适合开放、随时变的任务；要表达固定依赖、分支、暂停、可回测，就用图
+- **委派**：`sessions_spawn` 开临时子代理，主 agent 决定派不派，结果回传。
+- **恢复**：追加日志 + 未消费输入行重建上下文。
+- **无图**：没有条件边、并行汇聚、人工节点，适合开放、随时变的任务；要表达固定依赖、分支、暂停、可回测，就用图。
 
 </details>
 
 ### 11.2 深挖 15 题（能扛追问 = 能面架构师）
 
-**1. OpenClaw 单 Gateway 多实例化，哪三样东西要先外置？为什么不是先换 LLM？**
+**1. OpenClaw 从单机 Gateway 改成多实例部署，哪些部分必须先外置？为什么不是先换 LLM？**
 
 <details>
+
 <summary>看答案</summary>
 
-会话存储、lane / queue 串行、渠道连接；单点在「状态与串行在本地」，不在推理能力，换 LLM 不解决问题
+- **要外置的三类**：
+  - 会话与记忆存储（SQLite 文件、Markdown、快照）→ 共享库 / 对象存储。
+  - 队列与同会话串行（lane / queue、单写者）→ 共享队列、分布式锁或按会话分片。
+  - 渠道长连接、投递与 cron → 可横向扩展的接入层，别绑在单进程。
+- **为什么不是先换 LLM**：单点在「状态与串行都在本机」，不在推理能力，换 LLM 不解决状态共享和串行问题。
 
 </details>
 
 **2. prompt 注入成功之后，OpenClaw 还剩哪几道防线？各在什么条件下失效？**
 
 <details>
+
 <summary>看答案</summary>
 
-工具策略、沙箱、审批、身份边界；失效条件：策略过宽、网络没关或镜像带密钥、审批疲劳与信息不全、identityLinks 配错、记忆投毒
+注入已经成功（模型信了恶意指令）后，还剩五道防线：
+
+- **工具策略**：被 deny 的工具调不到；失效于策略过宽或子 agent 继承过宽权限。
+- **沙箱**：能调 exec 也只能在容器里跑（默认无网、只读根）；失效于沙箱关闭、网络放开、把宿主机目录挂进去或镜像自带密钥。
+- **审批**：高风险动作要人确认；失效于审批疲劳（一路同意）、审批时看不到真实参数、allowAlways 范围太大。
+- **身份与凭据**：非 owner / 群成员降权、凭据按 agent 隔离；失效于身份映射（identityLinks / 白名单）配错或凭据共用。
+- **内容 taint**：工具结果 / 网页 / 群消息标 untrusted、本轮不进自动记忆；失效于来源标记漏掉该渠道，或被写进记忆后再读出来「洗白」。
 
 </details>
 
 **3. 压缩什么时候触发、保留多少，应该怎么定？为什么不是拍一个「窗口 80%」？**
 
 <details>
+
 <summary>看答案</summary>
 
-触发点取 min(窗口 85%, 窗口 − 输出预留)：既不超过窗口比例，也给本轮输出留出空间（输入顶满会直接超窗）；固定 80% 既没考虑输出预留，也没考虑不同模型窗口不一样。保留最近 2 万 token 原文（`keepRecentTokens`），工具调用与结果成对不拆，旧摘要事实继承。设太晚会还没压就超窗，设太早会频繁压缩、摘要质量下降、前缀缓存反复失效
+- **触发点**：`min(窗口 85%, 窗口 − 输出预留)`——既不超过窗口比例，也给本轮输出留空间；固定 80% 既没考虑输出预留，也没考虑不同模型窗口不一样。
+- **保留多少**：只总结旧的那段，最新约 2 万 token 的原文（`keepRecentTokens`，实际会略多）不总结、原样留在摘要之后。
+- **切点规则**：只落在安全边界；工具调用与结果成对不拆（边界落在工具调用中间时，整对前移或后移）；切在回合中间时，该回合的前缀也一起总结；旧摘要的事实继承。
+- **设错了会怎样**：设太晚会还没压就超窗；设太早会频繁压缩、摘要质量下降、前缀缓存反复失效。
 
 </details>
 
 **4. 会话表按 `(session_id, seq)` 一行一条事件，一个活跃会话跑几个月会怎样？怎么控？**
 
 <details>
+
 <summary>看答案</summary>
 
-单会话事件一直追加，默认 5000 条（`maxEntries`）就裁；再配 `pruneAfter` 30 天、冷存 30 天转压缩 JSONL、总盘 10GB 上限。分桶后热数据只在活跃会话里，旧会话归档
+- 单会话事件持续追加，默认 5000 条（`maxEntries`）就裁。
+- 再配 `pruneAfter` 30 天、冷存 30 天转压缩 JSONL、总盘 10GB 上限。
+- 分桶后热数据只在活跃会话里，旧会话归档。
 
 </details>
 
 **5. 会话要长期保留、又要支持「删除用户数据」，追加日志怎么办？**
 
 <details>
+
 <summary>看答案</summary>
 
-日志行不改（改了重放会对不上），删除分两步：先追加一条「删除 / 失效」记录，读和检索时把对应消息过滤掉、不再注入模型；内容层面要么落盘时就只存引用不存原文，要么原文单独加密、删时销毁密钥，行还在但内容解不开。代价是日志里仍留 id、时间这些壳；要连壳都不留，只能按用户或会话整段物理删，代价是该会话失去重放能力
+- **不改日志行**（改了重放会对不上）：先追加一条「删除 / 失效」记录，读和检索时把对应消息过滤掉、不再注入模型。
+- **内容层面**：要么落盘时就只存引用不存原文，要么原文单独加密、删除时销毁密钥，行还在但内容解不开。
+- **代价**：日志里仍留 id、时间这些壳；要连壳都不留，只能按用户或会话整段物理删，代价是该会话失去重放能力。
 
 </details>
 
-**6. OpenClaw 记忆放开写、读端截断兜底，什么情况下会翻车？怎么补？**
+**6. OpenClaw 记忆写入端不设硬上限（模型自己决定写什么）、读端截断兜底，什么情况下会翻车？怎么补？**
 
 <details>
+
 <summary>看答案</summary>
 
-放开写会把一次性闲聊、过期结论都写进去；读端只留头尾 2 万字符，中间事实静默丢失，模型还可能引用旧值。补：来源标记 `origin_class`、摘要只记最新 + `Unverified` 段、用 `memory_search` 回查
+写入由模型决定，不会什么都写；问题在三处：
+
+- **时效**：模型可能写入过时、未核实的一次性结论；写入端没有硬上限迫使清理，文件越积越旧。
+- **截断**：读端单文件只注入头尾共 2 万字符（头 75% + 尾 25%，中间留回查提示），中间事实看不到，却可能引用之前见过的旧值。
+- **投毒**：工具结果、网页内容可能被写进记忆，不区分来源就会把不可信内容当长期事实。
+- **补法**：每条带来源标记 `origin_class`（owner / agent / untrusted / system）；摘要只记最新状态、`Unverified` 单列；写入和引用前用 `memory_search` / `read` 回查原文。
 
 </details>
 
 **7. Hermes 的 2200 / 1375 硬上限在什么业务场景会卡死？怎么破？**
 
 <details>
+
 <summary>看答案</summary>
 
-项目有很多长期约定（比如 50 条开发规范）时 2200 字符装不下，反复删减会丢细节；破法：稳定规则放项目文件或 skill 按需读，记忆只放高频短事实
+- **卡死场景**：项目有很多长期约定（比如 50 条开发规范）时 2200 字符装不下，反复删减会丢细节。
+- **破法**：稳定规则放项目文件或 skill 按需读，记忆只放高频短事实。
 
 </details>
 
 **8. 两家审计账本只记元数据、不记内容，为什么故意这样设计？代价是什么？**
 
 <details>
+
 <summary>看答案</summary>
 
-账本要能长期留存、被同事查、不含敏感内容，所以只记「谁在何时调了哪个工具、成没成」；代价是答不了「搜了什么、返回了什么」，内容回放得看 trajectory（有保留上限、默认脱敏）
+- **设计**：账本要能长期留存、被同事查、不含敏感内容，所以只记「谁在何时调了哪个工具、成没成」。
+- **代价**：答不了「搜了什么、返回了什么」；内容回放得看 trajectory（有保留上限、默认脱敏）。
 
 </details>
 
 **9. Hermes 的 Kanban（任务图 + dispatcher 拉 worker）和 OpenClaw 的 `sessions_spawn` 临时子代理，分别什么时候用？**
 
 <details>
+
 <summary>看答案</summary>
 
-临时子任务、需要独立视角（调研 / 审校）、结果回传即可 → `sessions_spawn`；一批任务有依赖、要并行排、要失败重试与监控 → Kanban。前者强在权限与角色治理，后者强在任务调度
+- **`sessions_spawn`**：临时子任务、需要独立视角（调研 / 审校）、结果回传即可；强在权限与角色治理。
+- **Kanban**：一批任务有依赖、要并行排、要失败重试与监控；强在任务调度。
 
 </details>
 
 **10. Hermes 从单机扩到分布式（多实例、20 个群并发），会先被哪块卡住？怎么改？**
 
 <details>
+
 <summary>看答案</summary>
 
-先卡在「单机 + 单库」：会话和消息都在本机 `state.db`（SQLite WAL，靠文件锁），多实例跨机不能共用；租约、cron、Kanban dispatcher 都绑在本机进程 / 本地文件上，多开会重复跑任务。改法：按会话分片或换 PG / MySQL，租约与单写者改成数据库行锁或 Redis 锁，调度器加选主 / 分布式锁，沙箱与文件按实例隔离。代价是从单机简单变成分布式复杂度
+- **先卡在「单机 + 单库」**：会话和消息在本机 `state.db`（SQLite WAL，靠文件锁），跨机不能共用；租约、cron、Kanban dispatcher 绑在本机进程 / 本地文件上，多开会重复跑任务。
+- **改法**：按会话分片或换 PG / MySQL；租约与单写者改成数据库行锁或 Redis 锁；调度器加选主 / 分布式锁；沙箱与文件按实例隔离。
+- **代价**：从单机简单变成分布式复杂度。
 
 </details>
 
 **11. 入口：同一个 sessionKey 的队列被一个慢任务堵住会怎样？OpenClaw 和 Hermes 各怎么解？**
 
 <details>
+
 <summary>看答案</summary>
 
-堵：慢工具、等审批、模型超时都会占住这个会话，后面的消息只能排队（OpenClaw 排进该会话队列，Hermes 有 `busy_input_mode` 决定插队还是等）。解：超时 / abort / watchdog，慢活丢给子代理，或把队列做成可中断的
+- **堵**：慢工具、等审批、模型超时都会占住这个会话，后面的消息只能排队；OpenClaw 排进该会话队列，Hermes 用 `busy_input_mode` 决定插队还是等。
+- **解**：超时 / abort / watchdog；慢活丢给子代理；把队列做成可中断的。
 
 </details>
 
 **12. 执行循环：流式输出 + 并行工具调用时，怎么保证 UI 看到的和库里落的一致？断线重连怎么不丢不重？**
 
 <details>
+
 <summary>看答案</summary>
 
-先落库再推 UI（durability fence）：最终 assistant 消息先写、每个工具结果写完再回调；流式 token 不落，只落定稿。重连按 `(session_id, seq)` 增量补，天然不重；并行调用共一条 assistant 消息、结果按 id 各一行，中途崩溃补合成占位
+- **一致**：先落库再推 UI（durability fence）——最终 assistant 消息先写、每个工具结果写完再回调；流式 token 不落，只落定稿。
+- **重连**：按 `(session_id, seq)` 增量补，天然不重。
+- **并行**：共一条 assistant 消息，结果按 id 各一行；中途崩溃补合成占位。
 
 </details>
 
 **13. 状态与记忆：会话快照的哈希对账能不能当「强一致凭证」？什么情况下会漏？**
 
 <details>
+
 <summary>看答案</summary>
 
-不能。它只对有限文件（最多 500 个、未跟踪 100 个、总 16MB）算 `sha256(路径 + 状态 + 内容)`，跳过忽略项和大文件；进程外改动、临时文件、生成产物都可能不入账——它是「变更提示」，不是强一致凭证
+- **不能**：只对有限文件（最多 500 个、未跟踪 100 个、总 16MB）算 `sha256(路径 + 状态 + 内容)`，跳过忽略项和大文件。
+- **会漏**：进程外改动、临时文件、生成产物都可能不入账。
+- **定位**：是「变更提示」，不是强一致凭证。
 
 </details>
 
 **14. 工具与权限：模型自己选工具，怎么防止它绕过风险分级？真正的硬边界在哪？**
 
 <details>
+
 <summary>看答案</summary>
 
-靠宿主强制：风险分级只是提示，工具没被 allow 就调不到，危险工具默认要走审批，exec 在沙箱里（无网 / 只读根），审批不能被对话绕过。要分开「模型能调用」和「被允许执行」
+- **硬边界在宿主**：风险分级只是提示；工具没被 allow 就调不到，危险工具默认走审批，exec 在沙箱里（无网 / 只读根），审批不能被对话绕过。
+- **要分开两件事**：「模型能调用」和「被允许执行」。
 
 </details>
 
 **15. 编排与恢复：没有图时，怎么保证一个委派出去的长任务「一定会被收回来」？父会话崩了怎么办？**
 
 <details>
+
 <summary>看答案</summary>
 
-显式等待用 `agents_wait` + `runTimeoutSeconds`，回传出 announce / `completionTarget`；父会话崩了子结果仍在子会话里，但父不会自动续写——所以要么把父会话做成可恢复（日志 + 未消费输入），要么把待收的活记成可查的状态。无图系统的「一定收回」靠超时和可查，不靠拓扑保证
+- **等待与回传**：显式等待用 `agents_wait` + `runTimeoutSeconds`，回传靠 announce / `completionTarget`。
+- **父会话崩了**：子结果仍在子会话里，但父不会自动续写；要么把父会话做成可恢复（日志 + 未消费输入），要么把待收的活记成可查的状态。
+- **无图系统的「一定收回」**：靠超时和可查，不靠拓扑保证。
 
 </details>
 
@@ -1973,13 +2919,13 @@ TradingAgents 的交易场景本身能按领域分开：基本面、行情、新
 
 读完这三个项目不等于能面资深 / 架构师。资深工程师面试看「做对、做深、修得好」，架构师面试看「选对、定边界、算清账、带得动」——落到可检验的动作，就是下面五条。每条都能自测，过不了的那条就是接下来要补的。
 
-| # | 判据（能过才算够）                                                  | 怎么自测                                          | 对应本文章节                                        | 常见缺口             |
-| - | ---------------------------------------------------------- | --------------------------------------------- | --------------------------------------------- | ---------------- |
-| 1 | 白板 30 分钟画出一个多租户 Agent 系统，扛住 10 个追问（隔离、成本、失败恢复、权限、评测）       | 限时 30 分钟，只画分层 + 数据流 + 失败路径，讲完录音回听             | 10.2、10.6、第八章                                 | 缺限时演练：读会 ≠ 当场画得出 |
-| 2 | 脱口说出 TradingAgents 的 5 个关键数字（步数上限、token 预算、并行上限、单次成本、评测覆盖） | 不看文档，30 秒说完，并说出每个数字是实测还是估算                    | 7.2 Q1、第九章估算式                             | 缺实测数字；估算要标口径     |
-| 3 | 讲出 3 个自己踩过的失败案例与修复过程                                       | 每个 60 秒：现象 → 根因 → 修复 → 怎么防回归                  | 第七章深挖的答法                                      | 缺真实案例，别拿别人的项目凑   |
-| 4 | 任意给两个方案，能说「选 X 不选 Y，因为 Z；如果 A 不成立就换 B」                     | 抽 3 对（事件溯源 vs 快照、审批 vs 直接执行、单体 vs 路由），各说 60 秒 | 各章「取舍」节、10.6 句式                               | 缺口头练习：心里懂、嘴上说不清  |
-| 5 | 不查资料手写一个含工具调用、超时、重试、上限的 loop                               | 白纸或编辑器，30 分钟内跑通一个假 LLM 的最小闭环                  | 1.1 骨架、4.3 step 流程、5.5 interrupt 语义 | 缺手写：读代码不等于写得出    |
+| # | 判据（能过才算够）                                                  | 怎么自测                                          | 对应本文章节                              | 常见缺口             |
+| - | ---------------------------------------------------------- | --------------------------------------------- | ----------------------------------- | ---------------- |
+| 1 | 白板 30 分钟画出一个多租户 Agent 系统，扛住 10 个追问（隔离、成本、失败恢复、权限、评测）       | 限时 30 分钟，只画分层 + 数据流 + 失败路径，讲完录音回听             | 10.2、10.7、第八章                       | 缺限时演练：读会 ≠ 当场画得出 |
+| 2 | 脱口说出 TradingAgents 的 5 个关键数字（步数上限、token 预算、并行上限、单次成本、评测覆盖） | 不看文档，30 秒说完，并说出每个数字是实测还是估算                    | 7.2 Q1、第九章估算式                       | 缺实测数字；估算要标口径     |
+| 3 | 讲出 3 个自己踩过的失败案例与修复过程                                       | 每个 60 秒：现象 → 根因 → 修复 → 怎么防回归                  | 第七章深挖的答法                            | 缺真实案例，别拿别人的项目凑   |
+| 4 | 任意给两个方案，能说「选 X 不选 Y，因为 Z；如果 A 不成立就换 B」                     | 抽 3 对（事件溯源 vs 快照、审批 vs 直接执行、单体 vs 路由），各说 60 秒 | 各章「取舍」节、10.7 句式                     | 缺口头练习：心里懂、嘴上说不清  |
+| 5 | 不查资料手写一个含工具调用、超时、重试、上限的 loop                               | 白纸或编辑器，30 分钟内跑通一个假 LLM 的最小闭环                  | 1.1 骨架、4.3 step 流程、5.6 interrupt 语义 | 缺手写：读代码不等于写得出    |
 
 学习时怎么用这张表：
 
