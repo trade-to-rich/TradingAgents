@@ -1,0 +1,103 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="680" viewBox="0 0 680 640" role="img" aria-label="一次 news 调用从模型发出到编号落盘的六站">
+  <title>一次 news 调用的旅程（真实记录 e168）</title>
+  <desc>模型发出调用后依次经过白名单、输入校验、run 取数、输出校验、发编号，最后一份结果分给界面、模型上下文和磁盘三处；每道闸右侧标出失败时返回什么。</desc>
+  <style>
+    :root {
+      --fg: #1f2328; --muted: #59636e;
+      --neutral-bg: #f6f8fa; --neutral-bd: #d0d7de;
+      --blue-bg: #ddf4ff; --blue-bd: #54aeff; --blue-fg: #0969da;
+      --orange-bg: #fff1e5; --orange-bd: #fb8f44; --orange-fg: #bc4c00;
+      --green-bg: #dafbe1; --green-bd: #4ac26b; --green-fg: #1a7f37;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --fg: #e6edf3; --muted: #9198a1;
+        --neutral-bg: #161b22; --neutral-bd: #30363d;
+        --blue-bg: #0c2d6b; --blue-bd: #388bfd; --blue-fg: #79c0ff;
+        --orange-bg: #3d1e00; --orange-bd: #f0883e; --orange-fg: #ffa657;
+        --green-bg: #04260f; --green-bd: #2ea043; --green-fg: #3fb950;
+      }
+    }
+    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; fill: var(--fg); }
+    .ttl { font-size: 14px; font-weight: 600; }
+    .h { font-size: 10.5px; font-weight: 600; }
+    .m { font-size: 9.5px; }
+    .s { font-size: 9px; fill: var(--muted); }
+    .c { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 9px; }
+    .bf { fill: var(--blue-fg); } .of { fill: var(--orange-fg); } .gf { fill: var(--green-fg); }
+    .arr { fill: none; stroke: var(--muted); stroke-width: 1.3; marker-end: url(#ah); }
+    .farr { fill: none; stroke: var(--orange-bd); stroke-width: 1; stroke-dasharray: 3 2; marker-end: url(#af); }
+  </style>
+  <defs>
+    <marker id="ah" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M2 1L8 5L2 9" fill="none" stroke="var(--muted)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></marker>
+    <marker id="af" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M2 1L8 5L2 9" fill="none" stroke="var(--orange-bd)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></marker>
+  </defs>
+  <text class="ttl" x="40" y="28">一次 news 调用的旅程 · 真实记录 e168（quant 专家查 NVDA 下次财报）</text>
+  <rect x="40" y="44" width="420" height="74" rx="8" fill="var(--neutral-bg)" stroke="var(--neutral-bd)" stroke-width="0.6"/>
+  <text class="h" x="54" y="64">① 模型发出工具调用</text>
+  <text class="c" x="54" y="82">news { symbol: "NVDA", since: "2026-09-01", limit: 4,</text>
+  <text class="c" x="54" y="96">       query: "next earnings date announcement" }</text>
+  <text class="s" x="54" y="111">run t4.quant.2 · 第 0 步 · 这一步共 16 个调用（正好顶到单步上限），只读的每 4 个一组并行</text>
+  <path class="arr" d="M250 118 L250 134"/>
+  <rect x="40" y="136" width="420" height="56" rx="8" fill="var(--blue-bg)" stroke="var(--blue-bd)" stroke-width="0.6"/>
+  <text class="h bf" x="54" y="155">② 闸一 · 白名单 allowed</text>
+  <text class="m" x="54" y="171">news 在 quant 的工具表里：quote / price_history / news + core</text>
+  <text class="s" x="54" y="185">子 agent 的 registry 只装它声明的工具</text>
+  <path class="farr" d="M460 164 L482 164"/>
+  <rect x="484" y="144" width="156" height="40" rx="8" fill="var(--orange-bg)" stroke="var(--orange-bd)" stroke-width="0.6"/>
+  <text class="m of" x="494" y="160">不在表里</text>
+  <text class="c of" x="494" y="175">→ unknown_tool</text>
+  <path class="arr" d="M250 192 L250 208"/>
+  <rect x="40" y="210" width="420" height="56" rx="8" fill="var(--blue-bg)" stroke="var(--blue-bd)" stroke-width="0.6"/>
+  <text class="h bf" x="54" y="229">③ 闸二 · 输入 zod：校验 + 规范化</text>
+  <text class="m" x="54" y="245">since → "2026-09-01T00:00:00Z" · symbol → "NVDA" · limit 4 ∈ [1,10]</text>
+  <text class="s" x="54" y="259">模型写纯日期即可，补到当天 0 点由工具负责</text>
+  <path class="farr" d="M460 238 L482 238"/>
+  <rect x="484" y="218" width="156" height="40" rx="8" fill="var(--orange-bg)" stroke="var(--orange-bd)" stroke-width="0.6"/>
+  <text class="m of" x="494" y="234">参数不合法</text>
+  <text class="c of" x="494" y="249">→ invalid_arguments + 提示</text>
+  <path class="arr" d="M250 266 L250 282"/>
+  <rect x="40" y="284" width="420" height="56" rx="8" fill="var(--neutral-bg)" stroke="var(--neutral-bd)" stroke-width="0.6"/>
+  <text class="h" x="54" y="303">④ run() · 调长桥新闻接口，整理成 payload</text>
+  <text class="m" x="54" y="319">拿回 4 篇；源端没给情绪标注 → sentiment / impact 写 null</text>
+  <text class="s" x="54" y="333">eventType ↔ event_type 这类命名差异在这里翻译</text>
+  <path class="farr" d="M460 312 L482 312"/>
+  <rect x="484" y="292" width="156" height="40" rx="8" fill="var(--orange-bg)" stroke="var(--orange-bd)" stroke-width="0.6"/>
+  <text class="m of" x="494" y="308">数据源出错</text>
+  <text class="c of" x="494" y="323">→ failed / data_*</text>
+  <path class="arr" d="M250 340 L250 356"/>
+  <rect x="40" y="358" width="420" height="56" rx="8" fill="var(--blue-bg)" stroke="var(--blue-bd)" stroke-width="0.6"/>
+  <text class="h bf" x="54" y="377">⑤ 闸三 · 输出 zod：payload 符合 OUT 吗</text>
+  <text class="m" x="54" y="393">articles[]（id / 时间 / 发布方 / 标题 / 摘要 / 链接）+ next_cursor</text>
+  <text class="s" x="54" y="407">防的是自己代码或数据源改结构</text>
+  <path class="farr" d="M460 386 L482 386"/>
+  <rect x="484" y="366" width="156" height="40" rx="8" fill="var(--orange-bg)" stroke="var(--orange-bd)" stroke-width="0.6"/>
+  <text class="m of" x="494" y="382">形状不对</text>
+  <text class="c of" x="494" y="397">→ failed: did not fit…</text>
+  <path class="arr" d="M250 414 L250 430"/>
+  <rect x="40" y="432" width="420" height="56" rx="8" fill="var(--green-bg)" stroke="var(--green-bd)" stroke-width="0.6"/>
+  <text class="h gf" x="54" y="451">⑥ publish() 发编号 e168</text>
+  <text class="m" x="54" y="467">原文写进 .local/e168.json，jsonl 记一行 evidence</text>
+  <text class="s" x="54" y="481">给模型读的那份文本首行加上 [e168]</text>
+  <text class="s" x="484" y="128">失败也不抛异常：</text>
+  <text class="s" x="484" y="140">都变成一段给模型读的文字</text>
+  <path class="arr" d="M250 488 L127 514"/>
+  <path class="arr" d="M250 488 L340 514"/>
+  <path class="arr" d="M250 488 L553 514"/>
+  <rect x="40" y="516" width="174" height="82" rx="8" fill="var(--neutral-bg)" stroke="var(--neutral-bd)" stroke-width="0.6"/>
+  <text class="h" x="52" y="535">界面 · 给人看</text>
+  <text class="m" x="52" y="553">tool.completed：4 articles</text>
+  <text class="m" x="52" y="569">预览 3 行 + 「还有 1 篇」</text>
+  <text class="s" x="52" y="587">不带 [e168]</text>
+  <rect x="253" y="516" width="174" height="82" rx="8" fill="var(--neutral-bg)" stroke="var(--neutral-bd)" stroke-width="0.6"/>
+  <text class="h" x="265" y="535">上下文 · 给模型读</text>
+  <text class="m" x="265" y="553">[e168] news NVDA … 共 1107 字</text>
+  <text class="m" x="265" y="569">每篇带 [article id] 与链接</text>
+  <text class="s" x="265" y="587">下一步起才能引用 e168</text>
+  <rect x="466" y="516" width="174" height="82" rx="8" fill="var(--neutral-bg)" stroke="var(--neutral-bd)" stroke-width="0.6"/>
+  <text class="h" x="478" y="535">磁盘 · 留档与复算</text>
+  <text class="m" x="478" y="553">.local/e168.json（2435 B）</text>
+  <text class="m" x="478" y="569">jsonl 一行 evidence + preview</text>
+  <text class="s" x="478" y="587">local_only：原文不同步</text>
+  <text class="s" x="40" y="620">同一个 render() 跑两遍：一遍不带编号给界面，一遍带编号给模型（registry.ts:303-317）。</text>
+</svg>

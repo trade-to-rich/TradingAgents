@@ -1,0 +1,101 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="680" viewBox="0 0 680 470" role="img" aria-label="news 返回给模型的文本逐行标注">
+  <title>模型读到的 news 结果：每一行是给谁、干什么的</title>
+  <desc>真实记录 e168 返回给模型的文本，左侧圆圈编号对应下方说明：编号与引用写法、来源、本页概况、每篇一行、摘要、链接，以及装不下和有下一页时多出来的两行。</desc>
+  <style>
+    :root {
+      --fg: #1f2328; --muted: #59636e;
+      --neutral-bg: #f6f8fa; --neutral-bd: #d0d7de;
+      --blue-bg: #ddf4ff; --blue-bd: #54aeff; --blue-fg: #0969da;
+      --orange-bg: #fff1e5; --orange-bd: #fb8f44; --orange-fg: #bc4c00;
+      --green-bg: #dafbe1; --green-bd: #4ac26b; --green-fg: #1a7f37;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --fg: #e6edf3; --muted: #9198a1;
+        --neutral-bg: #161b22; --neutral-bd: #30363d;
+        --blue-bg: #0c2d6b; --blue-bd: #388bfd; --blue-fg: #79c0ff;
+        --orange-bg: #3d1e00; --orange-bd: #f0883e; --orange-fg: #ffa657;
+        --green-bg: #04260f; --green-bd: #2ea043; --green-fg: #3fb950;
+      }
+    }
+    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; fill: var(--fg); }
+    .ttl { font-size: 14px; font-weight: 600; }
+    .h { font-size: 10.5px; font-weight: 600; }
+    .m { font-size: 9.5px; }
+    .s { font-size: 9px; fill: var(--muted); }
+    .c { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 9px; }
+    .bf { fill: var(--blue-fg); } .of { fill: var(--orange-fg); } .gf { fill: var(--green-fg); }
+    .arr { fill: none; stroke: var(--muted); stroke-width: 1.3; marker-end: url(#ah); }
+    .farr { fill: none; stroke: var(--orange-bd); stroke-width: 1; stroke-dasharray: 3 2; marker-end: url(#af); }
+    .badge { fill: var(--blue-bg); stroke: var(--blue-bd); stroke-width: 0.8; }
+    .bn { font-size: 8.5px; font-weight: 600; fill: var(--blue-fg); text-anchor: middle; }
+    .sep { stroke: var(--neutral-bd); stroke-width: 0.8; stroke-dasharray: 4 3; }
+  </style>
+  <defs>
+    <marker id="ah" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M2 1L8 5L2 9" fill="none" stroke="var(--muted)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></marker>
+    <marker id="af" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M2 1L8 5L2 9" fill="none" stroke="var(--orange-bd)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></marker>
+  </defs>
+  <text class="ttl" x="40" y="28">模型读到的 news 结果：每一行都有用处（真实记录 e168，节选）</text>
+  <rect x="60" y="44" width="580" height="236" rx="8" fill="var(--neutral-bg)" stroke="var(--neutral-bd)" stroke-width="0.6"/>
+  <circle class="badge" cx="46" cy="61" r="7"/>
+  <text class="bn" x="46" y="64">1</text>
+  <text class="c" x="72" y="64">[e168] news NVDA next earnings date announcement Sep 1</text>
+  <text class="c" x="72" y="82">  (reference its data as {"ref":"e168","path":"&lt;field&gt;"})</text>
+  <circle class="badge" cx="46" cy="97" r="7"/>
+  <text class="bn" x="46" y="100">2</text>
+  <text class="c" x="72" y="100">source: 长桥</text>
+  <circle class="badge" cx="46" cy="115" r="7"/>
+  <text class="bn" x="46" y="118">3</text>
+  <text class="c" x="72" y="118">4 articles on this page about NVDA on "next earnings date announcement"</text>
+  <circle class="badge" cx="46" cy="133" r="7"/>
+  <text class="bn" x="46" y="136">4</text>
+  <text class="c" x="72" y="136">2026-12-09T00:52:03.000Z 长桥: 英伟达风波难平！“AI 央行”恐遭信用降级… [article 308133945]</text>
+  <circle class="badge" cx="46" cy="151" r="7"/>
+  <text class="bn" x="46" y="154">5</text>
+  <text class="c" x="72" y="154">  英伟达股价连续五日下跌，且因管理层治理风险及财务报告内控缺陷，被标普列入负面观察…</text>
+  <circle class="badge" cx="46" cy="169" r="7"/>
+  <text class="bn" x="46" y="172">6</text>
+  <text class="c" x="72" y="172">  https://longbridge.cn/news/308133945</text>
+  <text class="c" x="72" y="190">2026-12-09T01:56:43.000Z 长桥: 英伟达正加紧在周三前完成季度财务报告… [article 308141006]</text>
+  <text class="c" x="72" y="208">  …（第 3 篇：亚洲股市因科技股下滑；第 4 篇：戴尔执行长谈马斯克）</text>
+  <line class="sep" x1="72" y1="220" x2="626" y2="220"/>
+  <text class="s" x="72" y="234">下面两行这次没有出现，只在对应情况下才会追加：</text>
+  <circle class="badge" cx="46" cy="249" r="7"/>
+  <text class="bn" x="46" y="252">7</text>
+  <text class="c" x="72" y="252">(5 of 8 shown; every one is in {"ref":"e168","path":"articles"})</text>
+  <circle class="badge" cx="46" cy="267" r="7"/>
+  <text class="bn" x="46" y="270">8</text>
+  <text class="c" x="72" y="270">more: news with after=&lt;cursor&gt; and the same filters</text>
+  <circle class="badge" cx="47" cy="307" r="7"/>
+  <text class="bn" x="47" y="310">1</text>
+  <text class="h" x="60" y="310">编号 + 引用写法</text>
+  <text class="s" x="60" y="325">下一步可写 {"ref":"e168","path":"articles"}；答案里写 [e168]</text>
+  <circle class="badge" cx="367" cy="307" r="7"/>
+  <text class="bn" x="367" y="310">2</text>
+  <text class="h" x="380" y="310">来源</text>
+  <text class="s" x="380" y="325">provenance.source；先后失败的源也会写在这里</text>
+  <circle class="badge" cx="47" cy="345" r="7"/>
+  <text class="bn" x="47" y="348">3</text>
+  <text class="h" x="60" y="348">本页概况</text>
+  <text class="s" x="60" y="363">几篇、关于谁、检索词是什么</text>
+  <circle class="badge" cx="367" cy="345" r="7"/>
+  <text class="bn" x="367" y="348">4</text>
+  <text class="h" x="380" y="348">每篇一行</text>
+  <text class="s" x="380" y="363">时间 发布方: 标题 [article id]：读全文直接用这个 id</text>
+  <circle class="badge" cx="47" cy="383" r="7"/>
+  <text class="bn" x="47" y="386">5</text>
+  <text class="h" x="60" y="386">摘要（缩进）</text>
+  <text class="s" x="60" y="401">源端有情绪时标题后多一段 (bullish, high impact)</text>
+  <circle class="badge" cx="367" cy="383" r="7"/>
+  <text class="bn" x="367" y="386">6</text>
+  <text class="h" x="380" y="386">链接</text>
+  <text class="s" x="380" y="401">原文地址，给读者核对</text>
+  <circle class="badge" cx="47" cy="421" r="7"/>
+  <text class="bn" x="47" y="424">7</text>
+  <text class="h" x="60" y="424">装不下时</text>
+  <text class="s" x="60" y="439">不是截断丢弃：说清显示了几篇、全集按引用取回</text>
+  <circle class="badge" cx="367" cy="421" r="7"/>
+  <text class="bn" x="367" y="424">8</text>
+  <text class="h" x="380" y="424">有下一页时</text>
+  <text class="s" x="380" y="439">下一步该怎么调写在文本里：游标 + 同样的过滤条件</text>
+</svg>

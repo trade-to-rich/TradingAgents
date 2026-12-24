@@ -1,0 +1,92 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="680" viewBox="0 0 680 590" role="img" aria-label="请求发出前：全量工具表变成声明并放进请求，模型只看得到声明，选完专家后子 agent 的工具表才被裁剪">
+  <title>请求发出前：工具表 → 声明 → 请求（主 agent 全量，子专家按声明裁剪）</title>
+  <desc>启动时装配主 agent 的全量可用工具表；每次请求前 specs() 只取 name、description、inputSchema 三个字段放进请求的 tools；模型凭这份声明选工具或派专家；模型看不到 run、output schema、render 等实现；子 agent 的工具表在委派时才按它的 md 装配。</desc>
+  <style>
+    :root {
+      --fg: #1f2328; --muted: #59636e;
+      --neutral-bg: #f6f8fa; --neutral-bd: #d0d7de;
+      --blue-bg: #ddf4ff; --blue-bd: #54aeff; --blue-fg: #0969da;
+      --orange-bg: #fff1e5; --orange-bd: #fb8f44; --orange-fg: #bc4c00;
+      --green-bg: #dafbe1; --green-bd: #4ac26b; --green-fg: #1a7f37;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --fg: #e6edf3; --muted: #9198a1;
+        --neutral-bg: #161b22; --neutral-bd: #30363d;
+        --blue-bg: #0c2d6b; --blue-bd: #388bfd; --blue-fg: #79c0ff;
+        --orange-bg: #3d1e00; --orange-bd: #f0883e; --orange-fg: #ffa657;
+        --green-bg: #04260f; --green-bd: #2ea043; --green-fg: #3fb950;
+      }
+    }
+    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; fill: var(--fg); }
+    .ttl { font-size: 14px; font-weight: 600; }
+    .h { font-size: 10.5px; font-weight: 600; }
+    .m { font-size: 9.5px; }
+    .s { font-size: 9px; fill: var(--muted); }
+    .c { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 9px; }
+    .bf { fill: var(--blue-fg); } .of { fill: var(--orange-fg); } .gf { fill: var(--green-fg); }
+    .arr { fill: none; stroke: var(--muted); stroke-width: 1.3; marker-end: url(#ah); }
+    .farr { fill: none; stroke: var(--orange-bd); stroke-width: 1; stroke-dasharray: 3 2; marker-end: url(#af); }
+  </style>
+  <defs>
+    <marker id="ah" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M2 1L8 5L2 9" fill="none" stroke="var(--muted)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></marker>
+    <marker id="af" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M2 1L8 5L2 9" fill="none" stroke="var(--orange-bd)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></marker>
+  </defs>
+
+  <text class="ttl" x="40" y="28">请求发出前：全量工具表 → 一份份声明 → 请求（主 agent 全量，子专家按声明裁剪）</text>
+
+  <!-- ① 装配 -->
+  <rect x="40" y="44" width="600" height="64" rx="8" fill="var(--neutral-bg)" stroke="var(--neutral-bd)" stroke-width="0.6"/>
+  <text class="h" x="54" y="64">① 装配 · 主 agent 本轮的 spec.tools（factory.ts:207 定数据名单，engine.ts:458 每轮补齐）</text>
+  <text class="c" x="54" y="81">数据 19（有源 5）· 计算 8 · 证据 1 · 轮级 4（run_agent / use_skill / update_plan / ask_user）· 记忆 3</text>
+  <text class="s" x="54" y="96">本 fork 只有长桥 + 宏观两个源，19 个数据工具只留 5 个可用；轮级工具有条件才给 → 拿到的是全部可用清单</text>
+
+  <path class="arr" d="M340 108 L340 128"/>
+
+  <!-- ② specs() -->
+  <rect x="40" y="130" width="600" height="60" rx="8" fill="var(--blue-bg)" stroke="var(--blue-bd)" stroke-width="0.6"/>
+  <text class="h bf" x="54" y="150">② 每次请求前 · specs(spec.tools)（registry.ts:94，loop.ts:485）</text>
+  <text class="c" x="54" y="167">Tool（进程里）  →  { name, description, inputSchema }  （只取 3 个字段，zod 转 JSON Schema）</text>
+  <text class="s" x="54" y="182">每步都重新生成并发送；最终步也不删，只把 toolChoice 设为 "none"（删了前缀变，prompt 缓存全失效）</text>
+
+  <path class="arr" d="M340 190 L340 206"/>
+
+  <!-- ③ 请求 -->
+  <rect x="40" y="208" width="600" height="72" rx="8" fill="var(--green-bg)" stroke="var(--green-bd)" stroke-width="0.6"/>
+  <text class="h gf" x="54" y="228">③ 请求体（loop.ts:483）</text>
+  <text class="c" x="54" y="246">{ system: 七段拼接文本, messages: [用户提问, …], tools: [ {name, description, inputSchema} × N ], … }</text>
+  <text class="s" x="54" y="263">模型选工具、填参数、决定自己答还是派专家，能依据的只有 tools 里的这份声明</text>
+
+  <path class="arr" d="M340 280 L190 300"/>
+  <path class="arr" d="M340 280 L490 300"/>
+
+  <!-- 看得到 -->
+  <rect x="40" y="302" width="292" height="106" rx="8" fill="var(--green-bg)" stroke="var(--green-bd)" stroke-width="0.6"/>
+  <text class="h gf" x="54" y="322">模型看得到 · 就是这份声明</text>
+  <text class="m" x="54" y="341">name / description（何时用、几条过滤、</text>
+  <text class="m" x="54" y="357">读全文换哪个工具、怎么翻页）</text>
+  <text class="m" x="54" y="373">inputSchema（类型、枚举、范围、默认值、说明）</text>
+  <text class="s" x="54" y="393">选工具、填参数、决定派谁，全靠这三样</text>
+
+  <!-- 看不到 -->
+  <rect x="348" y="302" width="292" height="106" rx="8" fill="var(--orange-bg)" stroke="var(--orange-bd)" stroke-width="0.6"/>
+  <text class="h of" x="362" y="322">模型看不到 · 留在进程里</text>
+  <text class="m" x="362" y="341">run() 源码与数据源；output schema</text>
+  <text class="m" x="362" y="357">render() 模板、provenance、.local 路径</text>
+  <text class="m" x="362" y="373">parallelSafe、kind（发不发编号）</text>
+  <text class="s" x="362" y="393">它不知道数据从哪来、怎么渲染、怎么校验</text>
+
+  <path class="arr" d="M190 408 L300 432"/>
+  <path class="arr" d="M490 408 L380 432"/>
+
+  <!-- ④ 模型输出 -->
+  <rect x="40" y="434" width="600" height="76" rx="8" fill="var(--neutral-bg)" stroke="var(--neutral-bd)" stroke-width="0.6"/>
+  <text class="h" x="54" y="454">④ 模型输出：两类决定（这一步最多 16 个调用）</text>
+  <text class="m" x="54" y="472">自己调工具（news / calc …） → 进入「一次调用的旅程」（下图）</text>
+  <text class="m" x="54" y="488">run_agent { agent: "quant", brief: … } → 委派时现场按 quant.md 装配子 agent</text>
+  <text class="s" x="54" y="503">子 agent 工具表 = 它声明的数据工具 + 核心（计算 + evidence）；没有 run_agent / use_skill / 记忆 → 只能一层</text>
+
+  <!-- 页脚 -->
+  <text class="s" x="40" y="540">同一个机制对子 agent 也一样，只是它拿到的 tools 更窄；它会出现，是因为模型在上一步选了它。</text>
+  <text class="s" x="40" y="558">注：专家清单本身不在 run_agent 的声明里，而是在 system 提示的 agentList()（一行 - name: description）。</text>
+</svg>

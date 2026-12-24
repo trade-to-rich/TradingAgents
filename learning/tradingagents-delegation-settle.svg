@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="680" viewBox="0 0 680 250" role="img" aria-label="settle 与 close 两条路径通过 unfinished 映射的 delete 仲裁，保证每个子 agent 恰好一个结局">
+  <title>每个子 agent 恰好结束一次：settle 与 close 抢同一把钥匙</title>
+  <desc>路径 A 是子 agent 自己结束后的 settle，路径 B 是轮末 close 最多等 10 秒后强制收尾；两者都通过 unfinished 映射删除自己的 run，只有第一次删除返回 true，删到的一方负责写记录和发终止事件。</desc>
+  <style>
+    :root {
+      --fg: #1f2328; --muted: #59636e;
+      --neutral-bg: #f6f8fa; --neutral-bd: #d0d7de;
+      --blue-bg: #ddf4ff; --blue-bd: #54aeff; --blue-fg: #0969da;
+      --orange-bg: #fff1e5; --orange-bd: #fb8f44; --orange-fg: #bc4c00;
+      --green-bg: #dafbe1; --green-bd: #4ac26b; --green-fg: #1a7f37;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --fg: #e6edf3; --muted: #9198a1;
+        --neutral-bg: #161b22; --neutral-bd: #30363d;
+        --blue-bg: #0c2d6b; --blue-bd: #388bfd; --blue-fg: #79c0ff;
+        --orange-bg: #3d1e00; --orange-bd: #f0883e; --orange-fg: #ffa657;
+        --green-bg: #04260f; --green-bd: #2ea043; --green-fg: #3fb950;
+      }
+    }
+    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; fill: var(--fg); }
+    .ttl { font-size: 14px; font-weight: 600; }
+    .h { font-size: 10.5px; font-weight: 600; }
+    .m { font-size: 9.5px; }
+    .s { font-size: 9px; fill: var(--muted); }
+    .c { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 9px; }
+    .bf { fill: var(--blue-fg); } .of { fill: var(--orange-fg); } .gf { fill: var(--green-fg); }
+    .arr { fill: none; stroke: var(--muted); stroke-width: 1.3; marker-end: url(#ah); }
+    .farr { fill: none; stroke: var(--orange-bd); stroke-width: 1; stroke-dasharray: 3 2; marker-end: url(#af); }
+    .chip { font-size: 10px; font-weight: 600; text-anchor: middle; }
+  </style>
+  <defs>
+    <marker id="ah" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M2 1L8 5L2 9" fill="none" stroke="var(--muted)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></marker>
+    <marker id="af" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M2 1L8 5L2 9" fill="none" stroke="var(--orange-bd)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></marker>
+  </defs>
+  <text class="ttl" x="40" y="28">每个子 agent 恰好结束一次：settle 与 close 抢同一把「钥匙」</text>
+  <rect x="40" y="48" width="250" height="74" rx="8" fill="var(--orange-bg)" stroke="var(--orange-bd)" stroke-width="0.6"/>
+  <text class="h of" x="52" y="66">A · 子 agent 自己结束</text>
+  <text class="m" x="52" y="82">runAgent 返回（完成 / 触顶 / 失败）</text>
+  <text class="c" x="52" y="98">settle(): unfinished.delete(run)</text>
+  <text class="s" x="52" y="113">false → 已被 close 收走，什么都不做</text>
+  <rect x="40" y="136" width="250" height="88" rx="8" fill="var(--neutral-bg)" stroke="var(--neutral-bd)" stroke-width="0.6"/>
+  <text class="h" x="52" y="154">B · 轮末 close(ms ≤ 10 s)</text>
+  <text class="m" x="52" y="170">Promise.race(全部 pending, 计时器)</text>
+  <text class="c" x="52" y="186">closed = true; for (run of unfinished)</text>
+  <text class="m" x="52" y="201">补一条 cancelled 记录 + agent.failed</text>
+  <text class="s" x="52" y="216">closed 之后到达的事件被 emit 直接丢弃</text>
+  <path class="arr" d="M290 85 L340 128"/>
+  <path class="arr" d="M290 180 L340 140"/>
+  <rect x="342" y="104" width="138" height="60" rx="8" fill="var(--blue-bg)" stroke="var(--blue-bd)" stroke-width="0.6"/>
+  <text class="h bf" x="354" y="122">unfinished</text>
+  <text class="c" x="354" y="138">Map&lt;run, agent&gt;</text>
+  <text class="s" x="354" y="154">delete 只有第一次为 true</text>
+  <path class="arr" d="M480 134 L500 134"/>
+  <rect x="502" y="92" width="138" height="84" rx="8" fill="var(--green-bg)" stroke="var(--green-bd)" stroke-width="0.6"/>
+  <text class="h gf" x="514" y="110">谁删到谁收尾</text>
+  <text class="m" x="514" y="126">1 条记录（runs[]）</text>
+  <text class="m" x="514" y="141">1 个终止事件</text>
+  <text class="s" x="514" y="157">不会两个结尾</text>
+  <text class="s" x="514" y="170">也不会一个都没有</text>
+</svg>

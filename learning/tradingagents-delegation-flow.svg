@@ -1,0 +1,88 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="680" viewBox="0 0 680 605" role="img" aria-label="一次委派的六步：主 agent 发 run_agent，运行时占名额并装配，子 agent 独立跑，settle 收报告并发编号，主 agent 引用报告，轮末 close 收尾">
+  <title>一次委派从发起到收尾（真实记录：会话 01a25362 第 4 轮）</title>
+  <desc>主 agent 第 0 步并行派出 macro 与 quant 两个子 agent；run_agent 先占名额、交接证据、装配子 agent 的提示与工具表；两个子 agent 各自运行并产出证据；settle 收报告、发编号 e206 与 e212；主 agent 继续取数后引用报告写答案；轮末 close 最多等 10 秒。</desc>
+  <style>
+    :root {
+      --fg: #1f2328; --muted: #59636e;
+      --neutral-bg: #f6f8fa; --neutral-bd: #d0d7de;
+      --blue-bg: #ddf4ff; --blue-bd: #54aeff; --blue-fg: #0969da;
+      --orange-bg: #fff1e5; --orange-bd: #fb8f44; --orange-fg: #bc4c00;
+      --green-bg: #dafbe1; --green-bd: #4ac26b; --green-fg: #1a7f37;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --fg: #e6edf3; --muted: #9198a1;
+        --neutral-bg: #161b22; --neutral-bd: #30363d;
+        --blue-bg: #0c2d6b; --blue-bd: #388bfd; --blue-fg: #79c0ff;
+        --orange-bg: #3d1e00; --orange-bd: #f0883e; --orange-fg: #ffa657;
+        --green-bg: #04260f; --green-bd: #2ea043; --green-fg: #3fb950;
+      }
+    }
+    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; fill: var(--fg); }
+    .ttl { font-size: 14px; font-weight: 600; }
+    .h { font-size: 10.5px; font-weight: 600; }
+    .m { font-size: 9.5px; }
+    .s { font-size: 9px; fill: var(--muted); }
+    .c { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 9px; }
+    .bf { fill: var(--blue-fg); } .of { fill: var(--orange-fg); } .gf { fill: var(--green-fg); }
+    .arr { fill: none; stroke: var(--muted); stroke-width: 1.3; marker-end: url(#ah); }
+    .farr { fill: none; stroke: var(--orange-bd); stroke-width: 1; stroke-dasharray: 3 2; marker-end: url(#af); }
+    .chip { font-size: 10px; font-weight: 600; text-anchor: middle; }
+  </style>
+  <defs>
+    <marker id="ah" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M2 1L8 5L2 9" fill="none" stroke="var(--muted)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></marker>
+    <marker id="af" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M2 1L8 5L2 9" fill="none" stroke="var(--orange-bd)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></marker>
+  </defs>
+  <text class="ttl" x="40" y="28">一次委派从发起到收尾（真实记录：会话 01a25362 第 4 轮「QQQ 走势与关键时间点」）</text>
+  <rect x="40" y="44" width="86" height="71" rx="8" fill="var(--green-bg)" stroke="var(--green-bd)" stroke-width="0.6"/>
+  <text class="chip gf" x="83" y="82.5">主 agent</text>
+  <rect x="136" y="44" width="504" height="71" rx="8" fill="var(--green-bg)" stroke="var(--green-bd)" stroke-width="0.6"/>
+  <text class="h gf" x="150" y="63">① 第 0 步：模型一次发出 2 个 run_agent</text>
+  <text class="c" x="150" y="78">run_agent { agent: "macro", title: "…宏观日历", brief: "今天是 2026-12-08。请只做一件事…" }</text>
+  <text class="c" x="150" y="93">run_agent { agent: "quant", title: "权重股财报日…", brief: "…只做两件事，尽量少取数据…" }</text>
+  <text class="s" x="150" y="108">两个调用都是 parallelSafe → 同组并发；title 只给界面看，子 agent 读不到，它只知道 brief</text>
+  <path class="arr" d="M388 115 L388 139"/>
+  <text class="s" x="396" y="131">execute()：白名单 → 校验参数 → 进入 run_agent.run()</text>
+  <rect x="40" y="141" width="86" height="86" rx="8" fill="var(--blue-bg)" stroke="var(--blue-bd)" stroke-width="0.6"/>
+  <text class="chip bf" x="83" y="187">run_agent</text>
+  <rect x="136" y="141" width="504" height="86" rx="8" fill="var(--blue-bg)" stroke="var(--blue-bd)" stroke-width="0.6"/>
+  <text class="h bf" x="150" y="160">② 派出前：占名额、交接、装配、登记（delegation.ts:248-294）</text>
+  <text class="m" x="150" y="175">占名额：started++ 发生在任何 await 之前——同一步并发派多个，也不会冲破 subagentsPerQuestion</text>
+  <text class="m" x="150" y="190">交接：evidence 里点名的 eN（≤8 条），按原工具的排版贴到 brief 后面（这次没传）</text>
+  <text class="m" x="150" y="205">装配：子 agent 的 spec（角色提示 + 公共段 + 日期）+ 一张新 ToolRegistry（声明的数据工具 + core 9）</text>
+  <text class="m" x="150" y="220">登记：run id t4.macro.1 / t4.quant.2，unfinished.set(run)，发 agent.started</text>
+  <path class="arr" d="M388 227 L388 251"/>
+  <text class="s" x="396" y="243">runAgent(child, brief)：和主 agent 同一份循环，spec 不同</text>
+  <rect x="40" y="253" width="86" height="86" rx="8" fill="var(--orange-bg)" stroke="var(--orange-bd)" stroke-width="0.6"/>
+  <text class="chip of" x="83" y="299">子 agent</text>
+  <rect x="136" y="253" width="504" height="86" rx="8" fill="var(--orange-bg)" stroke="var(--orange-bd)" stroke-width="0.6"/>
+  <text class="h of" x="150" y="272">③ 各跑各的：独立上下文、自己的工具、自己的步数</text>
+  <text class="m" x="150" y="287">macro：7 步，21 条证据 e157…e205（news 14、article 5、macro_series 1、quote 1）</text>
+  <text class="m" x="150" y="302">quant：10 步，33 条证据 e165…e211（news 23、price_history 5、calc 5）</text>
+  <text class="m" x="150" y="317">同时在跑：编号交错（同一轮共用一个编号计数），数据请求共用本轮 6 个并发名额</text>
+  <text class="s" x="150" y="332">表里没有 run_agent / use_skill / 记忆工具 → 不能再派人、不能读 skill、不能写笔记</text>
+  <path class="arr" d="M388 339 L388 363"/>
+  <text class="s" x="396" y="355">它最后写的那段正文 = 报告</text>
+  <rect x="40" y="365" width="86" height="71" rx="8" fill="var(--blue-bg)" stroke="var(--blue-bd)" stroke-width="0.6"/>
+  <text class="chip bf" x="83" y="403.5">run_agent</text>
+  <rect x="136" y="365" width="504" height="71" rx="8" fill="var(--blue-bg)" stroke="var(--blue-bd)" stroke-width="0.6"/>
+  <text class="h bf" x="150" y="384">④ 收报告：settle() 保证每个 run 恰好结束一次</text>
+  <text class="m" x="150" y="399">unfinished.delete(run) 返回 true 才发 agent.completed（和轮末 close 抢，谁删到谁收尾）</text>
+  <text class="m" x="150" y="414">说「完成」却一个字没写 → 改判 failed（no_report）；failed / cancelled → 抛错，主 agent 读到原因</text>
+  <text class="s" x="150" y="429">子 agent 的全部消息存进本轮记录的 runs[]，不进主 agent 的上下文</text>
+  <path class="arr" d="M388 436 L388 460"/>
+  <text class="s" x="396" y="452">报告 → publish：e206（macro）、e212（quant），整份不截断</text>
+  <rect x="40" y="462" width="86" height="71" rx="8" fill="var(--green-bg)" stroke="var(--green-bd)" stroke-width="0.6"/>
+  <text class="chip gf" x="83" y="500.5">主 agent</text>
+  <rect x="136" y="462" width="504" height="71" rx="8" fill="var(--green-bg)" stroke="var(--green-bd)" stroke-width="0.6"/>
+  <text class="h gf" x="150" y="481">⑤ 两份报告都回来，第 0 步才结束；主 agent 接着干</text>
+  <text class="m" x="150" y="496">第 1–3 步：自己补 price_history、news、calc、indicators</text>
+  <text class="m" x="150" y="511">第 4 步写答案：引用 [e206]、[e212]，也可以转引报告里写到的 eN</text>
+  <text class="s" x="150" y="526">若要再派：run_agent { …, evidence: ["e212"] } 把 quant 的报告整份交给下一个专家，免得重查</text>
+  <path class="arr" d="M388 533 L388 557"/>
+  <text class="s" x="396" y="549">轮末</text>
+  <rect x="40" y="559" width="86" height="30" rx="8" fill="var(--neutral-bg)" stroke="var(--neutral-bd)" stroke-width="0.6"/>
+  <text class="chip " x="83" y="577">run_agent</text>
+  <rect x="136" y="559" width="504" height="30" rx="8" fill="var(--neutral-bg)" stroke="var(--neutral-bd)" stroke-width="0.6"/>
+  <text class="h " x="150" y="578">⑥ close(≤10 s)：等还没结束的子 agent；到点按 cancelled 收尾，之后迟到的事件一律丢弃</text>
+</svg>

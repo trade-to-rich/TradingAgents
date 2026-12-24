@@ -1,0 +1,139 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" viewBox="0 0 760 524" role="img" aria-label="多租户 Agent 系统架构：左侧为一条请求主链路（渠道→网关→Runtime→工具/模型网关→存储），右侧为贯穿全链路的五个横切面：隔离、权限、成本、失败恢复、可观测与评测">
+  <title>多租户 Agent 系统：一条请求线 + 五道横切面</title>
+  <desc>左侧主链路：渠道→身份 ctx→接入网关→Agent Runtime→工具/集成层与模型网关→存储层（按租户分区）。右侧五张卡片为横切面：隔离、权限、成本、失败恢复、可观测与评测。底部为 30 分钟白板节奏。</desc>
+  <style>
+    :root {
+      --fg: #1f2328; --muted: #59636e;
+      --neutral-bg: #f6f8fa; --neutral-bd: #d0d7de;
+      --blue-bg: #ddf4ff; --blue-bd: #54aeff; --blue-fg: #0969da;
+      --orange-bg: #fff1e5; --orange-bd: #fb8f44; --orange-fg: #bc4c00;
+      --green-bg: #dafbe1; --green-bd: #4ac26b; --green-fg: #1a7f37;
+      --purple-bg: #fbefff; --purple-bd: #c297ff; --purple-fg: #8250df;
+      --red-bg: #ffebe9; --red-bd: #ff8182; --red-fg: #cf222e;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --fg: #e6edf3; --muted: #9198a1;
+        --neutral-bg: #161b22; --neutral-bd: #30363d;
+        --blue-bg: #0c2d6b; --blue-bd: #388bfd; --blue-fg: #79c0ff;
+        --orange-bg: #3d1e00; --orange-bd: #f0883e; --orange-fg: #ffa657;
+        --green-bg: #04260f; --green-bd: #2ea043; --green-fg: #3fb950;
+        --purple-bg: #2c193f; --purple-bd: #a371f7; --purple-fg: #d2a8ff;
+        --red-bg: #3d1014; --red-bd: #f85149; --red-fg: #ff7b72;
+      }
+    }
+    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; fill: var(--fg); }
+    .ttl { font-size: 14px; font-weight: 600; }
+    .h { font-size: 10.5px; font-weight: 600; }
+    .m { font-size: 9.5px; }
+    .s { font-size: 9px; fill: var(--muted); }
+    .bf { fill: var(--blue-fg); } .of { fill: var(--orange-fg); } .gf { fill: var(--green-fg); }
+    .pf { fill: var(--purple-fg); } .rf { fill: var(--red-fg); }
+    .arr { fill: none; stroke: var(--muted); stroke-width: 1.3; marker-end: url(#ah); }
+    .dash { fill: none; stroke: var(--muted); stroke-width: 1; stroke-dasharray: 3 3; opacity: 0.55; }
+  </style>
+  <defs>
+    <marker id="ah" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M2 1L8 5L2 9" fill="none" stroke="var(--muted)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></marker>
+  </defs>
+
+  <text class="ttl" x="40" y="26">多租户 Agent 系统：一条请求线 + 五道横切面</text>
+
+  <!-- ===== 左侧：请求主链路 ===== -->
+  <!-- 渠道 -->
+  <rect x="40" y="44" width="392" height="36" rx="8" fill="var(--neutral-bg)" stroke="var(--neutral-bd)" stroke-width="0.6"/>
+  <text class="h" x="52" y="60">渠道 · 客户端（Web / API / 企微 / 定时任务）</text>
+  <text class="s" x="52" y="73">入口先把「人」认出来，再把「租户」定下来</text>
+
+  <path class="arr" d="M236 80 L236 96"/>
+  <text class="s" x="246" y="92">① 身份：SSO / JWT → ctx{tenant_id, user, roles}</text>
+
+  <!-- 接入网关 -->
+  <rect x="40" y="98" width="392" height="42" rx="8" fill="var(--orange-bg)" stroke="var(--orange-bd)" stroke-width="0.6"/>
+  <text class="h of" x="52" y="115">接入网关：鉴权 · 租户识别 · 限流 / 配额 · 审计打点</text>
+  <text class="s" x="52" y="130">tenant_id 由网关注入、往下透传；模型参数里的 tenant_id 一律不信</text>
+
+  <path class="arr" d="M236 140 L236 156"/>
+  <text class="s" x="246" y="152">② ctx 带预算往下传</text>
+
+  <!-- Runtime -->
+  <rect x="40" y="158" width="392" height="86" rx="8" fill="var(--blue-bg)" stroke="var(--blue-bd)" stroke-width="0.6"/>
+  <text class="h bf" x="52" y="176">Agent Runtime（无状态，可水平扩）　③ 主循环</text>
+  <text class="m" x="52" y="194">会话装载 → 提示词组装 → 模型调用 → 工具调度 → 证据落盘 → 收尾</text>
+  <text class="m" x="52" y="211">每轮限额：步数 / token ｜ 轮级检查点 ｜ 幂等键 ｜ 重试 ｜ 降级</text>
+  <text class="s" x="52" y="230">状态不落在进程里：会话、日志、证据全进存储层，实例挂了换一个接着跑</text>
+
+  <path class="arr" d="M136 244 L136 272"/>
+  <text class="s" x="146" y="262">④ 工具白名单 + 执行校验</text>
+  <path class="arr" d="M336 244 L336 272"/>
+  <text class="s" x="346" y="262">⑤ 模型调用</text>
+
+  <!-- 工具 / 集成层 -->
+  <rect x="40" y="276" width="188" height="58" rx="8" fill="var(--green-bg)" stroke="var(--green-bd)" stroke-width="0.6"/>
+  <text class="h gf" x="52" y="293">工具 / 集成层</text>
+  <text class="s" x="52" y="309">数据源连接器 · 沙箱 · 审批</text>
+  <text class="s" x="52" y="323">allowed.has 执行层再校验</text>
+
+  <!-- 模型网关 -->
+  <rect x="244" y="276" width="188" height="58" rx="8" fill="var(--orange-bg)" stroke="var(--orange-bd)" stroke-width="0.6"/>
+  <text class="h of" x="256" y="293">模型网关</text>
+  <text class="s" x="256" y="309">路由 · 模型分级 · 用量计量</text>
+  <text class="s" x="256" y="323">缓存（key 带 tenant_id）</text>
+
+  <path class="arr" d="M136 334 L136 354"/>
+  <path class="arr" d="M336 334 L336 354"/>
+  <text class="s" x="146" y="348">⑥ 读写强制带 tenant_id 条件</text>
+
+  <!-- 存储层 -->
+  <rect x="40" y="358" width="392" height="88" rx="8" fill="var(--neutral-bg)" stroke="var(--neutral-bd)" stroke-width="0.8" stroke-dasharray="4 2"/>
+  <text class="h" x="52" y="376">存储层：按租户分区 / 独立 schema / 独立 collection</text>
+  <text class="m" x="52" y="394">会话 · 日志 · 记忆 · 证据 · 索引 · 配置 · 账本 · 审计</text>
+  <text class="s" x="52" y="411">大客户可独立部署（池化 ↔ 独立实例）；缓存、队列、证据目录也要带租户前缀</text>
+  <text class="s" x="52" y="427">删除与权限回收要能同步到索引；对账任务按 chunk_id / req_id 兜底一致性</text>
+
+  <!-- 租户边界竖线 -->
+  <path class="dash" d="M446 46 L446 446"/>
+  <text class="s" x="457" y="150" transform="rotate(90 457 150)">tenant_id 贯穿全链路</text>
+
+  <!-- ===== 右侧：横切面 ===== -->
+  <text class="h" x="472" y="48">横切面（贯穿每一层，也是追问问到的落点）</text>
+
+  <!-- 隔离 -->
+  <rect x="472" y="58" width="256" height="70" rx="8" fill="var(--blue-bg)" stroke="var(--blue-bd)" stroke-width="0.6"/>
+  <rect x="472" y="58" width="4" height="70" rx="2" fill="var(--blue-bd)"/>
+  <text class="h bf" x="486" y="77">隔离 · 租户边界</text>
+  <text class="s" x="486" y="95">tenant_id 网关注入，全链路透传</text>
+  <text class="s" x="486" y="111">缓存 key 带租户；向量库强制 pre-filter</text>
+
+  <!-- 权限 -->
+  <rect x="472" y="137" width="256" height="70" rx="8" fill="var(--red-bg)" stroke="var(--red-bd)" stroke-width="0.6"/>
+  <rect x="472" y="137" width="4" height="70" rx="2" fill="var(--red-bd)"/>
+  <text class="h rf" x="486" y="156">权限 · 可见 ≠ 可用</text>
+  <text class="s" x="486" y="174">角色 → 工具白名单 → 执行层再校验</text>
+  <text class="s" x="486" y="190">写操作审批 + 幂等键；注入内容不触发写工具</text>
+
+  <!-- 成本 -->
+  <rect x="472" y="216" width="256" height="70" rx="8" fill="var(--orange-bg)" stroke="var(--orange-bd)" stroke-width="0.6"/>
+  <rect x="472" y="216" width="4" height="70" rx="2" fill="var(--orange-bd)"/>
+  <text class="h of" x="486" y="235">成本 · 用量 × 单价 × 缓存</text>
+  <text class="s" x="486" y="253">网关配额 + 每租户 token 账本 + 告警</text>
+  <text class="s" x="486" y="269">模型分级 · 前缀缓存 · 步数上限 · 超额降级</text>
+
+  <!-- 失败恢复 -->
+  <rect x="472" y="295" width="256" height="70" rx="8" fill="var(--green-bg)" stroke="var(--green-bd)" stroke-width="0.6"/>
+  <rect x="472" y="295" width="4" height="70" rx="2" fill="var(--green-bd)"/>
+  <text class="h gf" x="486" y="314">失败恢复 · 轮为事务</text>
+  <text class="s" x="486" y="332">轮级检查点 + 工具幂等键，不重复扣款</text>
+  <text class="s" x="486" y="348">队列重试 + 死信 · 降级回复 / 人工接管</text>
+
+  <!-- 可观测与评测 -->
+  <rect x="472" y="374" width="256" height="70" rx="8" fill="var(--purple-bg)" stroke="var(--purple-bd)" stroke-width="0.6"/>
+  <rect x="472" y="374" width="4" height="70" rx="2" fill="var(--purple-bd)"/>
+  <text class="h pf" x="486" y="393">可观测与评测</text>
+  <text class="s" x="486" y="411">trace{req_id, tenant_id} 串起每步与每次工具</text>
+  <text class="s" x="486" y="427">回归集 + 评测门禁；租户数据不串评测</text>
+
+  <!-- ===== 底部：白板节奏 ===== -->
+  <text class="h" x="40" y="478">30 分钟节奏</text>
+  <text class="s" x="40" y="495">5 分钟对齐约束（多少租户 · 单租户 QPS · 失败代价）→ 15 分钟画主链路与存储分区 → 10 分钟补横切与异常路径（虚线）</text>
+  <text class="s" x="40" y="512">判据：10 个追问每一个都能在图上指到一个框，而不是靠嘴补。</text>
+</svg>

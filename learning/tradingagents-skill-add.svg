@@ -1,0 +1,109 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="680" viewBox="0 0 680 783" role="img" aria-label="新增一个 skill 的七步：写文件、重启、解析校验、三层叠加、确认、每轮装配、模型按需载入">
+  <title>新增一个 skill：从写文件到被模型用上</title>
+  <desc>用户写 SKILL.md 并重启；启动时 loadCatalog 解析校验并三层叠加得到 catalog.skills；用户用 /skills 确认；每轮 skillList 把名字和描述拼进系统提示、use_skill 的 enum 加上该名字；模型读描述后调用 use_skill 取回正文。</desc>
+  <style>
+    :root {
+      --fg: #1f2328; --muted: #59636e;
+      --neutral-bg: #f6f8fa; --neutral-bd: #d0d7de;
+      --blue-bg: #ddf4ff; --blue-bd: #54aeff; --blue-fg: #0969da;
+      --orange-bg: #fff1e5; --orange-bd: #fb8f44; --orange-fg: #bc4c00;
+      --green-bg: #dafbe1; --green-bd: #4ac26b; --green-fg: #1a7f37;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --fg: #e6edf3; --muted: #9198a1;
+        --neutral-bg: #161b22; --neutral-bd: #30363d;
+        --blue-bg: #0c2d6b; --blue-bd: #388bfd; --blue-fg: #79c0ff;
+        --orange-bg: #3d1e00; --orange-bd: #f0883e; --orange-fg: #ffa657;
+        --green-bg: #04260f; --green-bd: #2ea043; --green-fg: #3fb950;
+      }
+    }
+    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; fill: var(--fg); }
+    .ttl { font-size: 14px; font-weight: 600; }
+    .h { font-size: 10.5px; font-weight: 600; }
+    .m { font-size: 9.5px; }
+    .s { font-size: 9px; fill: var(--muted); }
+    .c { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 9px; }
+    .bf { fill: var(--blue-fg); } .of { fill: var(--orange-fg); } .gf { fill: var(--green-fg); }
+    .arr { fill: none; stroke: var(--muted); stroke-width: 1.3; marker-end: url(#ah); }
+    .farr { fill: none; stroke: var(--orange-bd); stroke-width: 1; stroke-dasharray: 3 2; marker-end: url(#af); }
+    .chip { font-size: 10px; font-weight: 600; text-anchor: middle; }
+  </style>
+  <defs>
+    <marker id="ah" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M2 1L8 5L2 9" fill="none" stroke="var(--muted)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></marker>
+    <marker id="af" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M2 1L8 5L2 9" fill="none" stroke="var(--orange-bd)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></marker>
+  </defs>
+  <text class="ttl" x="40" y="28">新增一个 skill：从写文件到被模型用上（例：earnings-check）</text>
+  <rect x="40" y="44" width="86" height="102" rx="8" fill="var(--neutral-bg)" stroke="var(--neutral-bd)" stroke-width="0.6"/>
+  <text class="chip " x="83" y="98.5">你</text>
+  <rect x="136" y="44" width="504" height="102" rx="8" fill="var(--neutral-bg)" stroke="var(--neutral-bd)" stroke-width="0.6"/>
+  <text class="h " x="150" y="63">① 写文件：一个目录 = 一个 skill</text>
+  <text class="c" x="150" y="78">~/.tauric/tradingagents/skills/earnings-check/SKILL.md</text>
+  <text class="m" x="150" y="93">目录名就是技能名：小写字母、数字、单连字符，不超过 64 字</text>
+  <text class="m" x="150" y="108">frontmatter 必须有 description（≤1024 字），末尾写清 “Use it when …”</text>
+  <text class="m" x="150" y="123">正文是写给模型的方法；长细节放 references/ 或 assets/ 下的文本文件</text>
+  <text class="s" x="150" y="138">name 可省（省了用目录名）；scripts/ 不会被执行，这里没有 shell</text>
+  <path class="arr" d="M388 146 L388 170"/>
+  <text class="s" x="396" y="162">写完不会自动生效：运行中的进程不会重新扫盘</text>
+  <rect x="40" y="172" width="86" height="72" rx="8" fill="var(--neutral-bg)" stroke="var(--neutral-bd)" stroke-width="0.6"/>
+  <text class="chip " x="83" y="211.5">你</text>
+  <rect x="136" y="172" width="504" height="72" rx="8" fill="var(--neutral-bg)" stroke="var(--neutral-bd)" stroke-width="0.6"/>
+  <text class="h " x="150" y="191">② 重启 tradingagents</text>
+  <text class="m" x="150" y="206">loadCatalog() 只在进程启动时扫一次（main.tsx:113），之后整个进程共用这一份</text>
+  <text class="m" x="150" y="221">内置 skill 多一步：改 specs/skills/&lt;name&gt;/SKILL.md → npm run build:agents</text>
+  <text class="s" x="150" y="236">build:agents 用 strict 校验，有偏差就失败；附件一并编进 builtin.generated.ts</text>
+  <path class="arr" d="M388 244 L388 268"/>
+  <text class="s" x="396" y="260">每个 SKILL.md → parseSkill(strict: false)</text>
+  <rect x="40" y="270" width="86" height="87" rx="8" fill="var(--blue-bg)" stroke="var(--blue-bd)" stroke-width="0.6"/>
+  <text class="chip bf" x="83" y="317">启动</text>
+  <rect x="136" y="270" width="504" height="87" rx="8" fill="var(--blue-bg)" stroke="var(--blue-bd)" stroke-width="0.6"/>
+  <text class="h bf" x="150" y="289">③ 解析校验：用户 skill 从宽，只有少数情况会被拒</text>
+  <text class="m" x="150" y="304">拒（跳过 + 提示原因）：frontmatter 读不出 / 缺 description / SKILL.md 读不了</text>
+  <text class="m" x="150" y="319">警告但照样加载：name 不合规或与目录名不同、description 超长、非标准字段</text>
+  <text class="m" x="150" y="334">listSkillFiles()：列出 references/、assets/ 下的文本文件（≤256 KB）作附件清单</text>
+  <text class="s" x="150" y="349">没有 SKILL.md 的目录当作别的客户端的数据，静默略过</text>
+  <path class="arr" d="M388 357 L388 381"/>
+  <text class="s" x="396" y="373">layered()：三层合并</text>
+  <rect x="40" y="383" width="86" height="72" rx="8" fill="var(--blue-bg)" stroke="var(--blue-bd)" stroke-width="0.6"/>
+  <text class="chip bf" x="83" y="422.5">启动</text>
+  <rect x="136" y="383" width="504" height="72" rx="8" fill="var(--blue-bg)" stroke="var(--blue-bd)" stroke-width="0.6"/>
+  <text class="h bf" x="150" y="402">④ 三层叠加：内置 &lt; ~/.agents/skills &lt; ~/.tauric/tradingagents/skills</text>
+  <text class="m" x="150" y="417">同名：高层覆盖低层，并在启动提示里说一句（否则“没生效”和“被覆盖”分不清）</text>
+  <text class="m" x="150" y="432">同层重名：后者跳过；offeredSkills()：没有内置专家时不提供内置 skill</text>
+  <text class="m" x="150" y="447">结果：catalog.skills（名字 + description + 正文 + 附件清单），留在内存里</text>
+  <path class="arr" d="M388 455 L388 479"/>
+  <text class="s" x="396" y="471">启动完成，进入会话</text>
+  <rect x="40" y="481" width="86" height="42" rx="8" fill="var(--neutral-bg)" stroke="var(--neutral-bd)" stroke-width="0.6"/>
+  <text class="chip " x="83" y="505.5">你</text>
+  <rect x="136" y="481" width="504" height="42" rx="8" fill="var(--neutral-bg)" stroke="var(--neutral-bd)" stroke-width="0.6"/>
+  <text class="h " x="150" y="500">⑤ 确认收下：/skills 看清单，/skills earnings-check 看描述与来源</text>
+  <text class="m" x="150" y="515">清单按“内置 / 用户（按来源目录）”分组；跳过原因、警告、覆盖说明在启动提示里</text>
+  <path class="arr" d="M388 523 L388 547"/>
+  <text class="s" x="396" y="539">每次提问：新建 TurnRuntime，拼主 agent 的 system</text>
+  <rect x="40" y="549" width="86" height="87" rx="8" fill="var(--orange-bg)" stroke="var(--orange-bd)" stroke-width="0.6"/>
+  <text class="chip of" x="83" y="596">每轮</text>
+  <rect x="136" y="549" width="504" height="87" rx="8" fill="var(--orange-bg)" stroke="var(--orange-bd)" stroke-width="0.6"/>
+  <text class="h of" x="150" y="568">⑥ 每轮装配：清单进 system，名字进 use_skill 的 enum</text>
+  <text class="c" x="150" y="583">- earnings-check: Check one quarter's report against … Use it when …</text>
+  <text class="m" x="150" y="598">skillList() 只拼“名字 + description”一行（engine.ts:446），正文此时不进上下文</text>
+  <text class="m" x="150" y="613">use_skill 的 name 是 z.enum(全部 skill 名)：清单外的名字过不了参数校验</text>
+  <text class="s" x="150" y="628">只给主 agent；子 agent 要用，得写进 agent.md 的 skills:，启动时直接拼进它的提示</text>
+  <path class="arr" d="M388 636 L388 660"/>
+  <text class="s" x="396" y="652">用户问：“英伟达这个季度财报算好还是差？”</text>
+  <rect x="40" y="662" width="86" height="87" rx="8" fill="var(--green-bg)" stroke="var(--green-bd)" stroke-width="0.6"/>
+  <text class="chip gf" x="83" y="709">模型</text>
+  <rect x="136" y="662" width="504" height="87" rx="8" fill="var(--green-bg)" stroke="var(--green-bd)" stroke-width="0.6"/>
+  <text class="h gf" x="150" y="681">⑦ 模型读 description，自己决定要不要载</text>
+  <text class="c" x="150" y="696">use_skill { "name": "earnings-check" }</text>
+  <text class="m" x="150" y="711">返回 &lt;skill_content&gt; 正文 + Files 清单；超过 10000 字分片，带 from 续读</text>
+  <text class="m" x="150" y="726">要附件再调 use_skill { name, file: "references/…" }；同一轮重复载只回“已加载”</text>
+  <text class="s" x="150" y="741">载入的是方法文字，不是新工具：接下来仍用 statements、calc 等原有工具照着做</text>
+  <rect x="40" y="758" width="12" height="12" rx="3" fill="var(--neutral-bg)" stroke="var(--neutral-bd)" stroke-width="0.6"/>
+  <text class="s" x="57" y="768">你：手动做的事</text>
+  <rect x="190" y="758" width="12" height="12" rx="3" fill="var(--blue-bg)" stroke="var(--blue-bd)" stroke-width="0.6"/>
+  <text class="s" x="207" y="768">启动：loadCatalog 一次</text>
+  <rect x="340" y="758" width="12" height="12" rx="3" fill="var(--orange-bg)" stroke="var(--orange-bd)" stroke-width="0.6"/>
+  <text class="s" x="357" y="768">每轮：TurnRuntime</text>
+  <rect x="490" y="758" width="12" height="12" rx="3" fill="var(--green-bg)" stroke="var(--green-bd)" stroke-width="0.6"/>
+  <text class="s" x="507" y="768">模型：自己判断</text>
+</svg>
