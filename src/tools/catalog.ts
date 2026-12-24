@@ -7,6 +7,7 @@ import { calcTool } from "./calc.js";
 import { estimatesTool, ownershipTool, profileTool } from "./company.js";
 import { corporateActionsTool } from "./corporate-actions.js";
 import { correlationTool } from "./correlation.js";
+import { recallEpisodesTool } from "./episodes.js";
 import { filingSectionTool, filingsTool } from "./filings.js";
 import { indicatorsTool } from "./indicators.js";
 import { findInstrumentTool } from "./instruments.js";
@@ -97,5 +98,6 @@ export function computeTools(): Tool[] {
     optimizePortfolioTool(),
     indicatorsTool(),
     dcfTool(),
+    recallEpisodesTool(),
   ];
 }
