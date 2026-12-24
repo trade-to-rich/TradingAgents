@@ -30,7 +30,7 @@ class ExpressionError extends Error {}
 /** The names series were given under, for messages about them. */
 const named = new WeakMap<readonly (number | null)[], string>();
 
-const FUNCTIONS: Record<string, (args: Value[]) => number> = {
+const FUNCTIONS: Record<string, (args: Value[]) => Value> = {
   abs: one(Math.abs),
   sqrt: one(Math.sqrt),
   ln: one(Math.log),
@@ -42,10 +42,29 @@ const FUNCTIONS: Record<string, (args: Value[]) => number> = {
     return Math.round(x * scale) / scale;
   },
   pct_change: (args) => {
+    // 两种写法：pct_change(from, to) 给一个百分数；pct_change(series) 给整条序列的逐期变化。
+    // 后者是模型很自然地会写的（pandas 习惯），也是算波动率等指标的常用前置。
+    const only = args[0];
+    if (args.length === 1 && only !== undefined && typeof only !== "number") {
+      const out: (number | null)[] = [];
+      for (let i = 1; i < only.length; i++) {
+        const from = only[i - 1];
+        const to = only[i];
+        out.push(
+          from === null || to === null || from === undefined || to === undefined || from === 0
+            ? null
+            : (to / from - 1) * 100,
+        );
+      }
+      if (!out.length) throw new ExpressionError("pct_change needs a series of at least 2 values");
+      return out;
+    }
     const [from, to] = scalars("pct_change", args, 2, 2) as [number, number];
     if (from === 0) throw new ExpressionError("pct_change: division by zero (the first value is 0)");
     return (to / from - 1) * 100;
   },
+  argmax: (args) => indexOfExtreme("argmax", args, 1),
+  argmin: (args) => indexOfExtreme("argmin", args, -1),
   min: (args) => Math.min(...flat("min", args)),
   max: (args) => Math.max(...flat("max", args)),
   sum: (args) => flat("sum", args).reduce((a, b) => a + b, 0),
@@ -233,7 +252,9 @@ class Parser {
             `there is no function named ${token.value}; there are ${Object.keys(FUNCTIONS).join(", ")}`,
           );
         }
-        return finite(fn(args));
+        const result = fn(args);
+        // 多数函数给一个数，少数（如 pct_change(series)）给一条序列。
+        return typeof result === "number" ? finite(result) : result;
       }
       const value = this.values[token.value];
       if (value === undefined) {
@@ -353,6 +374,24 @@ function series(name: string, args: Value[]): readonly number[] {
   const present = typeof only === "object" ? only.filter((x): x is number => x !== null) : [];
   if (args.length !== 1 || !present.length) throw new ExpressionError(`${name} takes one series with values`);
   return present;
+}
+
+/** argmax / argmin：一条序列里最大（sign=1）或最小（sign=-1）值所在的下标，跳过缺失值。 */
+function indexOfExtreme(name: string, args: Value[], sign: 1 | -1): number {
+  const [only] = args;
+  if (args.length !== 1 || only === undefined || typeof only === "number")
+    throw new ExpressionError(`${name} takes one series, such as ${name}(closes)`);
+  let at = -1;
+  let best = 0;
+  only.forEach((x, i) => {
+    if (x === null) return;
+    if (at < 0 || (sign > 0 ? x > best : x < best)) {
+      at = i;
+      best = x;
+    }
+  });
+  if (at < 0) throw new ExpressionError(`${name} needs a series with values`);
+  return at;
 }
 
 /** The sample variance: squared deviations from the mean over n - 1; exactly 0 when every value is the same. */

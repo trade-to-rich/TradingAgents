@@ -58,6 +58,11 @@ export type CallOutcome = {
   preview?: Preview;
 };
 
+/** 工具自己声明的「参数写错了该怎么改」提示，附在校验失败的消息后面。 */
+function hintSuffix(tool: Pick<Tool, "inputHint">): string {
+  return tool.inputHint ? ` ${tool.inputHint}` : "";
+}
+
 export class ToolRegistry {
   private readonly tools = new Map<string, Tool>();
 
@@ -173,7 +178,10 @@ export class ToolRegistry {
         ? resolveReferences(args, context.evidence, context.evidence)
         : { ok: false as const, error: "references to earlier results are not available here" };
       if (!resolved.ok) {
-        return fail(`The arguments do not fit ${call.name}: ${resolved.error}`, "invalid_arguments");
+        return fail(
+          `The arguments do not fit ${call.name}: ${resolved.error}${hintSuffix(tool)}`,
+          "invalid_arguments",
+        );
       }
       args = resolved.value;
       inputs = resolved.inputs;
@@ -182,7 +190,7 @@ export class ToolRegistry {
     const parsed = tool.input.safeParse(args);
     if (!parsed.success) {
       return fail(
-        `The arguments do not fit ${call.name}: ${z.prettifyError(parsed.error)}`,
+        `The arguments do not fit ${call.name}: ${z.prettifyError(parsed.error)}${hintSuffix(tool)}`,
         "invalid_arguments",
       );
     }

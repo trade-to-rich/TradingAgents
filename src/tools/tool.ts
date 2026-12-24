@@ -112,6 +112,14 @@ type ToolShape<Input extends z.ZodType, Output extends z.ZodType> = {
    */
   whole?: true;
   /**
+   * 参数没通过 schema 校验时附在错误后面的修正提示（一段正确写法的示例）。
+   *
+   * 为什么要这个字段：schema 校验发生在 run 之前，工具没法在 run 里补提示；
+   * 而 zod 的错误只说「expected string, received object」，模型多半再猜一次还是错。
+   * 把示例挂在工具上，校验失败的那条消息本身就告诉它下一步怎么改。
+   */
+  inputHint?: string;
+  /**
    * 这次调用的「几个字说明」，给人看，如「NVDA 利润表，季度」。
    *
    * 两个细节：
