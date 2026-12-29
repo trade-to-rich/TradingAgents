@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="docx-page-size" content="A4">
+<title>钟奥雷-Agent开发工程师-简历</title>
+<style>
+@page { margin: 1.4cm 1.6cm 1.4cm 1.6cm; }
+h1 { font-family: "Microsoft YaHei", "微软雅黑", SimHei; font-size: 22pt; color: #1F3A5F; margin: 0 0 2pt 0; }
+h2 { font-family: "Microsoft YaHei", "微软雅黑", SimHei; font-size: 13pt; color: #1F3A5F; border-bottom: 1.5pt solid #1F3A5F; margin: 11pt 0 5pt 0; padding-bottom: 2pt; }
+p { font-family: "Microsoft YaHei", "微软雅黑", SimSun; font-size: 10.5pt; color: #222222; line-height: 1.45; margin: 0 0 3pt 0; }
+li { font-family: "Microsoft YaHei", "微软雅黑", SimSun; font-size: 10.5pt; color: #222222; line-height: 1.45; margin: 0 0 2pt 0; }
+td { font-family: "Microsoft YaHei", "微软雅黑", SimSun; font-size: 10.5pt; color: #222222; padding: 1pt 0; vertical-align: top; }
+p.intent { font-size: 11pt; color: #1F3A5F; font-weight: bold; margin: 0 0 2pt 0; }
+p.contact { font-size: 10.5pt; color: #555555; margin: 0 0 4pt 0; }
+p.lead { font-size: 10.5pt; color: #444444; margin: 0 0 3pt 0; }
+p.stack { font-size: 10.5pt; color: #555555; margin: 1pt 0 2pt 0; }
+p.bg { font-size: 10.5pt; color: #333333; margin: 1pt 0 2pt 0; }
+td.pname { font-weight: bold; color: #1F3A5F; font-size: 11pt; }
+td.prole { color: #333333; text-align: center; }
+td.ptime { color: #555555; text-align: right; }
+</style>
+</head>
+<body>
+
+<h1>钟奥雷</h1>
+<p class="intent">求职意向：AI Agent 开发工程师 / 大模型应用开发工程师　|　深圳</p>
+<p class="contact">6.5 年后端研发（华为 3 年余 · 腾讯 3 年余）　|　哈尔滨工业大学 硕士　|　电话：【待填】　|　邮箱：【待填】　|　GitHub：【待填】</p>
+
+<h2>个人优势</h2>
+<ul>
+<li>源码级拆过 OpenClaw、Hermes、OpenHands、LangGraph 四个代表性 Agent 架构，能说清每个设计在什么前提下成立、什么时候失效、规模上去后先坏哪里，并把结论落到自己的系统里。</li>
+<li>有两个能跑通的 Agent 工程：在开源投研多 Agent 运行时 TradingAgents（TypeScript，约 4.4 万行）上做二次开发，106 次提交；独立开发 QQQ 择时研究 Agent 系统（Python，约 1.26 万行，172 个测试）。</li>
+<li>做了 6.5 年账务敏感的后端系统，习惯先把可追溯、对账和失败兜底想清楚。Agent 落地最容易出问题的也正是这几处：数字从哪来、失败怎么收、结果能不能复核。</li>
+</ul>
+
+<h2>Agent 架构与设计取舍</h2>
+<p class="lead">以下判断来自对 OpenClaw / Hermes / OpenHands / LangGraph 源码与 TradingAgents 的对照分析，均已整理成架构文档与设计题。</p>
+<ul>
+<li><b>上下文管理：</b>压缩还是裁剪，取决于任务有没有终点。OpenClaw 是常驻会话，内容不可枚举，所以用“结构化摘要 + 原文归档可检索”；TradingAgents 一次分析就结束，中间产物是可枚举的报告字段，所以用“裁剪 + 指针”，上下文更小，也能复现。换成对方的方案，前者会丢精度，后者模型不知道该取哪条。</li>
+<li><b>状态与恢复：</b>OpenHands 以不可变 EventLog 为唯一真相，压缩只发生在视图层，原文仍在日志里，代价是日志线性增长、恢复时间变长，需要周期快照。LangGraph 在超步边界存 checkpoint，写入量约为“超步数 × state 大小”，所以 state 里只该放句柄；interrupt 恢复时节点从头重跑，暂停前的副作用必须幂等，或者挪到确认之后再执行。</li>
+<li><b>记忆：</b>会话和长期记忆要分开存。OpenClaw 在压缩前先把要记的内容刷进笔记，所以清空上下文不等于失忆。Hermes 用两个计数器触发后台复盘、写回记忆和技能，记忆设 2200 / 1375 字符硬上限、超限拒写，技能靠索引预算和 14 / 30 天归档收敛。原因很直接：每轮都要注入的东西越短越好，写入则必须可审计、可回滚。</li>
+<li><b>并发与扩展：</b>串行的单位应该是会话，不是进程。OpenClaw 按 sessionKey 同键串行、跨键并行；改成多实例时，关键是保住“同一个 key 只有一个写者”，顺序是先把会话存储外置，再按 key 粘性分片，最后把队列和锁外置。LangGraph 的 checkpointer 只负责存取、不负责加锁，同一个 thread 的并发写要靠调用方加租约。</li>
+<li><b>工具与安全：</b>工具就是给模型调用的 API，Schema 是契约。失败不能直接抛异常，要把错误写成模型能照着改的话，返回结果也要压在预算内。安全上，硬边界只有三样：最小能力集合、隔离执行环境、高风险操作默认确认；用 LLM 给命令打风险分只能降噪，系统提示词不算防线，长期记忆本身反而是注入的攻击面。</li>
+<li><b>选型：</b>能写成函数的步骤不交给 LLM；单 Agent 能完成的任务不上编排框架。LangGraph 适合多步、有分支、要并行或要人工确认的流程，简单的 ReAct 不需要它。是否做多 Agent，取决于子任务之间能不能做到上下文隔离、brief 能不能写清边界。</li>
+</ul>
+
+<h2>项目经历</h2>
+
+<table style="width:100%; border-collapse:collapse;">
+<tr><td class="pname" style="width:52%;">TradingAgents 投研多 Agent 运行时 · 二次开发</td><td class="prole" style="width:23%;">开源 fork · 主要开发者</td><td class="ptime" style="width:25%;">2026.12 – 至今</td></tr>
+</table>
+<p class="stack">技术栈：TypeScript、Bun、Zod、DeepSeek、长桥 OpenAPI、FRED</p>
+<p class="bg">主 Agent 拆解问题，派量化、宏观、风险三个子 Agent 并行取数，最终结论只能引用带编号的证据。运行时由原作者设计，我负责国内可用化改造和能力扩展，并把核心链路完整读了一遍。</p>
+<ul>
+<li><b>运行时设计梳理：</b>按一次提问的完整路径（ReAct 循环 → 子 Agent 委派 → 证据登记 → 引用校验 → 落盘）整理出架构文档，重点说明三个取舍：用证据编号把“模型会不会编数字”变成“编号在不在库里”这个可以判定的问题；步数、单次 token、整轮 token、墙钟时间四类预算任一触顶就停止取数，但保留一次不带工具的最终步，保证有答案可交；失败和取消的轮次不写入历史，免得模型把半截操作当成已经做完。</li>
+<li><b>数据与模型接入：</b>行情切换到长桥证券，模型接入 DeepSeek；新增 FRED、美国财政部、CNN 恐惧贪婪指数等宏观序列，每个观测值带日期和单位。研究对象是 QQQ 这只 ETF，因此删掉了以财报估值为主的股票研究专家（13 个工具里有 12 个用不上）。</li>
+<li><b>可观测：</b>新增 trace 命令，把 25 类扁平事件聚合成 turn → run → step → call 的调用树，并生成可单独打开的 HTML 调用链。靠执行轨迹定位到 4 个缺陷（数据源限频导致并发必然失败、两个工具只实现了一半、不可用的工具仍暴露给模型等），修复后 5 路并发请求从 1 路成功变为全部成功，单次任务失败调用从 6 次降到 1 次。</li>
+<li><b>工具契约：</b>模型多次把计算工具的参数写错，原报错只有“格式不对”，模型只能反复猜。我在注册层加了 inputHint，Schema 校验失败时直接回写正确调用示例，同时补上列表表达式、序列 pct_change、argmax / argmin 等常用写法。</li>
+<li><b>历史事件检索：</b>构建 QQQ 自 1999 年以来 61 段 8% 以上回撤的数据集（另有 34 段 5%–8% 负样本，9 类下跌性质标签覆盖 60 / 61 段），实现 recall_episodes 工具和配套 Skill。设计上要求先识别当前的核心驱动因素，再找同因素的历史段，只给跌幅会被工具直接拒绝；输出时按性质分组给出样本量和分布，不同性质的分位数不合并，也不把历史占比写成概率。</li>
+<li><b>质量：</b>补齐预算、引用校验、事件检索、计算工具等 57 个单元测试并接入 CI；新增 ETF、指数、期权等 4 个非公司标的分析 Skill。</li>
+</ul>
+
+<table style="width:100%; border-collapse:collapse;">
+<tr><td class="pname" style="width:52%;">QQQ 择时研究 Agent 系统</td><td class="prole" style="width:23%;">个人项目 · 独立设计开发</td><td class="ptime" style="width:25%;">2026.11 – 至今</td></tr>
+</table>
+<p class="stack">技术栈：Python、DeepSeek、YAML 配置编译、JSONL 账本、长桥 / FRED</p>
+<p class="bg">每天对纳指 100 ETF 出一份研判报告。要求是同一套规则在任意历史日重算都得出同样的结论，报告里每个数字都能找到出处。</p>
+<ul>
+<li><b>LLM 的边界：</b>设计 22 步固定流水线，其中 20 步是确定性计算（不调 LLM、可回放，合计约 1 秒），只有“取证”和“撰写”两步交给模型。没有让 LLM 做规划，是因为日频固定报告更看重可复现和可审计；代价是新增分析维度要改流水线，不能像通用 Agent 那样加个工具就行。</li>
+<li><b>取证 Agent：</b>8 个只读工具加 finish，输出被限定为“结论 + 因子 + 方向”，对应不到因子的消息写不进来，从机制上避免堆砌新闻。单次最多 10 次调用、150 秒，超限强制收工；失败时退回固定 4 个工具的确定性取证，报告照常产出。工具全部只读，所以省掉了沙箱和权限系统。</li>
+<li><b>配置单一出处：</b>所有阈值只写在 factors.yaml，编译成三份产物，分别给代码（可求值表达式）、Agent（工具 Schema）和撰写模型（不含任何阈值的提示词）。改一次阈值，系统行为同步变化，不会出现配置改了、模型还按旧数字写的情况。</li>
+<li><b>输出校验：</b>撰写只由一个作者完成，配 16 条可判定的评审规则，两轮不过就自动降级为规则版报告。另设数字溯源门禁，检查每个数字是否存在于数据包（420 个数值及归属索引）、归属是否正确：注入 7 类错误（跨因子换数、跨窗口换数、凭空编数）全部检出，正常报告误报 0。规则上宁可漏报也不误报，否则使用者会直接把校验关掉。</li>
+<li><b>检索与反思的取舍：</b>历史类比用结构化检索（按因子、性质、日期），不用向量召回，换来可复现、能说清“为什么找到这一段”。规则只能查“说得对不对”，查不了“判断对不对”，所以判断全部写进账本，按 T+20 / T+60 的实际收益和最大回撤结算，上次判断回注撰写环节，并强制说明这次和上次相比变了什么。</li>
+</ul>
+
+<h2>工作经历</h2>
+<table style="width:100%; border-collapse:collapse;">
+<tr><td class="pname" style="width:42%;">腾讯 · FiT 金融科技</td><td class="prole" style="width:33%;">【待填：职位】</td><td class="ptime" style="width:25%;">2023.10 – 至今</td></tr>
+</table>
+<ul>
+<li>【待补：跨境业务阶段的负责模块与成果】</li>
+<li>【待补：信用卡分期阶段的核心项目与成果】</li>
+</ul>
+<table style="width:100%; border-collapse:collapse;">
+<tr><td class="pname" style="width:42%;">华为 · 消费者 BG 售后 IT</td><td class="prole" style="width:33%;">【待填：职位】</td><td class="ptime" style="width:25%;">2020.06 – 2023.10</td></tr>
+</table>
+<ul>
+<li>【待补：消费者权益后台管理的负责模块与成果】</li>
+</ul>
+
+<h2>教育背景</h2>
+<table style="width:100%; border-collapse:collapse;">
+<tr><td class="pname" style="width:42%;">哈尔滨工业大学</td><td class="prole" style="width:33%;">硕士 · 控制科学与工程</td><td class="ptime" style="width:25%;">【待填：起止时间】</td></tr>
+<tr><td class="pname" style="width:42%;">广州大学</td><td class="prole" style="width:33%;">本科 · 电气工程</td><td class="ptime" style="width:25%;">【待填：起止时间】</td></tr>
+</table>
+
+</body>
+</html>

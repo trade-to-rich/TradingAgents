@@ -1,0 +1,1568 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>过往项目回忆与高频问答 · 钟刚刚</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#eef1f5;color:#222;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;font-size:14px;line-height:1.65}
+.wrap{max-width:960px;margin:20px auto;background:#fff;padding:28px 32px;box-shadow:0 2px 10px rgba(0,0,0,.06)}
+h1{font-size:22px;color:#1f3a5f;border-bottom:2px solid #1f3a5f;padding-bottom:8px;margin-bottom:10px}
+h2{font-size:17px;color:#1f3a5f;border-bottom:1px solid #c9d3df;padding-bottom:4px;margin:26px 0 10px}
+h3{font-size:14px;color:#1f3a5f;margin:14px 0 6px}
+p{margin:6px 0}
+ul,ol{padding-left:22px;margin:6px 0}
+li{margin:3px 0}
+table{width:100%;border-collapse:collapse;margin:8px 0;font-size:13px}
+th,td{border:1px solid #d7dfe8;padding:6px 8px;text-align:left;vertical-align:top}
+th{background:#f3f6fa;color:#1f3a5f;font-weight:600}
+.note{background:#f6f8fb;border-left:3px solid #1f3a5f;padding:8px 12px;margin:10px 0;color:#444}
+.warn{background:#fff8f0;border-left:3px solid #c77a4d;padding:8px 12px;margin:10px 0;color:#5a3b20}
+.tag{display:inline-block;font-size:11px;padding:1px 6px;border-radius:3px;margin-right:4px;vertical-align:1px}
+.ok{background:#e6f4ea;color:#2e6b3a}
+.design{background:#e8f0fb;color:#1f4e8c}
+.recall{background:#fdecec;color:#a33030}
+code{background:#f3f5f8;padding:1px 4px;border-radius:3px;font-size:12px}
+h4{font-size:13px;color:#1f3a5f;margin:12px 0 4px}
+.hot{background:#e8f0fb;color:#1f4e8c}
+.pit{background:#fdecec;color:#a33030}
+.proj{background:#e6f4ea;color:#2e6b3a}
+pre{background:#f6f8fb;border:1px solid #d7dfe8;border-radius:4px;padding:8px 10px;font-size:12px;line-height:1.55;overflow-x:auto;margin:8px 0;font-family:SFMono-Regular,Menlo,Consolas,monospace}
+pre code{background:none;padding:0}
+.talk{background:#f6f8fb;border:1px solid #d7dfe8;border-radius:4px;padding:10px 14px;margin:8px 0}
+.talk p{margin:6px 0}
+.talk b{color:#1f3a5f}
+.toc{background:#f6f8fb;border:1px solid #d7dfe8;border-radius:6px;padding:10px 14px;margin:10px 0 16px;font-size:13px}
+.toc .toctitle{color:#1f3a5f;font-size:13px}
+.toc .toclist{list-style:none;padding-left:0;margin:4px 0 0}
+.toc .toclist>li{margin:3px 0}
+.toc a{color:#1f4e8c;text-decoration:none}
+.toc a:hover{text-decoration:underline}
+.toc .sub{display:block;padding-left:10px;font-size:12px;color:#59636e;line-height:1.7}
+@media(min-width:1550px){.toc{position:fixed;top:14px;right:14px;width:250px;max-height:calc(100vh - 28px);overflow:auto;margin:0;box-shadow:0 2px 10px rgba(0,0,0,.08);font-size:12px}}
+@media print{body{background:#fff}.wrap{box-shadow:none;margin:0;padding:0;max-width:none}.toc{display:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>过往项目回忆与高频问答</h1>
+<p class="note">用途：把华为与腾讯的六个项目按「已确认事实 / 标准设计待核对 / 待回忆 / 高频问答」拆开，逐条对照回忆。<b>标「待核对」的是通用设计推演，不是你当年已落地的证据；面试时只能当线索，不能当事实讲。</b> 第 10、11 节是两个高频题库附录（Go / MySQL·Redis·CKV），第 12 节是按简历逐词列出的追问清单与答题落点。</p>
+
+<div class="toc" id="toc"><b class="toctitle">目录</b><ol class="toclist">
+<li><a href="#sec-0">0. 基础速查：RBAC 到底几张表</a></li>
+<li><a href="#sec-1">1. 华为 · 消费者权益管理</a><span class="sub"> <a href="#sec-1-1">待回忆的细节</a> · <a href="#sec-1-2">高频问答</a></span></li>
+<li><a href="#sec-2">2. 华为 · 服务中台（多租户权限）</a><span class="sub"> <a href="#sec-2-1">核心表关联与字段</a> · <a href="#sec-2-2">待回忆的细节</a> · <a href="#sec-2-3">高频问答</a></span></li>
+<li><a href="#sec-3">3. 华为 · 用户中心</a><span class="sub"> <a href="#sec-3-1">待回忆的细节</a> · <a href="#sec-3-2">高频问答</a></span></li>
+<li><a href="#sec-4">4. 腾讯 · 跨境商户履职系统（BOSS）</a><span class="sub"> <a href="#sec-4-1">核心设计线索</a> · <a href="#sec-4-2">状态机与申请单表（已确认）</a> · <a href="#sec-4-3">待回忆的细节</a> · <a href="#sec-4-4">高频问答</a></span></li>
+<li><a href="#sec-5">5. 腾讯 · 信用卡发卡权益链路</a><span class="sub"> <a href="#sec-5-1">5.1 代码基线：链路、表结构与一致性</a> · <a href="#sec-5-2">待回忆的细节</a> · <a href="#sec-5-3">高频问答</a></span></li>
+<li><a href="#sec-6">6. 腾讯 · 信用卡分期（预热系统 + 多策略取数）</a><span class="sub"> <a href="#sec-6-1">核心细节</a> · <a href="#sec-6-2">高频问答</a></span></li>
+<li><a href="#sec-7">7. 六个项目：核心难点 / 价值点 / 权衡点速记</a></li>
+<li><a href="#sec-8">8. 面试节奏自检</a></li>
+<li><a href="#sec-9">9. 行为题：如何快速熟悉一个复杂系统</a><span class="sub"> <a href="#sec-9-1">抗压能力怎么举例</a></span></li>
+<li><a href="#sec-10">10. 附录 A：Go 语言高频面试题（6.5 年视角，只留必答）</a><span class="sub"> <a href="#sec-10-1">10.1 复习顺序：必答 / 知道即可 / 已删</a> · <a href="#sec-10-3">10.2 并发编程（必答主战场）</a> · <a href="#sec-10-5">10.3 接口与类型系统</a> · <a href="#sec-10-6">10.4 错误处理与工程化</a> · <a href="#sec-10-7">10.5 性能分析与线上排障（pprof）</a> · <a href="#sec-10-8">10.6 Go vs Java（4 年 Java + 3 年 Go）</a> · <a href="#sec-10-9">10.7 结合我的项目怎么说</a> · <a href="#sec-10-13">10.8 Go 关键特性 5 段口述</a></span></li>
+<li><a href="#sec-11">11. 附录 B：MySQL · Redis · CKV 高频面试题</a><span class="sub"> <a href="#sec-11-1">11.1 复习地图：按面试频率排</a> · <a href="#sec-11-2">11.2 MySQL：索引与执行计划</a> · <a href="#sec-11-3">11.3 MySQL：事务、MVCC 与锁</a> · <a href="#sec-11-4">11.4 MySQL：日志、复制与高可用</a> · <a href="#sec-11-5">11.5 MySQL：分库分表与分布式事务</a> · <a href="#sec-11-6">11.6 MySQL：优化与线上排障</a> · <a href="#sec-11-7">11.7 Redis：数据结构与底层</a> · <a href="#sec-11-8">11.8 Redis：持久化、过期与淘汰</a> · <a href="#sec-11-9">11.9 Redis：缓存三大问题与一致性</a> · <a href="#sec-11-10">11.10 Redis：分布式锁、事务与集群</a> · <a href="#sec-11-11">11.11 CKV（腾讯）：怎么和 Redis 对比着讲</a> · <a href="#sec-11-12">11.12 快问快答</a> · <a href="#sec-11-13">11.13 面试前自检</a></span></li>
+<li><a href="#sec-12">12. 简历逐词追问清单（写了就要能接住）</a><span class="sub"> <a href="#sec-12-1">12.1 数据存储：MySQL、MongoDB、CKV；分库分表</a> · <a href="#sec-12-2">12.2 系统设计：分布式系统、高可用与容错、可观测性、系统分析与优化</a> · <a href="#sec-12-3">12.3 编程语言：Java、Go（主力）；C++、Python（有使用经验）</a> · <a href="#sec-12-4">12.4 Agent 技能三行 + AI 项目五条（逐词追问）</a> · <a href="#sec-12-5">12.5 投递前自检（每一条都要能「接住」）</a></span></li>
+<li><a href="#sec-13">13. 投研 Agent：主线、六个增量详解与追问</a><span class="sub"> <a href="#sec-13-1">13.1 主线与口述（先背这一段）</a> · <a href="#sec-13-2">13.2 六个增量详解（每一项：问题 → 改了什么 → 设计逻辑 → 价值 → 依据）</a> · <a href="#sec-13-3">13.3 没做，但我会怎么设计（挑 2 个讲透，别列一串）</a> · <a href="#sec-13-4">13.4 原系统的不足（我的判断）</a> · <a href="#sec-13-5">13.5 避坑与口径自检</a></span></li>
+</ol></div>
+
+<h2 id="sec-0">0. 基础速查：RBAC 到底几张表</h2>
+<p><b>RBAC 标准（NIST RBAC0）定义的是实体与关系，不规定物理表数量</b>。关系库里最常规的落地是 <b>3 个实体表 + 2 个关联表</b>：「三张表」只说对了实体，多对多关系必须有关联表落地，否则只能塞逗号分隔的 ID（反模式，无法做约束和高效查询）。表数会随约束变化——单租户且一人一角色可少 1 张关联表；加多租户、角色继承、互斥约束、数据权限则需加表。</p>
+<table>
+<tr><th>表</th><th>作用</th><th>关键字段</th></tr>
+<tr><td>用户表 user</td><td> Who：谁来访问</td><td>id、账号、状态；租户归属见 user_role（或直接在 user 上带 tenant_id）</td></tr>
+<tr><td>角色表 role</td><td> What role：承担什么角色</td><td>id、tenant_id、角色名、说明</td></tr>
+<tr><td>权限表 permission</td><td> What can do：能做什么操作</td><td>id、tenant_id、权限类型 / 资源标识</td></tr>
+<tr><td>user_role</td><td> 用户与角色多对多（多租户时带租户维度）</td><td>user_id、role_id；跨租户模型再加 tenant_id</td></tr>
+<tr><td>role_permission</td><td> 角色与权限多对多</td><td>role_id、permission_id</td></tr>
+</table>
+<p><span class="tag ok">已确认</span><code>tenant_id</code> 在每个租户注册时生成；一个用户可在多个租户下持有角色，但只能加载自己已持有租户的角色信息。<span class="tag design">待核对</span>多租户安全通用原则：<code>tenant_id</code> 应由服务端登录态 / 网关注入，不接受请求参数；角色、权限、数据字典按租户维度隔离。</p>
+<p><b>常见追问</b>：为什么不让用户直接挂权限？→ 用户量变多时授权无法批量管理，角色是权限的集合层，改角色即批量生效。RBAC0 / RBAC1 / RBAC2 区别？→ RBAC0 基础四要素；RBAC1 加角色继承；RBAC2 加约束（互斥角色、基数限制）。<span class="tag recall">待回忆</span>当年是否做过角色继承或互斥约束。</p>
+
+<h2 id="sec-1">1. 华为 · 消费者权益管理</h2>
+<h4>口述稿（约 50 秒，面试直接说）</h4>
+<div class="talk"><p>第一个是华为消费者 BG 的三包权益系统，管设备的退换修。原来核心规则都在 Oracle 存储过程和大 SQL 里，有的存储过程文件写到 8000 行，层层堆叠、非常难读，难复用、难测试、难扩。我们按业务拆成设备、权益、规则计算、统计四个服务：规则从 SQL 迁到 Java 代码化；设备履历那种嵌套、变长、字段不固定的数据改存 MongoDB，按设备维度一次取全，省掉多表 JOIN。拆完服务边界和数据边界一致；复杂统计聚合单独一个服务，避开 Mongo 不擅长 JOIN 的短板。同一次业务动作要改多条文档（设备 + 权益 / 履历）时，配了 MongoTransactionManager，用 Spring 的 @Transactional 走 MongoDB 副本集的多文档事务，多条写入一起提交或回滚；代价是事务有开销和超时限制，跨服务的写不在这个事务里。</p></div>
+<p><span class="tag ok">已确认</span>面向消费者 BG 设备的退换修三包权益系统，按业务形式拆分为设备、权益、规则计算与统计服务；设备服务存设备基本信息，权益服务存三包基础权益与设备履历记录；核心逻辑由 Oracle SQL 迁至 Java 服务，设备、权益与履历等嵌套变长数据改存 MongoDB，规则代码化、按设备维度一次取全，提升扩展性与可维护性。</p>
+<h3 id="sec-1-1">待回忆的细节</h3>
+<ul>
+ <li><span class="tag ok">已确认</span>Oracle 侧原来以存储过程为主（配大 SQL）：逻辑都堆在存储过程里，有的文件大到 <b>8000 行</b>，一层层堆上去、非常难读。被问就讲这个具体画面，表数 / 总行数记不清不重要</li>
+ <li><span class="tag recall">不是我做的</span>迁移这块不是<b>我负责</b>：了解的情况是团队用程序代码搬历史数据、之后一段时间新旧<b>双写</b>过渡（没有系统的影子比对 / 灰度切流）。被问到就如实说「迁移不是我做的」，别把它讲成自己的活</li>
+ <li><span class="tag ok">已确认</span>复杂点在<b>规则多、且随产品不同</b>：产品配置了很多类型的权益规则，不同产品匹配的规则不一样；校验用<b>策略模式</b>——按 <code>rule_type</code> 映射到具体策略 bean（处理类），同一产品匹配到的多条规则都要满足（AND）。规则配置存在<b>规则表</b>里；加规则 = 加策略类 + 配规则，不改老逻辑</li>
+ <li><span class="tag recall">待回忆</span>MongoDB 的集合划分与索引设计（按设备标识 / 用户维度？）、统计服务如何做聚合？</li>
+</ul>
+<h3 id="sec-1-2">高频问答</h3>
+<table>
+<tr><th>问题</th><th>回答骨架</th></tr>
+<tr><td>为什么要把逻辑从 Oracle SQL 迁到 Java？</td><td>复杂业务规则写在 SQL / 存储过程里（有的单个存储过程文件 8000 行、层层堆叠，难读更难改），难分层复用、难单测、改一处影响面大、扩展受单库约束；迁到 Java 服务后规则代码化（按产品配置的规则用策略模式分策略校验），可分层、可测试、可水平扩容，并补上服务级监控</td></tr>
+<tr><td>为什么设备与权益数据改用 MongoDB？</td><td>设备信息相对固定，但三包权益挂了各种设备履历记录，条数不固定、字段异构 → 典型的嵌套变长数据，文档模型按设备维度一次取全，省去多表 JOIN，权益类型与政策变化时也好扩字段<br>· 服务按业务形式拆，数据边界与集合边界一致；复杂关联聚合交独立统计服务<br>· 一致性：MongoDB 4.0+ 副本集支持多文档事务，配了 <code>MongoTransactionManager</code> + Spring <code>@Transactional</code>，一次业务动作的设备 / 权益 / 履历多条文档一起提交或回滚<br>· 代价：事务有开销、有超时限制、写冲突要重试；跨服务写入不在这个事务里</td></tr>
+<tr><td>这个场景用 MySQL 行不行？为什么选 MongoDB？</td><td>MySQL 也能做（4 张表 + JOIN + 事务完全成立），选 Mongo 是三条权衡：<br>① <b>设备是聚合根</b> —— 设备 + 权益 + 最近履历内嵌一个文档，按 <code>sn</code> 一次 <code>findOne</code> 读全，不用 JOIN 三张表<br>② <b>结构多变</b> —— 权益随产品 / 政策改字段，履历是异构事件（维修有配件费用、换机有新旧 SN、审核有材料明细），文档模型不用频繁改表<br>③ <b>履历只增不改、越积越多</b> —— 分桶 / 文档模型扩展更自然，不用为履历分库分表<br><b>代价一起说</b>：关联统计弱 → 统计拆独立服务；事务弱 → 内嵌保原子或用 Mongo 事务（有开销）；规则配置、产品字典这类强结构强一致数据仍放关系表<br>别说「Mongo 性能更好 / 不用索引」</td></tr>
+<tr><td>迁移过程中怎么保证不出错？</td><td><b>先划边界：这块不是我做的。</b>如实说「迁移由团队其他同学负责，我没参与」，不要接成自己的方案。了解的情况是程序代码搬数据 + 一段双写过渡；如果对方接着问「你会怎么做」，再给思路：先只读比对 → 灰度切流 → 老链路兜底，同输入核对新旧结果、异常可切回</td></tr>
+<tr><td>分布式之后数据一致性怎么保？</td><td><b>同一服务内</b>（设备 / 权益 / 履历，同一个 Mongo 副本集）：配了 <code>MongoTransactionManager</code>，用 Spring <code>@Transactional</code> 走 MongoDB 多文档事务，一次业务动作的多条文档原子提交 / 回滚<br><b>跨服务</b>（如统计服务）：不走数据库事务，按最终一致处理<br><span class="tag recall">待回忆</span>跨服务当时具体做了什么（如有）</td></tr>
+</table>
+
+<h4>建模对比：同一场景，关系型思路 vs 文档型思路</h4>
+<p class="note">场景：设备信息、设备权益（1:1，主键 sn）、设备履历（1:N）；查询 = 按 sn 查单设备（主）+ 按 user_id 查名下设备（次）。两种思路不是谁对谁错：关系型按「实体 + 范式」拆表、靠 JOIN 取全；文档型按「访问路径 + 聚合边界」定文档、一次读全。原实现偏前者（三个集合 + 索引 + Mongo 事务），文档型是重做时更顺手的版本。</p>
+<p><b>① 关系型思路</b>（每类实体一张表，规范到不冗余）：</p>
+<pre><code>device_info         (sn PK, user_id, model, channel, purchase_at)        索引 {user_id}
+device_entitlement  (sn PK, type, expire_at, status)                     -- 1:1，可并入 device_info
+device_history      (id PK, sn, occurred_at, type, note)                 索引 {sn, occurred_at}
+user_device         (user_id, sn, status, bound_at)                      索引 {user_id, status} / {sn}
+
+-- 按 sn 查单设备：JOIN 两张表
+SELECT d.sn, d.model, e.type, e.expire_at
+FROM device_info d JOIN device_entitlement e ON e.sn = d.sn
+WHERE d.sn = ?;
+
+-- 按 user_id 查名下设备：映射表再 JOIN
+SELECT d.sn, d.model, e.type
+FROM user_device u
+JOIN device_info d ON d.sn = u.sn
+JOIN device_entitlement e ON e.sn = d.sn
+WHERE u.user_id = ? AND u.status = 'active';</code></pre>
+<p><b>② 文档型思路</b>（一个聚合根一个文档，按怎么读就怎么存）：</p>
+<pre><code>// device 集合：_id = sn，一台设备一个文档
+{
+  _id: "SN123", model: "...", channel: "...",
+  owner: { user_id: "u1", bound_at: "..." },            // 当前归属内嵌
+  entitlement: { type, expire_at, status },             // 1:1 权益内嵌：设备+权益一次 find
+  recent_history: [ { at, type, note } ],               // 最近 N 条内嵌
+  stats: { repair_count, replace_count }                // 预聚合，省得跑统计
+}
+// 索引：{ "owner.user_id": 1 }（按用户名下设备）
+
+// device_history 集合：长尾履历分桶（bucket pattern），控制数组大小
+{ _id: "SN123#2026-12", sn: "SN123", bucket: "2026-12",
+  events: [ { at, type, note } ] }                      // 一桶 50-100 条，满了开新桶
+// 索引：{ sn: 1, bucket: -1 }
+
+db.device.findOne({ _id: "SN123" })                                 // 详情一次读全
+db.device.find({ "owner.user_id": "u1" }, { _id: 1, "entitlement.type": 1 })  // 按用户查
+db.device_history.find({ sn: "SN123" }).sort({ bucket: -1 }).limit(2)         // 最近两桶</code></pre>
+<table>
+<tr><th>维度</th><th>关系型</th><th>文档型</th></tr>
+<tr><td>建模范式</td><td>实体 + 范式，拆表，JOIN 取全</td><td>聚合根文档，按访问路径内嵌，一次读全</td></tr>
+<tr><td>1:1 权益</td><td>独立表（或并入设备列），JOIN</td><td>内嵌进设备文档</td></tr>
+<tr><td>1:N 履历</td><td>子表，{sn, occurred_at} 索引</td><td>最近 N 条内嵌 + 长尾分桶或独立集合（控制 16MB）</td></tr>
+<tr><td>按 user 查</td><td>user_device 映射表 JOIN</td><td><code>owner.user_id</code> 索引，或冗余「用户设备列表」视图文档</td></tr>
+<tr><td>改设备 + 权益</td><td>多表事务（本地事务 / Mongo 多文档事务）</td><td>内嵌后单文档原子写，不需要事务</td></tr>
+<tr><td>统计</td><td>GROUP BY / 统计服务</td><td>预聚合字段 / 离线 $group / 统计服务</td></tr>
+<tr><td>扩展新字段</td><td>ALTER 表结构</td><td>文档结构灵活（同集合可多态）</td></tr>
+<tr><td>主要代价</td><td>表多、JOIN 成本</td><td>单文档 16MB 上限、无界数组要分桶、冗余要同步</td></tr>
+</table>
+<p class="note"><b>一句差异</b>：关系型是「先把数据摆干净，再看怎么查」；文档型是「先看怎么查，再把要一起读的放一起」。不是 MongoDB 不能拆集合——拆的理由是访问路径和文档大小，不是照关系表搬。</p>
+
+<h2 id="sec-2">2. 华为 · 服务中台（多租户权限）</h2>
+<h4>口述稿（约 50 秒，面试直接说）</h4>
+<div class="talk"><p>第二个是华为部门里的服务中台，给各模块做统一的多租户权限，RBAC 模型。租户注册时生成 tenant_id，一个用户可以在多个租户下有角色，用用户-租户-角色关联表来挂；SSO 登录时只加载他已有租户的角色和权限列表，加载完才放行。权限点不是手工维护的：各应用的接口用注解声明操作名，中台提供通用同步接口，点一下同步就把操作列表拉进来，再按角色勾选。所以新接一个模块只要写注解、同步、勾权限，权限中台代码不用改。鉴权校验在接口层，tenant_id 从服务端登录态取，不信任请求参数。</p></div>
+<p><span class="tag ok">已确认</span>为部门各模块提供统一的多租户权限管理，主体使用 RBAC 模型，租户下可配置角色与数据字典。关键链路如下：</p>
+<ul>
+ <li><b>租户与用户归属：</b><code>tenant_id</code> 在每个租户注册时生成；一个用户可在多个租户下持有角色，且只能加载自己已持有租户的角色信息</li>
+ <li><b>登录装载：</b>SSO 登录时加载该用户对应租户下的所有角色与可操作权限列表，装载完成后才允许操作对应业务系统</li>
+ <li><b>权限声明：</b>权限类型没有额外分类，各应用服务在接口上通过注解写明操作名</li>
+ <li><b>同步与授权：</b>注解散落在各应用服务内，因此中台提供通用接口由所有应用引入；在中台点击同步即可拉取全部操作列表，再在用户权限表中按角色勾选可拥有的权限列表</li>
+</ul>
+<h3 id="sec-2-1">核心表关联与字段</h3>
+<p><span class="tag ok">已确认关联语义</span>下图按「3 实体表 + 2 关联表」的常规落地画出，租户归属、用户挂租户、角色与操作按租户隔离、按角色勾选操作列表这几条关联语义来自你的口述。<span class="tag design">待核对</span>顶部的 <b>tenant 是虚线框</b>：按常规设计，租户既然有注册发号、状态与租户级配置，就<b>应当有一张租户主数据表</b>承载这些；但已确认的只有「注册时生成 tenant_id」，当年是否独立成表、表名叫什么，可能落在配置表或外部 IdP，仍待核对。具体表名与字段名同理属于关系库推演，面试讲关联与隔离口径即可，别把字段名说成当年实表。</p>
+<svg viewBox="0 0 880 500" width="100%" style="display:block;border:1px solid #d7dfe8;border-radius:4px;background:#fbfcfe;margin:8px 0" xmlns="http://www.w3.org/2000/svg" font-family="-apple-system,'PingFang SC','Microsoft YaHei',sans-serif">
+ <defs><marker id="arr" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#7a8ba0"/></marker></defs>
+ <g stroke="#7a8ba0" stroke-width="1.3" fill="none" marker-end="url(#arr)">
+  <path d="M440,108 L440,168"/>
+  <path d="M500,108 L500,140 L750,140 L750,168"/>
+  <path d="M330,90 L300,90 L300,310 L285,310 L285,328"/>
+  <path d="M130,262 L130,298 L230,298 L230,328"/>
+  <path d="M380,262 L380,298 L340,298 L340,328"/>
+  <path d="M500,262 L500,298 L540,298 L540,328"/>
+  <path d="M750,262 L750,298 L650,298 L650,328"/>
+ </g>
+ <g font-size="10.5" fill="#5a6b80">
+  <text x="448" y="140">1:N · tenant_id</text>
+  <text x="600" y="134">1:N · tenant_id</text>
+  <text x="306" y="140">1:N · tenant_id</text>
+  <text x="138" y="292">N:1</text>
+  <text x="386" y="292">1:N</text>
+  <text x="506" y="292">1:N</text>
+  <text x="700" y="292">N:1</text>
+ </g>
+ <g>
+  <!-- tenant: dimension, not a confirmed physical table -->
+  <rect x="330" y="16" width="220" height="92" fill="#f3f6fa" stroke="#8a9bb0" stroke-dasharray="4 3"/>
+  <rect x="330" y="16" width="220" height="26" fill="#5a6b80"/>
+  <text x="340" y="34" font-size="12" font-weight="600" fill="#fff">租户维度 tenant_id</text>
+  <text x="340" y="59" font-size="11.5" fill="#1f3a5f" font-weight="600">tenant_id 注册生成（已确认）</text>
+  <text x="340" y="79" font-size="11" fill="#5a6b80">设计上宜有主数据表（待核对）</text>
+  <text x="340" y="99" font-size="11" fill="#5a6b80">也可能落在配置表 / 外部 IdP</text>
+  <!-- user -->
+  <rect x="20" y="170" width="220" height="92" fill="#fff" stroke="#c9d3df"/>
+  <rect x="20" y="170" width="220" height="26" fill="#1f3a5f"/>
+  <text x="30" y="188" font-size="12" font-weight="600" fill="#fff">user 用户表</text>
+  <text x="30" y="213" font-size="11.5" fill="#1f3a5f" font-weight="600">user_id  (PK)</text>
+  <text x="30" y="233" font-size="11.5" fill="#222">账号</text>
+  <text x="30" y="253" font-size="11.5" fill="#222">状态</text>
+  <!-- role -->
+  <rect x="330" y="170" width="220" height="92" fill="#fff" stroke="#c9d3df"/>
+  <rect x="330" y="170" width="220" height="26" fill="#1f3a5f"/>
+  <text x="340" y="188" font-size="12" font-weight="600" fill="#fff">role 角色表</text>
+  <text x="340" y="213" font-size="11.5" fill="#1f3a5f" font-weight="600">role_id  (PK)</text>
+  <text x="340" y="233" font-size="11.5" fill="#4a6b8a">tenant_id  (FK)</text>
+  <text x="340" y="253" font-size="11.5" fill="#222">角色名</text>
+  <!-- operation -->
+  <rect x="640" y="170" width="220" height="92" fill="#fff" stroke="#c9d3df"/>
+  <rect x="640" y="170" width="220" height="26" fill="#1f3a5f"/>
+  <text x="650" y="188" font-size="12" font-weight="600" fill="#fff">operation 操作/权限表</text>
+  <text x="650" y="213" font-size="11.5" fill="#1f3a5f" font-weight="600">permission_id  (PK)</text>
+  <text x="650" y="233" font-size="11.5" fill="#4a6b8a">tenant_id  (FK)</text>
+  <text x="650" y="253" font-size="11.5" fill="#222">操作名（注解同步）</text>
+  <!-- user_role: user attached to tenant + role -->
+  <rect x="175" y="330" width="220" height="104" fill="#fff" stroke="#c9d3df"/>
+  <rect x="175" y="330" width="220" height="26" fill="#35577e"/>
+  <text x="185" y="348" font-size="12" font-weight="600" fill="#fff">user_role 用户-租户-角色</text>
+  <text x="185" y="373" font-size="11.5" fill="#4a6b8a">user_id  (FK)</text>
+  <text x="185" y="392" font-size="11.5" fill="#4a6b8a">tenant_id  (FK)</text>
+  <text x="185" y="411" font-size="11.5" fill="#4a6b8a">role_id  (FK)</text>
+  <text x="185" y="428" font-size="10" fill="#6b7c90">跨租户授权：查询必须带 tenant_id</text>
+  <!-- role_permission -->
+  <rect x="485" y="330" width="220" height="104" fill="#fff" stroke="#c9d3df"/>
+  <rect x="485" y="330" width="220" height="26" fill="#35577e"/>
+  <text x="495" y="348" font-size="12" font-weight="600" fill="#fff">role_permission 角色-权限</text>
+  <text x="495" y="373" font-size="11.5" fill="#4a6b8a">role_id  (FK)</text>
+  <text x="495" y="392" font-size="11.5" fill="#4a6b8a">permission_id  (FK)</text>
+  <text x="495" y="414" font-size="10" fill="#6b7c90">中台按角色勾选写入</text>
+ </g>
+ <rect x="20" y="452" width="840" height="40" fill="#f3f6fa" stroke="#d7dfe8"/>
+ <text x="30" y="468" font-size="10.5" fill="#1f3a5f"><tspan font-weight="600">登录链路：</tspan>user_id + tenant_id → user_role（仅已持有租户的角色）→ role → role_permission → 可操作权限列表 → 放行</text>
+ <text x="30" y="484" font-size="10.5" fill="#1f3a5f"><tspan font-weight="600">同步链路：</tspan>应用接口注解操作名 → 中台通用同步接口 → operation → 按角色勾选写入 role_permission</text>
+</svg>
+<table>
+<tr><th>关联</th><th>基数</th><th>关键字段</th><th>业务语义（已确认）</th></tr>
+<tr><td>tenant_id 维度 → role / operation / user_role</td><td>1 : N</td><td>tenant_id</td><td>租户注册时生成 tenant_id（已确认），角色、操作与用户授权都按租户归属、查询带租户维度；按常规设计宜有租户主数据表承载注册 / 状态 / 租户级配置，当年是否独立成表待核对，也可能放在配置表或外部系统</td></tr>
+<tr><td>user ↔ role（经 user_role）</td><td>N : N</td><td>user_id + tenant_id + role_id</td><td>用户同样挂在租户下，但通过「用户-租户-角色」关联表达而非直接绑在 user 表：同一 SSO 用户可在多个租户持有角色，登录只加载已持有租户的角色；租户停用可从租户维度统一收口</td></tr>
+<tr><td>role ↔ operation</td><td>N : N（经 role_permission）</td><td>role_id + permission_id</td><td>中台用户权限表针对角色勾选可拥有的操作列表</td></tr>
+<tr><td>应用接口 → operation</td><td>同步</td><td>操作名（接口注解）</td><td>注解散落在各应用，中台提供通用接口由所有应用引入，点击同步拉取全部操作列表</td></tr>
+</table>
+<p><span class="tag design">待核对</span>通用安全原则：<code>tenant_id</code> 应由服务端登录态 / 网关注入，不接受请求参数；鉴权校验放在服务端接口层，而非前端菜单。</p>
+<h3 id="sec-2-2">待回忆的细节</h3>
+<ul>
+ <li><span class="tag ok">较可能有（页面佐证）</span>当时有<b>单独的租户管理页面</b>：能看到租户、租户对应哪些系统、哪些系统拥有权限——说明一定有承载<b>租户主数据 + 租户-系统授权</b>的地方。按设计拆：租户表（tenant_id、名称、状态）+ 租户-系统授权 / 角色权限；是否独立成表、表名与注册流程细节<b>记不清</b>，被问别编表名</li>
+ <li><span class="tag ok">已确认</span>是一个<b>内部自定义注解</b>（名字记不清，口述记为 <code>@Operation(...)</code>）：Java 注解本身只是标记，关键是<b>扫描接口上的注解拿到操作名</b>、同步进中台的 operation 列表</li>
+ <li><span class="tag ok">已确认（部分）</span>权限结果<b>有缓存</b>：按<b>角色</b>缓存其操作权限列表（角色少、改一次影响多人；用户权限集 = 多角色权限并集，读取时合并）。<b>角色权限更新后系统不会自动感知</b>，所以中台提供了一个<b>手动刷新缓存的按钮</b>，点了清缓存重建。<span class="tag recall">待回忆</span>缓存放哪（本地 / Redis）、有没有 TTL、中台不可用时的降级——如实说「手工刷新；要更好的话是 TTL + 变更通知自动失效」</li>
+ <li><span class="tag recall">待回忆</span>数据字典里具体放了哪些配置项；有没有做行级数据权限（例如只能看本部门单据）</li>
+ <li><span class="tag recall">待回忆</span>实际接入了部门内哪几个模块</li>
+</ul>
+<h3 id="sec-2-3">高频问答</h3>
+<table>
+<tr><th>问题</th><th>回答骨架</th></tr>
+<tr><td>多租户隔离分哪几层？</td><td>租户归属隔离（注册生成 tenant_id，用户只加载已持有租户的角色）、登录装载隔离（SSO 按租户加载角色与可操作权限列表，未完成装载不放行）、配置隔离（角色、权限、字典按租户归属）</td></tr>
+<tr><td>怎么防止越权访问别的模块？</td><td>服务端按登录态确定租户与权限集，接口注解声明操作名，只有中台按角色勾选授权过的操作才允许执行；校验落在接口层而不是前端菜单</td></tr>
+<tr><td>新增一个业务模块要改什么？</td><td>在应用接口注解中写明操作名 → 引入中台通用同步接口并点击同步，把操作列表拉进中台 → 在中台按角色勾选权限、在用户权限表做授权；权限系统代码不用逐模块改</td></tr>
+<tr><td>SSO 是什么机制？和权限中台怎么分工？</td><td>SSO 把认证权交给 IdP（统一身份中心），业务系统不存密码、只认 IdP 签发的票据 / 令牌。流程：<br>未登录跳 IdP → 登录一次建全局会话 → IdP 签发一次性票据回业务系统 → 后端向 IdP 校验票据换可信 user_id → 建局部会话<br><b>分工</b>：SSO 只回答「你是谁」；权限中台拿到可信 user_id 后，按 user_id + tenant_id 装载角色与可操作权限列表<br>常见实现：CAS（票据）、SAML 2.0（XML 断言）、OIDC / OAuth 2.0（ID Token / JWT）<br><span class="tag recall">待回忆</span>接的是公司统一 SSO 的哪种协议、票据是 Ticket 还是 Token</td></tr>
+<tr><td>SSO 登录时权限怎么装载？</td><td>按 user_id + tenant_id 查用户-租户-角色关联，只加载该用户已持有租户的角色与可操作权限列表；装载完成才允许进入对应系统，这样跨租户用户不会串权限</td></tr>
+<tr><td>权限外置成独立服务普遍吗？和注解是什么关系？</td><td><b>普遍</b>，分三种形态：单系统内置 RBAC（Spring Security / Shiro）、部门级共享权限中台（本项目的形态）、公司级 IdP / SSO（管身份与系统准入，细粒度业务权限仍留在应用）<br><b>和注解的关系</b>：注解只负责「在接口上声明操作名」，中台提供配置与权限列表同步、按角色勾选授权 —— 两层，不是互斥<br><span class="tag recall">待回忆</span>注解确切名称；权限变更生效方式与中台故障时的缓存 / 降级方案</td></tr>
+<tr><td>权限结果怎么缓存？改了角色权限怎么生效？</td><td><b>按角色缓存</b>操作权限列表（角色少、改一次影响多人；用户权限集 = 多角色并集，读时合并）<br>改角色权限后系统不自动感知 → 中台有<b>手动刷新缓存按钮</b>，<b>不是短板，是低频变更下的取舍</b>：改的人顺手点、明确知道何时生效，省掉自动失效的隐蔽 bug<br><b>要自动化的话</b>：按角色缓存 → 直接清对应 role 缓存（多节点广播）；按用户缓存 → 用 <code>role_id → user_role</code>（<code>(tenant_id, role_id)</code> 索引）反查批量失效，量大用版本号 / pub-sub 广播；另加 TTL 兜底</td></tr>
+</table>
+
+<h2 id="sec-3">3. 华为 · 用户中心</h2>
+<h4>口述稿（约 50 秒，面试直接说）</h4>
+<div class="talk"><p>第三个是用户中心，存设备用户信息，2–3 亿数据，读多写少。独立成服务是因为多个售后模块都要用这份数据，各建一套口径会乱。查询靠 MongoDB 加分库分表扛住，没上缓存——不是漏了：读多写少、Mongo 性能本身够；这个量级要让缓存覆盖大才有收益，反而引入一致性和失效复杂度。写入没有多渠道并发，没有并发覆盖问题，也不需要特殊的一致性方案。这个项目我主要讲的是「什么时候不加东西」的判断。</p></div>
+<p><span class="tag ok">已确认</span>承载用户信息（主要是设备用户信息）的微服务，<b>敏感字段加密存储</b>；数据规模约 2–3 亿（约<b>百库</b>，每库 200–300 万，合计 2–3 亿），分库分表在<b>应用层路由</b>；采用 MongoDB 与分库分表，读多写少，未引入缓存；写入无多渠道并发，对一致性没有特殊要求。</p>
+<h3 id="sec-3-1">待回忆的细节</h3>
+<ul>
+ <li><span class="tag ok">已确认</span>规模：<b>百库</b>，每库 200–300 万数据（合计 2–3 亿，数字自洽）；<span class="tag recall">待回忆</span>分片键按什么字段（设备标识 / 账号 / 统一用户 ID）——按主查询路径选，被追问别编</li>
+ <li><span class="tag ok">已确认</span>分库分表是在<b>应用层路由</b>（按分片键定位库）；<span class="tag recall">待回忆</span>索引与唯一键怎么设计；以及应用层若按用户维度分片，按设备 sn 查怎么定位库（映射表 / 广播）</li>
+ <li><span class="tag recall">待回忆</span>加密存储细节：加密算法（AES / SM4）、字段级还是库级、密钥管理与轮换——记不清就只说「敏感字段加密存储」，别编</li>
+ <li><span class="tag ok">已确认</span>读 QPS 约 <b>100–200</b>（不算高）；调用方主要是<b>权益服务</b>以及<b>门店服务</b>等其他系统查用户基础信息；写入无多渠道并发（写入 QPS 量级待回忆）</li>
+</ul>
+<h3 id="sec-3-2">高频问答</h3>
+<table>
+<tr><th>问题</th><th>回答骨架</th></tr>
+<tr><td>用户中心为什么要独立成服务？</td><td>设备用户信息是多个售后模块共用的基础数据，独立后统一出口、避免各模块各建一套用户表导致口径不一</td></tr>
+<tr><td>2–3 亿数据，查询接口怎么扛量？</td><td>靠分库分表 + MongoDB 自身查询性能，读多写少，不额外堆缓存<br>· 规模：<b>百库 × 每库 200–300 万</b>（合计 2–3 亿），分库分表在<b>应用层路由</b><br>· 读 QPS 约 <b>100–200</b>，调用方是权益服务、门店服务等查用户基础信息 —— 单库小、QPS 不高，Mongo 完全够<br>· 注意：应用层按某字段路由，查询得带那个分片键，否则跨库扫；按用户维度分片时，按 sn 查要有映射或另走路径<br><span class="tag recall">待回忆</span>分片键</td></tr>
+<tr><td>为什么不设缓存？</td><td>这是取舍而不是遗漏：读多写少但 MongoDB 查询性能已满足要求；数据量 2–3 亿，缓存要覆盖大量数据才能有收益，却会引入缓存与数据库一致性维护、失效策略等额外复杂度。性能没成为瓶颈就不加缓存，用简单架构换低维护成本</td></tr>
+<tr><td>写入一致性怎么保证？</td><td>先说清前提：没有多渠道并发写入，就不存在并发覆盖与跨渠道一致性冲突，因此没有特殊一致性要求，也不需要分布式锁或复杂补偿；单渠道写入按常规持久化即可</td></tr>
+</table>
+
+<h2 id="sec-4">4. 腾讯 · 跨境商户履职系统（BOSS）</h2>
+<h4>口述稿（约 50 秒，面试直接说）</h4>
+<div class="talk"><p>第四个是腾讯跨境商户体系里的<b>商户系统</b>——负责商户入驻和商户资料查询；核心是入驻前的资格审核（KYC），审核过了才能入驻，资料查询本身不复杂。原来的 KYC 流程编排在外部审批系统里，我们只能拿到审批结果这个粒度的回传，没有环节级状态和过程材料：想看一笔单走到哪只能跳到审批系统逐笔查，运营没法批量筛「卡在哪一步超过多久」的单。我参与的重构核心是把编排权和状态定义收回系统内：自己定义环节状态和留痕，有逐单进度和时间基准，才能做超时预警和批量催办。做法是一张申请单上做 13 个分段状态——受理、真实性审核、结论分流、终态四段；校验分三层推进：预校验、资料完整、自恰性加真实性；状态纳入签名防篡改，key_no 防重复提交；并发用预期前置状态做更新条件，改不动就重读，没加版本号字段。我负责整块 KYC 流程重构的开发——重写了整个状态机流程，也做了接口测试；刚提测就被调去信用卡分期，那边测试流程预期两个月，赶不上上线放量，所以上线和灰度不是我做的，原计划是影子双跑、逐单比对结果。</p></div>
+<p><span class="tag ok">已确认</span><b>系统定位</b>：跨境商户体系中负责<b>商户入驻</b>与<b>商户资料查询</b>的系统；商户资料查询本身不复杂，<b>系统核心难点在入驻的 KYC 履职流程</b>（入驻前需通过资格审查）。本人作为商户履职系统重构的核心开发人员。原 KYC 流程复杂、包含多次审批，编排权归属外部审批系统；本系统只拿到「审批中 / 审批拒绝」等审批结果粒度，没有环节级状态与过程材料留存，想看单笔走到哪个环节只能去审批系统查，系统内无单一主体能回答单笔进度，可观测建设与日常运营复杂；重构将编排控制权收回系统内，建立环节级状态与留痕，实现逐单进度可追踪、卡点可定位。<b>本人负责整块 KYC 流程重构开发：重写整个状态机流程 + 接口测试；刚提测即被调岗到信用卡分期，测试流程预期 2 个月，赶不上上线放量，未参与上线与灰度（原计划影子双跑、逐单比对结果）。</b></p>
+<p class="warn"><span class="tag design">口径提示</span>标<span class="tag ok">已确认</span>的部分来自 iWiki 4008840995（商户入驻 KYC 库表说明 + 状态机图，真实设计文档）；标<span class="tag design">待核对</span> 的来自《面试速查-发卡权益与商户平台.md》，凡标反推 / 遗留的别讲成已落地。你只需核对哪些是你实际写的代码。</p>
+<h3 id="sec-4-1">核心设计线索</h3>
+<ul>
+ <li><span class="tag ok">已确认</span><b>13 态分四段</b>：受理段（10 受理 / 11 待提审 / 12 待审核）→ 真实性审核段（20 机审通过 / 21 机审异常 / 22 真实性审核通过）→ 结论分流段（30 审核通过 / 31 待撤销 / 32 高风险待补 EDD / 33 可疑待人工确认）→ 终态段（40 审核拒绝 / 41 放号成功 / 42 已撤销）</li>
+ <li><span class="tag ok">已确认</span><b>校验按三层推进</b>：预校验（面板约束完整性 + 值有效性 + 唯一性）→ 资料完整校验（业务场景维度）→ 自恰性 + 真实性（机审 / 机审异常人工确认 / 人审三处复用同一套）。文档没写「六类 / 三阶段」这两个词，是照状态图归出来的：合计 3 + 1 + 2 = 六类、三层，讲的时候说「按图就是这三层、六项」</li>
+ <li><span class="tag ok">已确认</span><b>申请单一张表</b>：<code>商户入驻KYC申请单表</code>（单库单表，主键 <code>Fid</code>，索引 <code>Fkey_no</code> / <code>Fmodify_time</code>）；<code>Fkey_no</code> 做受理幂等防重复点击，<code>Fstatus</code> 纳入 <code>Fdb_sign</code>（参与签名字段 6 个）防手改，<code>Ffail_status</code> 记扭转到待撤销时的前置态，商户资料与 EDD 补充材料<b>均加密存储</b></li>
+ <li><span class="tag ok">已确认</span><b>状态机控制器落在本系统 <code>fx-boss-trpc-server</code></b>：控制权收回 = 编排与状态定义回到本服务，不再挂在外部审批系统上；iWiki 4008840995 那张状态机图和申请单表就是这套控制器定义的东西，和 12.2 技术栈一栏（Go 服务 fx-boss-trpc-server、数据库 CAS、扫在途单）对得上</li>
+ <li><span class="tag design">待核对</span>三层数据模型里只有<b>申请单</b>被该页证实；<b>事件单（业务逻辑）/ 履职记录表（只留痕）</b>两张表该页没有，可能在另一页设计稿里 —— 面试讲「申请单是已落地的表；事件单与留痕是当时按「一个事件可能对应多条留痕」拆的分层」，别报没见过的表名</li>
+ <li><span class="tag design">待核对</span>四阶段上线：影子期双跑只算不生效、逐单 diff → 按「业务场景 × 单据类型」灰度 → 扩场景 → 老流程下线（该页未涉及；你本人未参与上线，按原计划口径讲）</li>
+</ul>
+
+<h3 id="sec-4-2">状态机与申请单表（iWiki 4008840995 已确认）</h3>
+<p class="note">以下全部是真实设计文档里的内容，可以放心讲。先记两条主线：<b>13 态分四段</b>、<b>校验分三层</b>；再有 4 处「文档自己没写完」的遗留（本节末尾列），被追问时如实说是遗留，反而是加分项。</p>
+
+<h4>① 13 个状态：按履职语义分段编号</h4>
+<table>
+<tr><th>段</th><th>状态码与含义</th><th>这一段回答什么</th></tr>
+<tr><td><b>受理段</b></td><td><code>10</code> 受理 · <code>11</code> 待提审 · <code>12</code> 待审核</td><td>单子是否被接住、资料是否齐、需要谁先补材料</td></tr>
+<tr><td><b>真实性审核段</b></td><td><code>20</code> 真实性机审通过 · <code>21</code> 真实性机审异常 · <code>22</code> 真实性审核通过</td><td>机审 / 人工确认 / 人审走到了哪一档</td></tr>
+<tr><td><b>结论分流段</b></td><td><code>30</code> 审核通过 · <code>31</code> 待撤销 · <code>32</code> 高风险待补充证明材料 · <code>33</code> 可疑待人工确认</td><td>多渠道评估后的四种不同去向（通过 / 高风险补 EDD / 可疑人工确认 / 撤销）</td></tr>
+<tr><td><b>终态段</b></td><td><code>40</code> 审核拒绝 · <code>41</code> 放号成功 · <code>42</code> 已撤销</td><td>结束：被拒、放号成功、撤销完成</td></tr>
+</table>
+
+<h4>② 流转：主线 + 每条分支的出口</h4>
+<table>
+<tr><th>从</th><th>到</th><th>触发条件</th></tr>
+<tr><td>（提交）</td><td><code>10</code> 受理 / <code>40</code> 审核拒绝</td><td><b>预校验</b>：面板约束完整性 + 值有效性 + 唯一性；不通过直接拒绝，不进人工</td></tr>
+<tr><td><code>10</code> 受理</td><td><code>12</code> 待审核 / <code>11</code> 待提审</td><td><b>资料完整校验</b>（按 <code>Fbusiness_scene</code> 业务场景口径）通过 → 待审核；不通过 → 待提审（运营补材料）</td></tr>
+<tr><td><code>11</code> 待提审</td><td><code>12</code> 待审核</td><td>运营人员操作补齐材料</td></tr>
+<tr><td><code>12</code> 待审核</td><td><code>20</code> 机审通过 / <code>21</code> 机审异常 / <code>40</code> 拒绝</td><td><b>机审</b>（自恰性 + 真实性）三个出口：通过 / 异常 / 不通过</td></tr>
+<tr><td><code>20</code> 机审通过</td><td><code>22</code> 真实性审核通过 / <code>40</code> 拒绝</td><td><b>人审</b>（自恰性 + 真实性）通过 / 不通过</td></tr>
+<tr><td><code>21</code> 机审异常</td><td><code>20</code> 机审通过 / <code>40</code> 拒绝</td><td>机审异常<b>人工确认</b>通过 → 回到 <code>20</code> 主线；不通过 → 拒绝。<b>没有单独的「已确认」态</b>，异常单确认通过后就并回主线</td></tr>
+<tr><td><code>22</code> 真实性审核通过</td><td><code>30</code> / <code>32</code> / <code>33</code> / <code>40</code></td><td><b>多渠道评估</b>四岔：通过 → 审核通过；高风险 → 待补 EDD；可疑 → 待人工确认；不通过 → 拒绝</td></tr>
+<tr><td><code>32</code> 高风险待补充证明材料</td><td><code>30</code> 审核通过 / <code>40</code> 拒绝</td><td>运营补齐 EDD 材料 → 通过；<b>长时间未补充 → 拒绝</b>（超时出口，靠时间基准 + 在途单扫描）</td></tr>
+<tr><td><code>33</code> 可疑待人工确认</td><td><code>30</code> 审核通过 / <code>40</code> 拒绝</td><td>人工确认可通过 / 不通过</td></tr>
+<tr><td><code>30</code> 审核通过</td><td><code>41</code> 放号成功（终）</td><td>放号成功后回写 <code>Fspid</code></td></tr>
+</table>
+<p><b>撤销链路（<code>31</code> 待撤销 → <code>42</code> 已撤销）没画进这张状态机图</b>：<code>Fstatus</code> 枚举里有这两个态，表里还有 <code>Ffail_status</code>（注释「扭转到 31 状态时的前置状态」）—— 说明撤销是从在途态打出的一条<b>横切动作</b>，打完把原状态记在 <code>Ffail_status</code>，处理完落到 <code>42</code>。被问到就这么讲：主图是正向审核流，撤销是旁挂的一条线。</p>
+<p><b>并发控制（已确认）</b>：每次迁移落库都带上预期前置态作条件 —— <code>update ... set Fstatus = 新态 where Fid = ? and Fstatus = 预期前置态</code>，影响行数 0 就是被别处推进过，重读当前态再判断；没有独立的 version 列，状态即版本（状态机每条边本身限制了合法前置态，条件更新就够）。<b>这是自己写的，也是当时团队普遍手法</b>：很多更新 / 迁移代码都会先比前置状态，不加字段、成本极低、简单有效。</p>
+
+<h4>③ 申请单表：字段都在干什么</h4>
+<table>
+<tr><th>字段</th><th>作用</th><th>为什么这么设计 / 能延伸讲什么</th></tr>
+<tr><td><code>Fid</code> / <code>Fcreate_time</code> / <code>Fmodify_time</code></td><td>自增主键、创建 / 修改时间；<code>Fmodify_time</code> 建了索引</td><td>改时间有索引 → 在途单扫描、超时预警、增量捞取都按它筛</td></tr>
+<tr><td><code>Fkey_no</code></td><td>申请唯一编号，注释写明「防止一次操作因重复点击提交而发起的重复请求」</td><td>受理幂等键。注意文档里它只建了<b>普通索引</b>（<code>KEY Fkey_no</code>，不是 <code>UNIQUE KEY</code>）——如果当年没另加唯一约束，防重就落在应用层先查后写；被追问别讲成数据库唯一约束兜底</td></tr>
+<tr><td><code>Fbusiness_scene</code></td><td>业务场景</td><td>决定「资料完整校验」按哪套口径判（同一张表装不同场景的单）</td></tr>
+<tr><td><code>Fapproval_type</code></td><td>1 商户入驻 / 10 BD 页面入驻</td><td>注释写明「区分为 API 类型和 web 页面类型」：两条入口共用一张申请单表，靠类型字段区分</td></tr>
+<tr><td><code>Fmerchant_info_detail</code></td><td>待审商户资料，由 <code>PanelMerchantDataVO</code> 序列化成 JSON 存 longtext，<b>加密存储</b></td><td>材料快照随单走；加密意味着不能按内容检索，检索靠结构化字段（公司名等）</td></tr>
+<tr><td><code>Fext_biz_data</code></td><td>待提升或 EDD 的补充材料，<b>加密存储</b></td><td>对应 <code>32</code> 态：高风险单的 EDD 材料单独一个字段，不覆盖原始资料</td></tr>
+<tr><td><code>Fstatus</code></td><td>13 态状态位</td><td>状态即进度：一张单上就能回答「卡在哪一步」</td></tr>
+<tr><td><code>Ffail_status</code></td><td>扭转到 <code>31</code> 时的前置状态</td><td>撤销要能说清「从哪一步撤的」，也便于撤销失败 / 取消时回到原态</td></tr>
+<tr><td><code>Freject_reason_code</code> / <code>Freject_reason_desc</code> / <code>Fspid</code></td><td>失败原因分类 / 说明；放号成功后的 spid</td><td>拒绝原因分类在文档里标着「TODO：具体分类待编码时细分」—— 遗留，别讲成已细分好</td></tr>
+<tr><td><code>Fcompany_name</code> / <code>Fregister_data_unique_key</code></td><td>公司名（方便检索）；唯一性校验字段</td><td><code>Fregister_data_unique_key</code> 就是预校验里「唯一性」那一项的落点（文档未给它建索引）</td></tr>
+<tr><td><code>Fdb_sign</code> / <code>Fdb_sign_version</code></td><td>db 签名 + 版本号；参与签名字段：<code>Fbusiness_scene</code>、<code>Fkey_no</code>、<code>Fapproval_type</code>、<code>Fmerchant_info_detail</code>、<code>Fstatus</code>、<code>Fext_biz_data</code></td><td><b>状态在签名字段里</b> → 谁绕过流程直接改 <code>Fstatus</code>（或改材料），签名立即对不上，防手改；版本号给「签名算法 / 参与字段增减」留平滑迁移的口子（旧签按旧版本重算）</td></tr>
+<tr><td><code>Flstate</code></td><td>物理状态：1 有效 / 2 已删除</td><td>逻辑删除，单表不物理删，留审计</td></tr>
+</table>
+
+<h4>④ 这张表 + 状态机自己没写完的地方（被问到如实说，是加分项）</h4>
+<ul>
+ <li><code>31</code> 待撤销 / <code>42</code> 已撤销<b>没有状态机边</b>：只有枚举与 <code>Ffail_status</code> 的注释，撤销链路当时还没画进主图</li>
+ <li><code>33</code> 可疑待人工确认<b>只配了人工出口</b>（可通过 / 不通过），<b>没有超时出口</b> —— 和 <code>32</code> 的「长时间未补充 → 拒绝」对比，是个可改进点</li>
+ <li><code>Freject_reason_code</code> / <code>Desc</code> 标着 TODO 待编码时细分；<code>Fregister_data_unique_key</code> 没建索引</li>
+ <li><code>Fkey_no</code> 是普通索引而非唯一索引，防重靠应用层</li>
+</ul>
+
+<h3 id="sec-4-3">待回忆的细节</h3>
+<ul>
+ <li><span class="tag ok">已确认</span>负责<b>整块 KYC 流程重构的开发</b>：<b>重写整个状态机流程</b> + <b>接口测试</b>（状态机是自己实现的）</li>
+ <li><span class="tag ok">已确认</span><b>没有参与上线</b>：刚提测即被调岗到信用卡分期，测试流程预期 2 个月、赶不上上线放量；原计划是<b>影子双跑、逐单对比新旧结果</b>再灰度——不要讲成上线做过</li>
+ <li><span class="tag recall">待回忆</span>材料快照与审核明细的加密方式、密钥管理，以及读侧权限控制（设计稿注明留痕表自身防删改与读侧权限未写）</li>
+ <li><span class="tag ok">已确认</span>并发控制是<b>直接以预期前置状态作更新条件</b>：<code>update ... set Fstatus = 新态 where Fid = ? and Fstatus = 预期前置态</code>，影响行数为 0 说明被别处推进过 → 重读当前态再判断是否合法流转，不重试盲写。表里也确实没有独立 version 列，跟表结构自洽（对应状态枚举的合法迁移表 + CAS，非法流转落不进去）。<b>这段是自己亲手写的</b>；而且前置比较状态是当时普遍手法——很多代码迁移 / 更新前都会先比一下当前状态，简单、有效、不加额外字段</li>
+</ul>
+<h3 id="sec-4-4">高频问答</h3>
+<table>
+<tr><th>问题</th><th>回答骨架</th></tr>
+<tr><td><b>原有系统为什么监控不到详细进度？</b></td><td>不是没做埋点，而是状态主权不在本系统：一次 KYC 涉及多次审批，但同步回来的只有「审批中 / 审批拒绝」这类审批结果，既没有环节级状态定义，也没有详细过程材料留存。系统内没有单一主体能回答「这一单现在到了哪个环节」，想看只能跳转到外部审批系统，因此统一监控、超时预警和运营分析都无从谈起</td></tr>
+<tr><td><b>面试追问：为什么最初要把编排放在审批系统？</b></td><td><span class="tag ok">已确认</span>原系统不是你设计的，入职时已是这个形态 —— 别用「我们当初」揽前人的责任，也别评价「前人没设计好」<br><b>说话顺序</b>：先划边界 → 客观还原成因 → 把话接到自己做的重构上<br><b>参考说法</b>：「原系统在我入职前就已成形，不是我设计的。早期这类 KYC 以人工审核为主、流程与合规口径变动频繁，复用审批系统现成的编排与人工审批能力能最快支撑上线，当时是能跑通的方案；后来单据量与履职环节增多、合规回溯和运营时效要求提高，状态主权在系统外、只能逐单查的问题才暴露，所以我参与重构的核心动作，就是把编排权和状态定义收回本系统内」<br><span class="tag design">待核对</span>早期立项背景与单量级未确认，讲「业务阶段与约束变化」即可，别编数字</td></tr>
+<tr><td><b>既然审批系统能查，为什么还要把编排权收回来？</b></td><td>「能查」不等于「可运营」：<br>· 审批系统能查只是<b>逐单查</b> —— 想看某一笔可以跳过去，但没法按环节、停留时长、责任人做全量扫描与批量筛选，运营捞「卡在某一步超过多久」的单只能一笔笔查<br>· 根因：编排权在外部时，本系统定义不了环节、留不下过程材料，状态、进入时间、超时阈值、责任人都不在本系统内<br>· 所以只有把控制权收回系统内，自己定义环节级状态、记录留痕、维护时间基准，逐单追踪、卡点定位、超时预警、批量催办才有落点</td></tr>
+<tr><td>重构后怎么做到逐单可追踪、卡点可定位？</td><td>把编排与状态定义收进本系统，按履职环节建立状态语义、过程留痕与状态时间基准：单笔可逐环节追踪、定位卡点，全量可按环节 / 停留时长扫筛选，超时预警与批量催办才有数据基础<br><span class="tag ok">已确认</span>13 态分四段、<code>Fstatus</code> 即进度、<code>Fmodify_time</code> 有索引可做在途扫描 —— 这三点 iWiki 4008840995 里都有<br><span class="tag design">待核对</span>事件单 / 履职记录两层表该页未见，按设计稿口径讲</td></tr>
+<tr><td><b>新流程的状态机怎么设计？</b></td><td><span class="tag ok">已确认</span><b>一张申请单 + 13 个分段状态</b>，不把机审、人审拆成多张单 —— 状态本身就能回答「卡在哪个环节」<br><b>四段编号</b>：<br>· 受理段 <code>10</code> 受理 / <code>11</code> 待提审 / <code>12</code> 待审核<br>· 真实性审核段 <code>20</code> 机审通过 / <code>21</code> 机审异常 / <code>22</code> 真实性审核通过<br>· 结论分流段 <code>30</code> 审核通过 / <code>31</code> 待撤销 / <code>32</code> 高风险待补 EDD / <code>33</code> 可疑待人工确认<br>· 终态段 <code>40</code> 审核拒绝 / <code>41</code> 放号成功 / <code>42</code> 已撤销<br><b>主线</b>：预校验 → 受理 → 资料完整校验 → 待审核 → 机审（自恰性 + 真实性）→ 人审 → 真实性审核通过 → 多渠道评估 → 审核通过 → 放号成功<br><b>分支</b>：预校验 / 机审 / 人审 / 多渠道评估不通过 → 直接拒绝；资料不完整 → 待提审（运营补）；机审异常 → 人工确认通过后并回 <code>20</code>；评估高风险 → 待补 EDD（长时间未补 → 拒绝）；评估可疑 → 待人工确认<br><b>遗留</b>：撤销（<code>31</code>→<code>42</code>）没画进主图，靠 <code>Ffail_status</code> 记前置态；<code>33</code> 只有人工出口、没有超时出口<br>细节见上一节</td></tr>
+<tr><td><b>新库表的核心设计是什么？</b></td><td><b>三层各答一个问题：</b><br>① <b>申请单 = 现在在哪</b> —— 一次入驻一条，状态机就跑在这一行上，状态即进度，所以单行能追进度、按时间就能扫在途单<br>② <b>事件单 = 每个环节的结论</b><br>③ <b>履职记录表 = 每次动作的细节</b> —— 一个事件可能对应多条留痕（核两个人 = 1 条事件 + 2 条留痕），才要拆开、且只追加<br><b>两条取舍：</b><br>· 可信靠签名不靠约定 —— 状态和材料都纳入签名，谁绕过流程改库立马对不上；带版本号方便演进<br>· 防重靠业务唯一编号，不靠数据库自增<br><b>再加两条：</b>敏感材料加密存、逻辑删除留审计；不复用老审批表，新老并行、旧表只读<br><span class="tag ok">已确认</span>申请单这套在 iWiki 4008840995；<span class="tag design">待核对</span>事件单 / 履职记录表只在设计稿里，别报表名</td></tr>
+<tr><td>为什么产出不可逆要先影子双跑？</td><td><span class="tag design">待核对</span>商户放号 / 渠道调用不可回滚，直接切量出错影响真实商户；双跑只算不生效，逐单比对结论后再放量</td></tr>
+<tr><td>状态机怎么防并发和篡改？</td><td><b>并发：CAS</b> —— 直接以预期前置状态作更新条件 <code>update ... set Fstatus = 新态 where Fid = ? and Fstatus = 预期前置态</code>；影响行数 0 就是被别处推进过 → 重读当前态再判断，不盲写<br>· 效果：防后写覆盖、防非法流转、防重复推进<br><span class="tag ok">已确认</span><b>防篡改</b>：<code>Fstatus</code> 在 <code>Fdb_sign</code> 的 6 个参与签名字段里（连同 <code>Fbusiness_scene</code>、<code>Fkey_no</code>、<code>Fapproval_type</code>、<code>Fmerchant_info_detail</code>、<code>Fext_biz_data</code>），每次迁移重算签名 → 直接改状态或改材料签名立刻对不上；<code>Fdb_sign_version</code> 给算法 / 字段变更留迁移口子<br>· 另加：<code>Fkey_no</code> 防重复提交，<code>Flstate</code> 逻辑删除不物理删<br><b>口径</b>：没加乐观锁版本号字段，状态即版本 —— 状态机每条边本来就限制了合法前置态，条件更新就够</td></tr>
+<tr><td>拿状态当条件做并发控制，是通用做法吗？局限在哪？</td><td><b>通用</b>，本质是数据库层的 CAS / 条件更新，不是状态机专属<br>· 同手法：库存扣减 <code>where stock &gt;= n</code>、支付单推进 <code>where status = 待支付</code>、幂等消费 <code>where status = 待处理</code><br>· 优点：零额外字段，一条 SQL 原子完成判断 + 写入，顺带挡掉非法流转<br>· 前提：状态单调推进不复用、每次迁移必改状态、同状态内改内容另有约束（这里有签名）<br><b>局限</b>：<br>① 同状态内原地修改（<code>A→A</code> 重试计数、只改内容）分辨不出 → 配 <code>version</code> / <code>updated_at</code><br>② 要区分哪次请求 / 谁改的 → 用幂等 token 当条件<br>③ 竞争激烈 → 失败方退避重读，别死循环<br>④ 只管单行 → 跨表 / 跨行一致性仍要事务<br>⑤ 条件混业务判断（余额、库存、额度）→ 用相对更新 <code>stock = stock - n</code> 放进同一条 <code>where</code><br><b>一句话</b>：能用前置状态就用，不够再加版本号</td></tr>
+</table>
+
+<h2 id="sec-5">5. 腾讯 · 信用卡发卡权益链路</h2>
+<h4>口述稿（约 50 秒，面试直接说）</h4>
+<div class="talk"><p>第五个是信用卡发卡的权益链路，用户满足条件后开放权益门槛、领取和核销。我负责 BO 层，也就是面向数据库的原子读写；整体方案和申卡链路不是我主导。链路分五段：配置、发放、领取、核销、补偿 —— 发放由中台调 BO，一个本地事务写 5 张表；领取和核销在卡券实例表上做状态 CAS 推进。难点是异步触发下怎么防重复、防丢失、防乱序：发放入口按 applyID 两次查重，落库用 <code>Ftrans_id</code> 主键和带前置态的 CAS，失败让上游重试、再靠 <code>ucc_batch</code> 两个批跑补发和同步卡券状态。用户维度表按 <code>uid%10</code> 分表，老表沿用不新建。</p></div>
+<p><span class="tag ok">已确认</span>发卡业务有两条核心链条：<b>申卡核心链路</b>——用户提交申请后由银行处理审批；<b>权益链路</b>——用户满足条件后开放权益门槛，支持领取权益与保存权益使用情况。你参与的是权益链路重构的一部分，主要负责 <b>BO 层原子链路</b>，即面向数据库的原子读写交互；未参与申卡核心链路，也不是权益链路整体方案的主导者。</p>
+
+<h4>展开：被追问「发卡是什么、你做的哪一段」怎么讲</h4>
+<p class="note">先给全景（两条链路），再把自己缩进权益链路的 BO 层，最后主动划线说「申卡链路我没做」—— 这样对方不会往银行对接细节问。</p>
+<table>
+<tr><th>链路</th><th>回答什么问题</th><th>大致流程</th><th>你</th></tr>
+<tr><td><b>申卡核心链路</b></td><td>这个人能不能拿到卡</td><td>提交申请 → 资料校验 / 风控 → 送银行审批 → 银行返回结果（通过 / 拒绝 / 额度）→ 制卡寄卡 → 激活绑卡</td><td>没参与，别展开</td></tr>
+<tr><td><b>权益链路</b></td><td>拿到卡、满足条件后该给他什么、他领没领、用没用</td><td>用户满足条件（首刷、消费达标等）→ 判定达标 → 开放权益门槛（发放资格）→ 用户领取 → 记录使用 / 核销</td><td>参与重构，只负责 BO 层</td></tr>
+</table>
+<p><b>权益链路内部按 AO / BO 划界（重构判据）</b>：</p>
+<table>
+<tr><th>层</th><th>做什么</th><th>原来的问题</th></tr>
+<tr><td><b>AO 场景编排</b></td><td>达标、发放、领取、查询这些流程怎么串；批跑补丢失事件</td><td>编排散在接口和接入层，5 个存量服务边界模糊，一条发放逻辑散多处，出问题排查困难</td></tr>
+<tr><td><b>BO 原子操作</b></td><td>单一数据域的原子读写：落凭证、记流水、改账户；批跑核对数据</td><td>各服务直连库、职责混在一起，异步一乱就不知道谁写坏了</td></tr>
+</table>
+<p><b>达标谁触发（会被追问）</b>：不是用户在我们系统里点的 —— 信用卡消费发生在银行侧，达标信号来自<b>外部</b>：交易事件推送 / 银行账单回流（准实时或定时批，具体通道记不清，别硬报 MQ 或定时任务）。我们收到后做<b>达标判定</b> → 走发放（AO 编排）→ BO 落凭证、流水、账户。<b>正因为是外部异步触发，才有事件重复、丢失、乱序</b>，机制见 5.1 ③④⑤：入口查重 + 单库事务 + <code>ucc_batch</code> 批跑补发。</p>
+<p><b>你负责的 BO 层一句话</b>：<code>ucc_privilege_bo</code> 收口单一数据域的原子读写——一次发放用一个本地事务写 5 张表，靠入口查重、<code>Ftrans_id</code> 主键、带前置态的 CAS 把单次写做对做稳；跨服务的一致性交给上游重试和 <code>ucc_batch</code> 批跑，不由 BO 承担。老表沿用、不新建表，避免 DDL 牵连未改服务。</p>
+<p class="warn"><span class="tag recall">不熟的边界（别展开）</span>① 中台 <code>ucc_privilege_server</code>（C++）本地无源码，领取 / 核销主体的幂等与重试语义无法确认；② 发放调用方不在本地仓库，上游重试行为无法验证；③ 申卡链路的银行对接 / 风控细节（不是你做的）。<b>表结构与防重防漏机制见 5.1 代码基线，可以放心讲。</b></p>
+
+<h3 id="sec-5-1">5.1 代码基线：链路、表结构与一致性（已确认）</h3>
+<p class="note"><b>证据口径</b>：以下来自本地代码仓库 <code>origin/master</code> 的 <code>ucc_privilege_bo</code> / <code>ucc_svzone_ao</code> / <code>ucc_batch</code>，是代码事实，比设计稿线索更硬；两者不冲突时优先讲这一节。中台 <code>ucc_privilege_server</code>（C++）本地无源码，涉及它的结论标「推断」。</p>
+
+<h4>① 链路分段：配置 → 发放 → 领取 → 核销 → 补偿</h4>
+<table>
+<tr><th>阶段</th><th>谁做</th><th>落哪</th></tr>
+<tr><td><b>配置</b></td><td>运营后台</td><td><code>t_op_privilege</code>、<code>t_privilege_class</code>、<code>t_regular_relation</code>、<code>t_op_goods</code>（都是单表）</td></tr>
+<tr><td><b>发放</b></td><td>中台调 <code>ucc_privilege_bo</code> 的 <code>AddUserApplyPrivilege</code> / <code>AddUserActivityPrivilege</code>（<code>service/service_rpc.go</code>）</td><td><b>一个本地事务写 5 张表</b>（<code>DoTrans</code>）</td></tr>
+<tr><td><b>领取</b></td><td><code>ucc_svzone_ao.ReceiveUserPrivilege</code> 转发中台 <code>privilege_receive_c</code></td><td><code>t_op_user_goods_%d</code></td></tr>
+<tr><td><b>核销</b></td><td><code>ucc_privilege_bo.VerifyUserCoupon</code></td><td><code>t_op_user_goods_%d</code> 状态置已用</td></tr>
+<tr><td><b>补偿</b></td><td><code>ucc_batch</code>：<code>sync_user_apply_privilege_task</code>、<code>sync_coupon_state_task</code></td><td>—</td></tr>
+</table>
+<p><code>ucc_apply_core_ao</code> 只用 <code>privilege_bo</code> 查权益包，<b>不直接发放</b>（别把申卡链路和发放混在一起）。</p>
+
+<h4>② 核心表：真实表名、分表规则、主键</h4>
+<p class="note">用户维度的表一律 <b><code>uid%10</code> 分表</b>，配置类表是单表 —— 这就是腾讯业务「分库分表」在这条链路上的落地形态。</p>
+<table>
+<tr><th>表</th><th>分表</th><th>主键 / 唯一键</th><th>作用</th></tr>
+<tr><td><code>t_op_privilege</code></td><td>单表</td><td><code>Fprivilege_id</code></td><td>权益定义：类型、获取方式、总/已发/剩余/每日库存、个人上限、有效期、互斥、达标码</td></tr>
+<tr><td><code>t_privilege_class</code></td><td>单表</td><td><code>Fprivilege_class_id</code></td><td>权益包：固定权益列表、上下线状态</td></tr>
+<tr><td><code>t_regular_relation</code></td><td>单表</td><td><code>Fregular_id</code> + <code>Fpackage_id</code></td><td>达标规则与权益关联、银行范围、签名</td></tr>
+<tr><td><code>t_op_goods</code></td><td>单表</td><td><code>Fgoods_id</code></td><td>商品定义：卡券批次、面值、供应商、有效期</td></tr>
+<tr><td><code>t_op_user_privilege_%d</code></td><td>uid%10</td><td><code>Fbkid</code> 自增</td><td><b>用户权益账户</b>：总/已领/可用/已用次数、有效期、可领时间窗、状态、<code>Fver</code>、签名</td></tr>
+<tr><td><code>t_op_act_user_%d</code></td><td>uid%10</td><td><code>(Fuid, Factivity_id, Fjoin_order_id)</code> 唯一</td><td><b>活动参与记录 / 防重依据</b>；<code>Fjoin_order_id</code> = applyID；参与次数与 <code>Funion_key</code> 频控</td></tr>
+<tr><td><code>t_op_user_reach_%d</code></td><td>uid%10</td><td><code>Fbkid</code> 自增</td><td><b>达标次数账户</b>：总达标、剩余、可领、周期已领</td></tr>
+<tr><td><code>t_op_count_record_%d</code></td><td>uid%10</td><td><code>Ftrans_id</code></td><td><b>次数变更流水</b>：变更前后四个计数 + 前后版本号（只插不改）</td></tr>
+<tr><td><code>t_op_user_goods_%d</code></td><td>uid%10</td><td><code>Ftrans_id</code></td><td><b>用户商品 / 卡券实例</b>：状态、卡券批次与卡密、失败码、重试次数、与银行对账状态、物流</td></tr>
+<tr><td><code>t_user_welfare_account</code></td><td>单表</td><td><code>Fapply_id</code></td><td>公益权益账户：捐赠总额</td></tr>
+<tr><td><code>t_user_welfare_record</code></td><td>单表</td><td>复合</td><td>公益按天捐赠流水：金额、消费笔数、日期</td></tr>
+</table>
+
+<h4>③ 怎么防重复（防重）</h4>
+<ul>
+ <li><b>发放入口两次查重</b>：<code>CheckUserJoinActivity(uid, activityID, joinOrderID=applyID)</code>，再加 <code>HasActivityPrivilege(uid, applyID, activityID)</code> —— 老数据 <code>Fjoin_order_id</code> 为空，所以必须二次查；命中直接返回 <code>ErrNoNeedProcess</code></li>
+ <li><b>落库层</b>：<code>user_goods</code>、<code>count_record</code> 用 <code>Ftrans_id</code> 做主键重复写不进去；<code>user_reach</code> 更新校验 <code>RowsAffected == 1</code></li>
+ <li><b>领取与核销</b>：<code>user_goods</code> 状态 CAS，<code>WHERE Ftrans_id=? AND Fstate=preState</code>，影响行数必须为 1；已核销再核销直接返回</li>
+ <li><b>次数与频控</b>：<code>act_user</code> 与 <code>user_privilege</code> 的 total / get / usable 计数 + <code>Funion_key</code> 频控</li>
+</ul>
+
+<h4>④ 怎么防丢失（防漏）</h4>
+<ul>
+ <li><b>发放是单库本地事务</b>：<code>act_user</code>、<code>user_privilege</code>（主卡 + 外卡）、<code>user_goods</code>、<code>user_reach</code>（新增或更新）、<code>count_record</code> 一起提交或回滚（<code>DoTrans</code>）</li>
+ <li><b>入口失败返回错误，上游中台可重试</b>；重试靠上面两次查重保证不会重复发</li>
+ <li><code>user_goods</code> 记 <code>Ferr_code</code> / <code>Ferr_msg</code> / <code>Fretry_times</code>，发放失败可重试</li>
+ <li><b>批跑兜底</b>：<code>sync_user_apply_privilege_task</code> 扫有效申请补发、<code>sync_coupon_state_task</code> 同步卡券状态</li>
+</ul>
+
+<h4>⑤ 怎么防乱序</h4>
+<ul>
+ <li><b>同一 applyID 只发一次</b>（两次查重 + 单事务），重复或乱序的触发在入口就被拦掉</li>
+ <li><b>状态推进靠 CAS</b>（<code>user_goods</code> 带前置态），乱序更新因前置态不匹配而失败</li>
+ <li><b>版本号只做审计、不是乐观锁</b>：<code>user_privilege</code>、<code>user_reach</code> 有 <code>Fver</code>，<code>count_record</code> 记新旧版本；但 <code>user_reach</code> 的更新条件只有 <code>uid + bank + exclude_id + apply_id</code>，<b>没带 Fver</b></li>
+</ul>
+
+<h4>⑥ 风险点（被问「哪里还不够好」时讲，是加分项）</h4>
+<table>
+<tr><th>#</th><th>问题</th><th>位置</th></tr>
+<tr><td>1</td><td><b>库存不严格</b>：只读校验，注释写明「线上配置都是 <code>FtotalCnt=0</code>」，BO 内无扣减逻辑</td><td><code>add_user_activity_privilege_api_impl.go</code></td></tr>
+<tr><td>2</td><td><b>查重是两次查询而非唯一约束</b>，<code>t_op_user_privilege</code> 只有自增主键；两次查询之间并发可能都判「未参与」（推断）</td><td><code>add_user_apply_privilege_api_impl.go</code></td></tr>
+<tr><td>3</td><td><code>user_reach</code> 更新无版本 CAS，并发覆盖只靠事务</td><td><code>repo/user_reach/…</code></td></tr>
+<tr><td>4</td><td>领取与核销主体在中台，本地无法确认其幂等与重试语义</td><td><code>receive_user_privilege_api_impl.go</code></td></tr>
+<tr><td>5</td><td>发放调用方不在本地仓库，上游重试行为无法验证</td><td>—</td></tr>
+</table>
+
+<h3 id="sec-5-2">待回忆的细节</h3>
+<ul>
+ <li><span class="tag recall">待回忆</span>你具体负责的是哪几个 BO 原子服务、哪些数据库读写接口？新写还是改造存量？</li>
+ <li><span class="tag recall">待回忆</span>有没有自己经手的重复 / 丢失 / 乱序真实 case？目前只讲得清代码里的机制（见 5.1），别编故事</li>
+ <li><span class="tag recall">待回忆</span>四步上云与灰度开关你是否参与？</li>
+</ul>
+<h3 id="sec-5-3">高频问答</h3>
+<table>
+<tr><th>问题</th><th>回答骨架</th></tr>
+<tr><td><b>发卡业务有哪两条核心链条？你重构的是哪一段？</b></td><td><span class="tag ok">已确认</span>两条：<b>申卡核心链路</b>负责申请提交后由银行处理审批；<b>权益链路</b>负责用户满足条件后开放权益门槛、领取权益与保存权益使用情况。你参与的是权益链路重构的一部分，主要做 BO 层原子链路（面向数据库的原子读写交互），既不碰申卡核心链路，也不是权益链路整体方案的主导者。先划清这条边界，再往下讲技术细节</td></tr>
+<tr><td><b>AO / BO 怎么划边界？你负责哪一层？</b></td><td>按「场景编排 vs 数据原子」判：跨多个数据域、体现业务流程的放 AO（如权益场景的发放 / 达标 / 领取 / 查询）；单一数据域的读写收口放 BO。你负责的是 <b>BO 层面向数据库的原子读写</b>，目标是把单次数据操作做对、做稳，不负责跨服务场景编排。<span class="tag ok">已确认</span>服务名见 5.1：<code>ucc_privilege_bo</code>（BO 原子读写）、<code>ucc_svzone_ao</code>（领取转发）、<code>ucc_batch</code>（补偿批跑）</td></tr>
+<tr><td><b>BO 原子操作怎么防重、保证单次写入正确？</b></td><td><span class="tag ok">已确认</span>三层防重：<br>① <b>入口两次查重</b>：<code>CheckUserJoinActivity(uid, activityID, applyID)</code> + <code>HasActivityPrivilege(uid, applyID, activityID)</code>（老数据 <code>Fjoin_order_id</code> 为空，必须二次查），命中返回 <code>ErrNoNeedProcess</code><br>② <b>落库</b>：<code>user_goods</code> / <code>count_record</code> 用 <code>Ftrans_id</code> 主键，<code>user_reach</code> 更新校验 <code>RowsAffected == 1</code><br>③ <b>状态推进</b>：<code>user_goods</code> CAS <code>WHERE Ftrans_id=? AND Fstate=preState</code>，影响行数必须为 1；已核销再核销直接返回<br>单次原子性靠一个本地事务写 5 张表（<code>DoTrans</code>）；跨服务一致性不由 BO 承担，交给上游重试 + <code>ucc_batch</code> 批跑补发。完整版见 5.1</td></tr>
+<tr><td><b>只重构了权益链路的一部分，怎么保证和未改部分兼容？</b></td><td>三条：<b>沿用老表、不改表结构</b>，避免 DDL 牵连未改服务；保持接口契约，给调用方相同的读写语义；按接口 / 用户 / 机器维度灰度切量并保留回退。<span class="tag design">待核对</span>四步上云与灰度开关你是否参与待回忆</td></tr>
+<tr><td><b>事件重复 / 乱序 / 丢失，各靠什么兜？</b></td><td><span class="tag ok">已确认</span><b>重复</b>：入口按 applyID 两次查重 + <code>Ftrans_id</code> 主键 + 状态 CAS（影响行数必须为 1）+ <code>Funion_key</code> 频控<br><b>乱序</b>：同一 applyID 只发一次、状态 CAS 带前置态；<code>Fver</code> 只做审计，<code>user_reach</code> 更新条件没带 <code>Fver</code><br><b>丢失</b>：单库事务写 5 张表 + 入口失败让上游重试 + <code>Ferr_code</code>/<code>Fretry_times</code> + <code>ucc_batch</code> 两个批跑补发<br>完整机制见 5.1 ③④⑤</td></tr>
+<tr><td>为什么 BOSS 先影子、发卡直接切量？</td><td>决定性条件是产出可逆可补偿 + 表结构与状态语义不变；发卡可补偿且老表不动，按接口灰度切量即可</td></tr>
+</table>
+
+<h2 id="sec-6">6. 腾讯 · 信用卡分期（预热系统 + 多策略取数）</h2>
+<h4>口述稿（约 50 秒，面试直接说）</h4>
+<div class="talk"><p>第六个是信用卡分期的预热系统，提前按人群包向银行查分期资格和试算结果、缓存起来给运营投放——依据是出账单后这类数据基本不变，缓存才成立。原系统四个问题：两套批跑重复 60–70%；20 多家银行接口 if-else 硬编码，接一个新接口要 3–5 天；主流程黑盒，故障感知 30 分钟以上；单体批跑扩容 2–4 小时。重构做了四层拆分、插件化加载加责任链编排，接口接入从 3–5 天降到 1 天；离线复用实时原子层和缓存策略，按接口、场景、银行限流；新建独立数据池，避免预热批跑拖累账单表；补了缓存准确率、命中率和预热进度的监控。多策略取数按渠道、场景的时效性分级：强时效实时查，弱时效先缓存再回源，非关键只读缓存，用埋点评估准确率来辅助定缓存时长。</p></div>
+<p><span class="tag ok">已确认</span>来自 iWiki 4015759539，以下数字均为文档实数，是六个项目里证据最扎实的一个。</p>
+<h3 id="sec-6-1">核心细节</h3>
+<ul>
+ <li><b>系统用途</b>：按产品给定人群包，提前向银行查询并缓存用户的分期资格与试算信息，供运营分析、定向投放，提升分期转化率。「预热」即提前查回来缓存</li>
+ <li><b>重构背景</b>：进入存量运营阶段，精细化运营要求提高，原系统难以支撑</li>
+ <li><b>原有问题</b>：账单 / 现金分期两套批跑代码重复度 60–70%；20+ 家银行接口 if-else 硬编码，新增下游接口 3–5 天；主流程黑盒，故障感知 30 分钟以上；单体批跑扩容 2–4 小时</li>
+ <li><b>重构方案</b>：批跑 / 编排 / 业务 / 原子四层；插件化数据加载 + 责任链编排；离线复用实时原子层的银行前置机与缓存策略，按接口 / 场景 / 银行限流</li>
+ <li><b>成果</b>：归一化两套流程、消除冗余，新增接口接入 3–5 天 → 约 1 天；新建独立数据池（4 库按日分表，日均千万级、按 8 倍增长设计）—— <b>按日分表是因为预热批跑要扫描遍历，日表把扫描范围锁在当天</b>，也方便按天重跑 / 归档与观测预热进度；补齐缓存准确率 / 覆盖率与预热进度监控面板</li>
+ <li><b>多策略取数</b>：流量增长与银行供给收缩形成 gap，按渠道 / 场景时效性分级——强时效实时查银行、弱时效先缓存再回源、非关键通路只读缓存；对离线批跑设限流上限并与产品对齐，避免挤占实时链路；建立埋点上报与监控评估缓存准确率和命中率，辅助决策缓存时长。<b>缓存可行的依据</b>：分期数据符合标准特征，出账单之后很多数据不会再改变，这种数据稳定性是缓存能成立的前提</li>
+</ul>
+<h3 id="sec-6-2">高频问答</h3>
+<table>
+<tr><th>问题</th><th>回答骨架</th></tr>
+<tr><td>「预热」到底预热什么，为什么不实时查？</td><td>提前把指定人群的分期资格与试算结果从银行查回并缓存，运营投放时直接读缓存，避免瞬时打爆银行接口、也缩短用户侧响应</td></tr>
+<tr><td><b>批跑会不会挤占实时链路？</b></td><td><span class="tag ok">已确认</span>会针对这个场景做限流：给离线批跑设置限流上限，而且上限不是技术单方面拍脑袋，是和产品对齐后定的，在保障实时链路的前提下确定批跑节奏。<span class="tag design">待核对</span>iWiki 方案里写的「按接口 / 场景 / 银行维度限流、离线复用实时原子层」是设计稿口径，确认后再细化</td></tr>
+<tr><td><b>分期数据为什么能用缓存，依据是什么？</b></td><td><span class="tag ok">已确认</span>业务数据本身符合标准特征：出账单之后，很多分期相关数据不会再改变。这种「一段时间后趋于稳定」的特性，才使提前查回并缓存有了理论依据；再按渠道 / 场景的时效性分级使用，稳定数据走缓存、强时效仍走实时银行</td></tr>
+<tr><td><b>缓存数据不准怎么办？</b></td><td><span class="tag ok">已确认</span>建立埋点上报和监控，本来就是为了持续评估缓存的<b>准确率与命中率</b>，用数据决定缓存时长，而不是靠拍脑袋定一个过期时间。配合分级策略：强时效不走缓存，弱时效先查缓存再回源，非关键通路只读缓存，发现准确率下降就收紧缓存范围或缩短时长</td></tr>
+<tr><td><b>为什么新建数据池表，不复用账单表？</b></td><td><span class="tag ok">已确认</span>账单表本身庞大且高频使用，预热数据写进去会加重表压力，更关键的是会形成<b>故障传递</b>——预热批跑出问题可能拖累核心账单链路。独立数据池把预热流量与账单表隔离，故障不互串、压力不叠加。<span class="tag design">待核对</span>iWiki 方案里的分库日表按 uid / payopenid 分片、容量按 8 倍增长设计属于文档实数，确认后再报</td></tr>
+<tr><td><b>为什么用库表做预热队列，不用 MQ？</b></td><td><span class="tag ok">已确认</span>预热要对<b>进行中的任务做中途干预和细粒度观测</b>：以库表承载队列，取消任务只要改一行状态、消费端下次读取即跳过；进度按任务聚合直接查；优先级和状态随时调<br>· MQ 不是做不到（TTL / 死信 / 消费端丢弃；消息轨迹 / 消费位点），但都要在 MQ 之外再维护一套状态表，且消息投递后难撤回、只知道「发没发」不知道「这个预热任务跑到哪一步」<br>· 既然状态本来就得落库，就用库表统一承载队列与状态，调度和观测更直接<br>· MQ 的优势是削峰、解耦、吞吐，适合「投递即执行、无需中途干预」的链路<br><span class="tag design">待核对</span>队列划分、优先级规则与状态字段未确认</td></tr>
+</table>
+
+<h2 id="sec-7">7. 六个项目：核心难点 / 价值点 / 权衡点速记</h2>
+<p>面试讲项目时，除了「做了什么」，最好每个都能落到这三句：<b>难在哪 → 值在哪 → 为什么这么取舍</b>。下表按已确认口径收口，带「待核对」的别讲成已落地。</p>
+<table>
+<tr><th style="width:15%">项目</th><th style="width:28%">核心难点</th><th style="width:27%">价值点</th><th style="width:30%">关键权衡</th></tr>
+<tr><td><b>华为 · 消费者权益管理</b></td><td>退换修三包规则复杂、条件与时效多变；原核心逻辑沉淀在 Oracle SQL 单体里，难分层复用与排障；设备履历嵌套变长</td><td>核心逻辑迁至 Java 服务、规则代码化；按业务形式拆分设备 / 权益 / 规则计算 / 统计服务，按设备维度一次取全，扩展性、可维护性与可观测性提升</td><td>嵌套变长数据改存 MongoDB，换灵活建模与查询效率；同一次业务动作多条文档用 MongoDB 多文档事务（配 MongoTransactionManager，Spring @Transactional）保原子，跨服务不走数据库事务；复杂聚合交给独立统计服务，避开 JOIN 短板</td></tr>
+<tr><td><b>华为 · 服务中台</b></td><td>多租户隔离下一个用户可跨租户持有角色，只能加载已持有租户的角色；权限操作名散落各应用，需收敛到中台统一管理</td><td>租户注册发号、SSO 登录按租户装载角色与权限列表后放行；中台提供通用同步接口，新增模块只需同步操作列表并按角色勾选，不改权限系统代码</td><td>注解声明操作名（分散在各应用）+ 中台集中同步配置，用「通用接口 + 按角色勾选」把两层接起来；租户归属放在带 <code>tenant_id</code> 的授权关联而非直接塞进 user 表，换 SSO 账号跨租户复用。<span class="tag design">待核对</span>物理表名与字段</td></tr>
+<tr><td><b>华为 · 用户中心</b></td><td>约 2–3 亿设备用户信息，读多写少，多售后模块共用同一份基础数据</td><td>独立服务统一查询与写入出口，避免各模块各建用户表导致口径不一；MongoDB + 分库分表支撑查询</td><td><b>不设缓存</b>：MongoDB 性能已满足，加缓存会带来一致性与失效成本、2–3 亿数据缓存覆盖收益有限，用简单架构换低维护成本；无多渠道并发写入，所以一致性无特殊要求、不引入锁与补偿。<span class="tag recall">待回忆</span>分库规模与分片键</td></tr>
+<tr><td><b>腾讯 · 跨境商户履职（BOSS）</b></td><td>原 KYC 多次审批但编排权在外部审批系统，本系统只有「审批中 / 拒绝」结果粒度、无过程材料，只能逐单查，无法全量扫描与运营</td><td>编排权与状态定义收回本系统，建立环节级状态、过程留痕与时间基准；逐单可追踪、卡点可定位，并支持按环节 / 停留时长全量扫描、超时预警与批量催办</td><td>收回编排权换来可观测与可运营，代价是重试、超时、人工分配、回调、幂等都要自己兜；产出不可逆，先影子双跑逐单 diff 再放量。<span class="tag design">待核对</span>13 态 / 三层表 / 影子双跑属设计稿线索</td></tr>
+<tr><td><b>腾讯 · 信用卡发卡权益</b></td><td>原链路服务边界模糊、老旧混乱，编排散落接口与接入层，问题排查困难；你只重构权益链路中 BO 层原子读写</td><td>按 Go 重抽框架，划清 AO 场景编排 / BO 原子操作边界、统一数据读写收口，降低维护成本</td><td>老表沿用不新建，避免 DDL 牵连未改服务；BO 只保单次原子，<b>防重用入口两次查重 + <code>Ftrans_id</code> 主键 + 状态 CAS，防漏用单库事务 + 上游重试 + <code>ucc_batch</code> 批跑补发</b>（第 5.1 节）；跨服务一致性不由 BO 承担</td></tr>
+<tr><td><b>腾讯 · 信用卡分期</b></td><td>流量增长与银行供给收缩形成 gap；原两套批跑重复度 60–70%、主流程黑盒；预热批跑与实时链路争抢银行接口资源</td><td>归一化两套预热流程，新接口接入 3–5 天 → 约 1 天；多策略取数保障转化率并控银行调用；补齐缓存命中率 / 准确率与预热进度监控</td><td>缓存 vs 实时：出账单后数据稳定是缓存前提，按渠道 / 场景时效性分级，用埋点评估准确率与命中率定缓存时长；独立数据池 vs 复用账单表：隔离表压力与故障传递；库表 vs MQ：取消、优先级、进度观测要落库，库表更灵活；限流上限与产品对齐。<span class="tag design">待核对</span>分片 / 队列字段</td></tr>
+</table>
+<p class="note"><b>共性提炼</b>：六个项目反复出现的取舍其实只有三条——<b>边界收口</b>（编排权 / 服务边界 / 数据归属归到唯一主体）、<b>状态与事实分离</b>（只追加的留痕 / 流水 + 可更新的当前态）、<b>不为技术而技术</b>（不设缓存、不新建表、不用 MQ，都是因为收益不抵复杂度）。面试时把这三句讲透，比堆组件名更有说服力。</p>
+
+<h2 id="sec-8">8. 面试节奏自检</h2>
+<p><b>讲项目按四句走</b>：做了什么 → 核心难点 → 价值点 → 关键权衡。<b>口径只有一条规矩</b>：<span class="tag ok">已确认</span>的可报实数，<span class="tag design">待核对</span>的确认自己做过再讲，<span class="tag recall">待回忆</span>的如实说记不清、只讲问题和取舍；不编数字、表名、上线效果，不夸大角色（发卡是参与、跨境是核心开发）。</p>
+
+<h2 id="sec-9">9. 行为题：如何快速熟悉一个复杂系统</h2>
+<p>这是高频行为题，也是「系统分析与优化」能力的落点。原思路已经不错（业务指标 → 架构方案 → 对照通用做法 → 看监控找盲区），再补三个闭环就完整：</p>
+<table>
+<tr><th>步骤</th><th>要看什么 / 做什么</th><th>为什么</th></tr>
+<tr><td><b>1. 业务与指标</b></td><td>系统解决什么问题、核心业务指标是什么、上下游是谁</td><td>决定后面看什么，也决定「优化」以什么为准</td></tr>
+<tr><td><b>2. 方案与架构</b></td><td>核心链路、数据模型、服务边界与状态流转</td><td>先有骨架，再看细节不会迷路</td></tr>
+<tr><td><b>3. 对照通用做法</b></td><td>对比业界常规方案，判断这里哪些是合理取舍、哪些是历史包袱</td><td>区分「有意为之」和「可以改」，避免乱优化</td></tr>
+<tr><td><b>4. 监控与线上表现</b></td><td>核心指标、告警、日志与慢 SQL，找黑盒、盲区与不稳定点</td><td>问题往往不在代码里，在看不见的地方</td></tr>
+<tr><td><span class="tag design">补</span> <b>人和历史</b></td><td>找熟悉历史的人问背景，翻故障记录、客诉、需求变更与复盘</td><td>文档不会写的坑，都在人和历史里</td></tr>
+<tr><td><span class="tag design">补</span> <b>动手验证</b></td><td>自己跑一遍关键链路、查数据、复现问题</td><td>只看不碰，理解停在纸面</td></tr>
+<tr><td><span class="tag design">补</span> <b>输出清单</b></td><td>把发现归成「风险 / 优化项」，按影响面与投入排优先级</td><td>面试官真正想听的是你最后「改了什么」</td></tr>
+</table>
+<p class="note"><b>口述版</b>：「我一般先搞清系统解决什么问题、核心业务指标是什么，再顺着架构和核心链路走一遍；同时会对照通用做法，判断这里哪些是合理取舍、哪些是历史包袱；然后看监控和线上表现，找盲区和长期不稳定的地方；这个过程中会找人问历史、翻故障和工单，自己跑一遍链路验证。摸完之后把问题列成清单，按影响面和投入排优先级，挑有把握的先优化。」</p>
+<p><b>面试官一定会追问「举个例子」</b>：提前准备一个项目，只讲一个、讲透。下面以分期预热系统重构为范本（数字全部来自 iWiki，是六个项目里证据最扎实的一个），其余项目可同结构套用。</p>
+<p class="note"><b>口述范本 · 分期预热系统重构</b>：「拿分期预热系统重构举例。我先看业务：它给产品按人群包提前去银行查资格和试算信息，用于运营投放，核心指标是预热成功率、缓存准确率 / 覆盖率与分期转化率。顺着链路看架构，发现账单分期和现金分期是两套批跑代码，重复度 60–70%，20 多家银行接口是 if-else 硬编码；对照通用做法，多下游接入本该走插件化 / 适配，流程也该统一编排，所以判断这是历史包袱而不是有意取舍。再看监控，主流程基本是黑盒，出故障 30 分钟以上才能感知，缓存准不准、覆盖多少没有数据；接入也麻烦，新增一家银行要 3–5 天。摸完把问题列成清单：流程归一化、银行接口插件化、补监控面板、独立数据池，按影响面和投入排序。重构后两套流程归一，新增接口从 3–5 天降到约 1 天，关键指标有监控面板，可观测明显改善。」</p>
+
+<h3 id="sec-9-1">抗压能力怎么举例</h3>
+<p>抗压不是讲「加班多」或「同时干很多活」，而是讲<b>压力下怎么排序、怎么协调、怎么保交付</b>。在华为和腾讯都遇到过多任务并行，但并不是真的同时做多个，做法是：先分优先级，按重要紧急先做、低优先级靠后；真遇到资源或时间冲突，不自己闷头扛，而是拉 leader 和 PM 沟通对齐，明确保什么、砍什么、延什么。</p>
+<p class="note"><b>口述范本</b>：「我抗压主要靠排序和协调，不是硬扛。在华为和腾讯都经常遇到需求、重构和线上问题并行：我一般先按重要紧急排一遍，重要的先做，低优先级的排后；如果时间和资源真冲突，不会自己扛着，而是拉 leader 和 PM 对齐优先级和交付范围，必要时明确砍什么、保什么。比如在腾讯做分期时，日常需求、预热重构、多策略取数并行，就是先排优先级、把不阻塞的延后，跨团队依赖有冲突就找 leader / PM 协调，最后关键节点都按期交付。」</p>
+<p class="warn"><b>避坑</b>：别把抗压讲成「加班多、能熬夜」，那显得只有苦劳；也别只说「我协调了」——要补一句最终怎么取舍（保哪个、延哪个），才显得有结果。</p>
+
+
+<h2 id="sec-10">10. 附录 A：Go 语言高频面试题</h2>
+<p class="note">用途：后端 3–5 年 Go 岗高频问题速查 + 结合我的项目口径。<span class="tag hot">高频</span>优先背；<span class="tag pit">易错</span>是面试官爱挖的坑；<span class="tag proj">项目</span>是结合腾讯业务的话术方向；<span class="tag recall">待回忆</span>需要我自己确认后再讲。<b>语言事实与业务事实分开：前面各小节是通用知识，最后「结合我的项目怎么说」才是项目口径，别把通用设计说成自己做过的。</b></p>
+
+<h3 id="sec-10-1">10.1 复习顺序（6.5 年视角）：必答 / 知道即可 / 可跳过</h3>
+<p class="note">6.5 年经验的 Go 面只占 10–20 分钟，而且多半顺着你的项目问。所以分三档：<b>第一档必答</b>（每题要「2–3 句话 + 自己项目里怎么用 / 踩过什么」，先只练这张表）；<b>第二档知道即可</b>（被问能接一句，不背细节）；<b>第三档可跳过</b>（扫一眼，别花时间）。用法：遮住第二列自测，说不出就点题名跳小节。</p>
+
+<h4>第一档 · 必答（8 条，占 80% 价值）</h4>
+<table>
+<tr><th>题（详细见）</th><th>说出这几句就算过</th><th>我的项目里怎么接（BOSS · Go 服务）</th></tr>
+<tr><td><a href="#sec-10-3">GMP 调度</a></td><td>G 协程（栈 2KB 起）· M 内核线程 · P 调度上下文（本地队列 256 + runnext），P 数 = <code>GOMAXPROCS</code>；M 绑 P 才能跑 G；取任务：本地 → 全局 runq → work stealing 偷一半；阻塞时把 P 让给别的 M；sysmon 负责抢占长任务</td><td>定时扫在途单就是 <code>ticker + ctx</code> 起的协程 —— 协程成本低所以敢按任务起，不用线程池；被问「goroutine 会不会太多」答「有 ctx 退出机制 + 数量受控」</td></tr>
+<tr><td><a href="#sec-10-3">并发控制选型：为什么不用 Go 锁</a></td><td>Go 的锁只保护<b>进程内</b>状态；服务多实例部署，进程内锁锁不住跨机并发 —— 所以状态机并发靠<b>数据库 CAS</b>（<code>where Fstatus = 预期前置态</code>），影响行数 0 就重读。锁选型：Mutex 不可重入、RWMutex 写优先、atomic 适合计数与标志位</td><td>这是本项目最硬的 Go 题：状态流转防并发不是加 <code>Mutex</code>，而是把判断条件放进同一条 SQL 的 <code>where</code> 里</td></tr>
+<tr><td><a href="#sec-10-3">context</a></td><td>四兄弟 WithCancel / WithTimeout / WithDeadline / WithValue；沿调用链传、别塞结构体；取消与超时向下传播；<code>ctx.Done()</code> 是唯一退出信号</td><td>全链路 traceid 从 ctx 透传；定时任务入口带 ctx，上游取消 / 超时能传到下游查询，不会留下孤儿协程</td></tr>
+<tr><td><a href="#sec-10-3">channel 与 select</a></td><td>无缓冲是同步交接；关闭三条（关已关 panic、发已关 panic、读已关先读剩余再零值 ok=false）；谁生产谁关；<code>select</code> 配 <code>ctx.Done()</code> 做退出、<code>ch = nil</code> 禁用分支</td><td>优雅停机等任务收尾就是「停收新请求 → 等在跑的收尾」这套；循环里用 <code>select</code> 监听退出，不靠布尔标志轮询</td></tr>
+<tr><td><a href="#sec-10-3">goroutine 泄漏与优雅退出</a></td><td>泄漏 = 起的协程卡在 channel / 锁 / 阻塞调用上没人唤醒，数量只涨不降；查法：<code>goroutine profile</code> 看阻塞栈；预防：每个协程都要有明确退出路径</td><td>停机时先停收 → 等收尾；扫在途单的循环用 ctx 取消，不会把上一轮协程留到下一轮</td></tr>
+<tr><td><a href="#sec-10-6">错误处理</a></td><td>error 是一等返回值；<code>%w</code> 包一层保链、<code>errors.Is</code> 判链、<code>errors.As</code> 取类型（别用 == 或硬断言）；panic 只给不可恢复的编程错误；recover 只在 defer 直接调才生效</td><td>「影响行数 0」不是 error，是<b>业务分支</b>（被别人推进了 → 重读）—— 分清「错误」和「分支」是这题的高分点</td></tr>
+<tr><td><a href="#sec-10-5">接口与 typed nil</a></td><td>iface = itab + data，eface = type + data；<b>typed nil 装进 interface ≠ nil</b>（<code>var p *T = nil</code> 塞进 error 判空失效）；方法集决定谁能实现接口</td><td>返回 <code>*someError</code> 当 error 时最容易踩：判空要用 <code>err != nil</code> 而非类型断言，或用 <code>errors.Is</code></td></tr>
+<tr><td><a href="#sec-10-7">pprof 排障</a></td><td>CPU 高 → <code>/debug/pprof/profile</code> 看火焰图；内存涨 → heap profile 看 inuse；协程堆 → goroutine profile 看阻塞栈；抖动 → trace 看调度与 STW</td><td>排查顺序：看监控定位接口 → traceid 串日志 → pprof 抓现场，三步讲完比背命令有用</td></tr>
+<tr><td><a href="#sec-10-8">Go vs Java（你必被问）</a></td><td>四问：并发（goroutine 用户态调度 + channel vs 线程池 + 锁）、GC（无分代 / 低 STW vs 分代）、内存（值类型 + 逃逸分析 vs 对象全在堆）、部署（静态二进制单文件 vs JVM）→ 落到「为什么转 Go / Go 适合什么场景」</td><td>4 年 Java + 3 年 Go 是优势不是短板：两段都在真实业务里用过（华为用 Java 做三包服务化、腾讯用 Go 写状态机服务），讲「各自适用场景」而不是谁替代谁</td></tr>
+</table>
+
+<h4>第二档 · 知道即可（能接一句就行，不背细节）</h4>
+<ul>
+ <li><b>GC</b>：三色标记 + 混合写屏障，两段 STW，目标是低停顿；分配器 mcache / mcentral / mheap 三级，被问到能说出名字即可</li>
+ <li><b>slice / map 底层</b>：slice = ptr + len + cap，Go 1.18 起 cap &lt; 256 翻倍、以上约 1.25 倍；map 负载因子超 6.5 翻倍扩容、渐进搬运，<b>并发写直接 fatal、recover 接不住</b></li>
+ <li><b>逃逸分析</b>：返回指针 / 闭包捕获 / 赋给 interface / 发 channel 会逃逸，<code>-gcflags="-m -l"</code> 看结果</li>
+ <li><b>defer / recover</b>：LIFO、参数注册时立即求值、命名返回值能被 defer 改；子 goroutine 里 panic 要自己 recover</li>
+ <li><b>sync 原语选型</b>：Once 初始化、WaitGroup 等收尾（Add 必须在 Wait 前）、atomic 做计数、sync.Map 只适合读多写少 key 稳定</li>
+ <li><b>string 拼接</b>：热路径用 <code>strings.Builder</code>；闭包在 Go 1.22 前循环变量复用</li>
+</ul>
+
+<h4>第三档 · 已删除（不用看）</h4>
+<p>原第三档内容已从本文档删除：手写并发题（生产者消费者 / 多路复用 / 交替打印 / 限流器）、语言基础细节（slice / map 扩容细节、defer 优化、闭包捕获）、GC 与内存分配细节、Swiss table、<code>WaitGroup.Go</code>、泛型约束等冷知识 —— 遇到知道有这回事就行，别花时间。</p>
+<p class="note"><b>只有 30 分钟</b>：第一档表过一遍 + <a href="#sec-10-8">10.6 Go vs Java（4 年 Java + 3 年 Go）</a> + <a href="#sec-10-13">10.8 五段口述</a>。</p>
+
+<h3 id="sec-10-3">10.2 并发编程（必答主战场）</h3>
+<h4>10.2.1 GMP 调度模型</h4>
+<p><b>一句话：</b>G 是协程（初始栈 2KB），M 是内核线程，P 是调度上下文（本地队列 + 缓存）。P 数量 = <code>GOMAXPROCS</code>（默认 CPU 核数），M 与 P 绑定后执行 P 队列里的 G。</p>
+<svg viewBox="0 0 880 420" width="100%" style="display:block;border:1px solid #d7dfe8;border-radius:4px;background:#fbfcfe;margin:8px 0" xmlns="http://www.w3.org/2000/svg" font-family="-apple-system,'PingFang SC','Microsoft YaHei',sans-serif">
+ <defs><marker id="arrG" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#7a8ba0"/></marker></defs>
+ <!-- global queue -->
+ <rect x="340" y="14" width="200" height="48" fill="#fff" stroke="#c9d3df"/>
+ <rect x="340" y="14" width="200" height="22" fill="#1f3a5f"/>
+ <text x="350" y="30" font-size="11.5" fill="#fff" font-weight="600">全局 runq（有锁）</text>
+ <text x="350" y="52" font-size="11" fill="#5a6b80">G G G G ...</text>
+ <!-- sysmon -->
+ <rect x="600" y="14" width="250" height="48" fill="#f3f6fa" stroke="#8a9bb0"/>
+ <text x="610" y="31" font-size="11.5" fill="#1f3a5f" font-weight="600">sysmon 后台监控线程</text>
+ <text x="610" y="48" font-size="10.5" fill="#5a6b80">抢占长任务 / 收回阻塞 P / netpoll</text>
+ <!-- arrow global->P1 -->
+ <path d="M440,62 L440,112" stroke="#7a8ba0" stroke-width="1.3" fill="none" marker-end="url(#arrG)"/>
+ <text x="448" y="94" font-size="10.5" fill="#5a6b80">每 61 次调度查一次</text>
+ <!-- stealing curve -->
+ <path d="M680,112 C680,88 660,88 640,88 L180,88 C160,88 140,88 140,112" stroke="#7a8ba0" stroke-width="1.3" fill="none" stroke-dasharray="5 3" marker-end="url(#arrG)"/>
+ <text x="150" y="82" font-size="10.5" fill="#5a6b80">work stealing：本地空 → 偷其他 P 一半</text>
+ <!-- P0 -->
+ <rect x="30" y="116" width="220" height="98" fill="#fff" stroke="#c9d3df"/>
+ <rect x="30" y="116" width="220" height="24" fill="#1f3a5f"/>
+ <text x="40" y="133" font-size="12" fill="#fff" font-weight="600">P0 · 本地队列（容量 256）</text>
+ <rect x="40" y="168" width="44" height="26" fill="#e8f0fb" stroke="#9db4d4"/><text x="58" y="185" font-size="11" fill="#1f3a5f">G</text>
+ <rect x="92" y="168" width="44" height="26" fill="#e8f0fb" stroke="#9db4d4"/><text x="110" y="185" font-size="11" fill="#1f3a5f">G</text>
+ <rect x="144" y="168" width="44" height="26" fill="#e8f0fb" stroke="#9db4d4"/><text x="162" y="185" font-size="11" fill="#1f3a5f">G</text>
+ <rect x="196" y="168" width="44" height="26" fill="#e8f0fb" stroke="#9db4d4"/><text x="214" y="185" font-size="11" fill="#1f3a5f">G</text>
+ <text x="40" y="209" font-size="10.5" fill="#5a6b80">runnext 优先位 + 本地无锁队列</text>
+ <!-- P1 -->
+ <rect x="300" y="116" width="220" height="98" fill="#fff" stroke="#c9d3df"/>
+ <rect x="300" y="116" width="220" height="24" fill="#1f3a5f"/>
+ <text x="310" y="133" font-size="12" fill="#fff" font-weight="600">P1 · 本地队列（容量 256）</text>
+ <rect x="310" y="168" width="44" height="26" fill="#e8f0fb" stroke="#9db4d4"/><text x="328" y="185" font-size="11" fill="#1f3a5f">G</text>
+ <rect x="362" y="168" width="44" height="26" fill="#e8f0fb" stroke="#9db4d4"/><text x="380" y="185" font-size="11" fill="#1f3a5f">G</text>
+ <rect x="414" y="168" width="44" height="26" fill="#e8f0fb" stroke="#9db4d4"/><text x="432" y="185" font-size="11" fill="#1f3a5f">G</text>
+ <rect x="466" y="168" width="44" height="26" fill="#e8f0fb" stroke="#9db4d4"/><text x="484" y="185" font-size="11" fill="#1f3a5f">G</text>
+ <text x="310" y="209" font-size="10.5" fill="#5a6b80">runnext 优先位 + 本地无锁队列</text>
+ <!-- P2 -->
+ <rect x="570" y="116" width="220" height="98" fill="#fff" stroke="#c9d3df"/>
+ <rect x="570" y="116" width="220" height="24" fill="#1f3a5f"/>
+ <text x="580" y="133" font-size="12" fill="#fff" font-weight="600">P2 · 本地队列（容量 256）</text>
+ <rect x="580" y="168" width="44" height="26" fill="#e8f0fb" stroke="#9db4d4"/><text x="598" y="185" font-size="11" fill="#1f3a5f">G</text>
+ <rect x="632" y="168" width="44" height="26" fill="#e8f0fb" stroke="#9db4d4"/><text x="650" y="185" font-size="11" fill="#1f3a5f">G</text>
+ <rect x="684" y="168" width="44" height="26" fill="#e8f0fb" stroke="#9db4d4"/><text x="702" y="185" font-size="11" fill="#1f3a5f">G</text>
+ <rect x="736" y="168" width="44" height="26" fill="#e8f0fb" stroke="#9db4d4"/><text x="754" y="185" font-size="11" fill="#1f3a5f">G</text>
+ <text x="580" y="209" font-size="10.5" fill="#5a6b80">runnext 优先位 + 本地无锁队列</text>
+ <!-- P->M arrows -->
+ <path d="M140,214 L140,242" stroke="#7a8ba0" stroke-width="1.3" fill="none" marker-end="url(#arrG)"/>
+ <path d="M410,214 L410,242" stroke="#7a8ba0" stroke-width="1.3" fill="none" marker-end="url(#arrG)"/>
+ <path d="M680,214 L680,242" stroke="#7a8ba0" stroke-width="1.3" fill="none" marker-end="url(#arrG)"/>
+ <!-- M0 -->
+ <rect x="55" y="246" width="170" height="54" fill="#fff" stroke="#c9d3df"/>
+ <rect x="55" y="246" width="170" height="22" fill="#2e4f73"/>
+ <text x="65" y="262" font-size="11.5" fill="#fff" font-weight="600">M0 内核线程</text>
+ <text x="65" y="285" font-size="10.5" fill="#5a6b80">绑定 P0 取 G 执行</text>
+ <!-- M1 -->
+ <rect x="325" y="246" width="170" height="54" fill="#fff" stroke="#c9d3df"/>
+ <rect x="325" y="246" width="170" height="22" fill="#2e4f73"/>
+ <text x="335" y="262" font-size="11.5" fill="#fff" font-weight="600">M1 内核线程</text>
+ <text x="335" y="285" font-size="10.5" fill="#5a6b80">绑定 P1 取 G 执行</text>
+ <!-- M2 -->
+ <rect x="595" y="246" width="170" height="54" fill="#fff" stroke="#c9d3df"/>
+ <rect x="595" y="246" width="170" height="22" fill="#2e4f73"/>
+ <text x="605" y="262" font-size="11.5" fill="#fff" font-weight="600">M2 内核线程</text>
+ <text x="605" y="285" font-size="10.5" fill="#5a6b80">绑定 P2 取 G 执行</text>
+ <!-- bottom notes -->
+ <g font-size="10.5" fill="#3c4a5a">
+  <text x="24" y="322">① 新 G 优先放当前 P 的 runnext，其次本地队列；本地满（256）时把一半转给全局队列</text>
+  <text x="24" y="340">② 取 G 顺序：本地队列 → 全局队列 → netpoll → 从其他 P 的队列 work stealing（偷一半，空则偷全局）</text>
+  <text x="24" y="358">③ G 阻塞在系统调用时，M 与 P 解绑（handoff），P 交给空闲 M 继续执行队列，不浪费并行度</text>
+  <text x="24" y="376">④ sysmon 巡检：长时间占 P 的 G 被抢占（1.14 起走信号异步抢占）、syscall 阻塞超时收回 P、必要时触发 GC</text>
+  <text x="24" y="394">⑤ P 数量 = GOMAXPROCS，默认 CPU 核数；Go 1.25 起支持容器内按 cgroup 限额自动感知</text>
+ </g>
+</svg>
+<ul>
+ <li><b>为什么不用线程：</b>线程栈 1–2MB、创建/切换走内核；goroutine 栈 2KB 起、可增长，切换在用户态由调度器完成，单机可起几十万。</li>
+ <li><b>追问：G 能一直独占 P 吗？</b>不能。函数调用时检查栈增长标记配合协作抢占，1.14 后加上基于信号的异步抢占，防止死循环卡死调度。</li>
+ <li><b>追问：</b>G 被阻塞在 channel / 锁 / 网络 IO 上，M 会怎样？G 会挂到对应等待队列（sudog），M 拿下一个 G 继续跑，不占用 P。</li>
+</ul>
+
+<h4>10.2.2 channel 与 select：先会用人话讲，再看底层</h4>
+<p class="note"><b>通俗版</b>：channel 是协程之间<b>传数据 + 做同步</b>的管道 —— <code>ch &lt;- v</code> 发、<code>v := &lt;-ch</code> 收、<code>close(ch)</code> 关。无缓冲 = 面对面交接（发方必须等到有人接）；有缓冲 = 有个收纳箱（满了才等）。<b>select 是「多路等待」</b>：同时等几个 channel 操作，哪个先能走就走哪个；多个同时就绪随机选，带 <code>default</code> 就是非阻塞。</p>
+<p><b>项目口径（两句话直接用）</b>：① <b>退出信号</b> —— <code>for { select { case &lt;-ctx.Done(): return } }</code>，循环里挂 <code>ctx.Done()</code>，上游取消或超时就退出，不留孤儿协程（扫在途单、优雅停机）；② 长循环里别每次用 <code>time.After</code>（1.23 前 timer 不回收），用 <code>time.NewTicker</code> 配 <code>defer Stop()</code>。</p>
+<ul>
+ <li><b>hchan：</b>环形缓冲 <code>buf</code> + 队头/队尾指针 sendx/recvx + 等待队列 <code>sendq</code> / <code>recvq</code>（存 sudog，包含阻塞的 goroutine 和待收发数据）+ 内部锁 <code>lock</code> + <code>closed</code>。</li>
+ <li><b>无缓冲 vs 有缓冲：</b>无缓冲是同步交接（发送方必须等到接收方）；有缓冲在缓冲满/空前可非阻塞。无缓冲发送直接把数据拷给等待的接收者，不经过缓冲。</li>
+ <li><span class="tag pit">易错</span><b>关闭规则：</b>关闭已关闭的 channel panic；向已关闭的 channel 发送 panic；从已关闭的 channel 可以继续读出缓冲剩余数据，读完后返回零值 + ok=false；<code>for range</code> 读到关闭会自动退出。<b>谁生产谁关闭，消费方不要关。</b></li>
+ <li><b>nil channel：</b>收发都永久阻塞，关闭 panic。常用在 select 里禁用一个分支（<code>ch = nil</code>）。</li>
+ <li><b>select：</b>多个 case 都就绪时随机选；有 <code>default</code> 时非阻塞；<code>for-select</code> 里别每次 <code>time.After</code>（1.23 之前每次新建 timer 不回收，循环里会漏），用 <code>time.NewTicker</code> 配 <code>defer Stop()</code>。</li>
+</ul>
+<pre><code>// 用 select 做超时
+select {
+case r := &lt;-ch:
+    // 消费结果
+case &lt;-ctx.Done():
+    // 超时或取消
+    return ctx.Err()
+case &lt;-stop:
+    return nil
+}</code></pre>
+
+<h4>10.2.3 锁与并发原语</h4>
+<table>
+<tr><th>原语</th><th>要点</th></tr>
+<tr><td>sync.Mutex</td><td>state 位记录：locked、woken、starving、等待者计数。两种模式：<b>正常模式</b>新 G 可自旋抢锁，队头可能饥饿；<b>饥饿模式</b>队头等待超 1ms 转饥饿，新 G 不抢，锁直接交接给队头。不可重入（同 G 重入会死锁）</td></tr>
+<tr><td>sync.RWMutex</td><td>读读并发，读写/写写互斥。<b>写优先</b>：有写者等待后新读者会阻塞，防止写饥饿；读计数可为负值表示写锁占用。在读锁里再拿写锁会死锁</td></tr>
+<tr><td>atomic</td><td>CAS（CompareAndSwap）、Add、Load/Store；计数器、状态位、单例双检。<b>64 位原子操作要求 8 字节对齐</b>（结构体里放最前或单独分配）；Go 1.19 起有 <code>atomic.Pointer[T]</code> 泛型指针</td></tr>
+<tr><td>sync.WaitGroup</td><td>Add 必须在 Wait 之前完成；计数不能为负（panic）；传给 goroutine 要传指针；<b>Go 1.25 起新增 <code>WaitGroup.Go</code></b> 一行管 Add+Done（新特性，以 go doc 为准）</td></tr>
+<tr><td>sync.Once</td><td>原子标志 + 互斥 + 双重检查；只保证内部函数执行一次；单例、初始化、配置加载</td></tr>
+<tr><td>sync.Map</td><td>read map（原子读）+ dirty map，适合<b>读多写少、key 集合稳定</b>；普通场景 <code>map + RWMutex</code> 更直观，高争用用<b>分片锁</b></td></tr>
+<tr><td>sync.Pool</td><td>临时对象复用（buffer、对象池）；GC 会被清掉（放 victim cache 缓冲一轮），<b>不能用来存持久状态</b></td></tr>
+<tr><td>atomic.Pointer / singleflight</td><td>无锁读配置；合并同一 key 的并发请求，缓存击穿、重复查询的场景</td></tr>
+</table>
+<p><span class="tag pit">易错</span><b>锁值拷贝：</b>把带锁的结构体按值传参/返回、或放进结构体拷贝，锁状态会被复制导致失效，<code>go vet</code> 能查。使用后不要复制。</p>
+
+<h4>10.2.4 context</h4>
+<ul>
+ <li><b>四个派生：</b><code>WithCancel</code>（手动取消）、<code>WithTimeout</code>（超时取消）、<code>WithDeadline</code>（截止时间）、<code>WithValue</code>（带请求域数据）。取消信号通过关闭 <code>Done()</code> channel 广播，父 cancel 会级联取消所有子 context。</li>
+ <li><b>约定：</b>作为函数第一个参数 <code>ctx</code>；不要存进结构体；<code>WithCancel/Timeout</code> 必须 <code>defer cancel()</code> 释放 timer 与引用；<code>WithValue</code> 只放 traceID / 鉴权信息这类请求域小数据，不放业务参数，key 用不导出类型避免碰撞。</li>
+ <li><b>传值与取消：</b>ctx 不会主动中断正在运行的代码，必须业务代码用 <code>select &lt;-ctx.Done()</code> 配合；传给 goroutine 用来统一取消，也是优雅退出的基础。</li>
+</ul>
+
+<h4>10.2.5 goroutine 泄漏与优雅退出</h4>
+<p><b>泄漏原因：</b>goroutine 阻塞在无缓冲 channel 的发送/接收且永远没人配合；channel 没关、range 永不结束；<code>time.After</code> 在长循环里（1.23 之前）；HTTP 响应体 Body 未关闭；循环里无限起 goroutine 没有上限；拿了锁没释放；<code>context</code> 没有超时。</p>
+<p><b>排查：</b><code>runtime.NumGoroutine()</code> 监控、pprof <code>goroutine?debug=2</code> 看栈、单测用 <code>goleak</code>（uber）断言无泄漏；<b>解决：</b>所有阻塞点有 ctx 或关闭通道的退出路径，worker 数用带缓冲信号量/errgroup 限住。</p>
+<pre><code>// 优雅退出：信号 → 取消 ctx → 停止接收新请求 → 等正在做的事收尾
+ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+defer stop()
+
+srv := &amp;http.Server{Addr: ":8080", Handler: mux}
+go func() { srv.ListenAndServe() }()
+
+&lt;-ctx.Done()
+shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+defer cancel()
+srv.Shutdown(shutdownCtx) // 等存量请求处理完
+// 后台 worker：所有循环都 select ctx.Done()，WaitGroup Wait，不直接 os.Exit</code></pre>
+
+<h4>10.2.6 并发模式（手写高频）</h4>
+<ul>
+ <li><b>worker pool / 限并发：</b>固定 n 个 worker 消费任务 channel，或 <code>errgroup.SetLimit(n)</code> 一行限住；不要让外部接口调用无限起 goroutine 打爆银行/下游。</li>
+ <li><b>fan-out / fan-in：</b>一个任务拆多个 goroutine 并发做，结果汇总到同一 channel；配 <code>sync.WaitGroup</code> 读完关闭。</li>
+ <li><b>pipeline：</b>每个 stage 一个 goroutine + 一个 channel，上游处理完 close，下游 range 自动结束。</li>
+ <li><b>退出别忘 ctx：</b>每个循环里 <code>select</code> 一个 <code>ctx.Done()</code>；错误要收集（errgroup 第一个错自动取消其余）。</li>
+</ul>
+
+<h3 id="sec-10-5">10.3 接口与类型系统</h3>
+<table>
+<tr><th>问题</th><th>要点</th></tr>
+<tr><td>iface 和 eface 区别</td><td><code>eface</code>（空接口 any）：_type + data 两个字段；<code>iface</code>（带方法的接口）：itab（接口方法表 + 动态类型信息） + data。itab 有全局缓存表，动态类型实现某接口有首次查找开销，热路径注意</td></tr>
+<tr><td>接口 nil 判空失效</td><td><span class="tag pit">易错</span>把 nil 指针赋给了接口变量 → 接口的 data 是 nil，但 _type/itab 非 nil，<code>iface != nil</code> 为 true。判断要看动态值，或让返回方直接返回 <code>nil</code> 而不是 nil 指针</td></tr>
+<tr><td>类型断言</td><td><code>v, ok := x.(T)</code> 安全版不 panic；单值版失败 panic。类型 switch 做多类型分支。断言前确定动态类型对得上</td></tr>
+<tr><td>泛型</td><td>Go 1.18 引入，支持类型参数与约束：<code>[T any]</code>、<code>comparable</code>、接口里 <code>|</code> 联合、<code>~T</code> 底层类型约束。实现是 GC shape stencil（按形状分组实例化代码，减少重复）；耗时/代码膨胀考虑，别为泛型而泛型</td></tr>
+<tr><td>组合/嵌入</td><td>Go 用组合实现复用，嵌入类型方法提升；不是继承，没有虚表覆盖和多态语义（嵌入同名方法会被外层遮蔽，不是重写）</td></tr>
+</table>
+
+<h3 id="sec-10-6">10.4 错误处理与工程化</h3>
+<table>
+<tr><th>话题</th><th>要点</th></tr>
+<tr><td>Go 错误哲学</td><td>错误是返回值，显式逐层处理；没有异常/throws 的隐式跳转；错误信息用 <code>fmt.Errorf("查订单: %w", err)</code> 包装保留底层错误</td></tr>
+<tr><td>判断与提取</td><td><code>errors.Is</code> 判哨兵错误（支持包装链）；<code>errors.As</code> 提取自定义错误类型；Go 1.20 加 <code>errors.Join</code> 合并多个错误；<code>%w</code> 包装、<code>%v</code> 只转文本</td></tr>
+<tr><td>panic 用在哪</td><td>只用于「程序写错了、不可恢复」的场景（空指针、数组越界、不可达分支）；业务错误一律 error 返回；被调方不 panic 是库的底线</td></tr>
+<tr><td>recover</td><td>只在 defer 中有效；<b>每个自己起的 goroutine 入口都要 defer recover</b>，否则一处 panic 全进程退出；HTTP 框架的 middleware 统一做这个</td></tr>
+<tr><td>工程化</td><td>go mod（Go 1.11 起）、vendor、go work 多模块；表驱动单测 + benchmark；<code>go test -race</code> 检测数据竞争；golangci-lint 静态检查</td></tr>
+</table>
+
+<h3 id="sec-10-7">10.5 性能分析与线上排障（pprof）</h3>
+<table>
+<tr><th>现象</th><th>排查路径（面试就说这个）</th></tr>
+<tr><td>CPU 高</td><td>pprof CPU profile（<code>/debug/pprof/profile?seconds=30</code>）→ <code>go tool pprof</code> → <code>top</code> 看热点函数、<code>web</code> 看火焰图、<code>list 函数名</code> 看行级 → 常见原因：死循环、JSON/正则/序列化、锁自旋、GC 占比高（看 GODEBUG=gctrace=1 或 trace）</td></tr>
+<tr><td>内存涨 / OOM</td><td>heap profile 看 <code>inuse_space</code>（常驻）和 <code>alloc_objects</code>（分配次数）→ 找对象来源；常见：大 slice 没释放、goroutine 持有大对象、map 只增不减、buffer 池没复用、GC 间隔太短</td></tr>
+<tr><td>goroutine 泄漏</td><td><code>goroutine?debug=2</code> 看数量与栈 → 阻塞在哪个 channel/锁/IO；常见就是泄漏原因那几条；压测对比告警</td></tr>
+<tr><td>接口延迟抖动</td><td>先看 GC（gctrace/trace 看 STW 与辅助标记 goroutine 抢占 CPU）、锁竞争（mutex/block profile）、调度延迟（trace 的 proc/goroutine 视图）、下游超时、GC 抖动</td></tr>
+<tr><td>pprof 采集方式</td><td>import <code>net/http/pprof</code> 暴露 HTTP 端点；非 http 服务用 <code>runtime/pprof.StartCPUProfile</code>；trace 用 <code>go tool trace</code>；block/mutex profile 要 <code>SetBlockProfileRate</code> / <code>SetMutexProfileFraction</code> 开启</td></tr>
+</table>
+<p><span class="tag hot">高频</span>性能优化手段：预分配 slice/map、<code>strings.Builder</code>、<code>sync.Pool</code> 复用 buffer、减少 interface 装箱与反射、批量写库/合并请求、分片锁代替全局锁、能用 atomic 不用锁、不要起无上限 goroutine。</p>
+
+<h3 id="sec-10-8">10.6 Go vs Java（4 年 Java + 3 年 Go，必问）</h3>
+<table>
+<tr><th>维度</th><th>Java</th><th>Go</th></tr>
+<tr><td>并发模型</td><td>原生线程 1MB 栈，线程池管理；JDK 21 虚拟线程 M:N</td><td>goroutine 2KB 起，M:N 调度，channel 通信 + 锁共享内存都行</td></tr>
+<tr><td>GC</td><td>分代收集（G1/ZGC），有 ParNew、CMS 到 ZGC 演进；调优参数多</td><td>不分代，并发三色标记 + 混合写屏障，STW 控制在亚毫秒–毫秒级；参数只有 GOGC / GOMEMLIMIT 两个</td></tr>
+<tr><td>内存布局</td><td>对象有对象头、引用是指针压缩；数组对象分离</td><td>struct 值类型紧凑排布、无对象头；slice/string 是值结构，缓存局部性好</td></tr>
+<tr><td>泛型</td><td>类型擦除（运行期无泛型类型信息）</td><td>1.18 起，GC shape stencil 部分实例化</td></tr>
+<tr><td>错误处理</td><td>异常抛出/捕获（受检异常 + 运行时异常）</td><td>error 返回值，显式处理；panic 只用于编程错误</td></tr>
+<tr><td>编译与部署</td><td>字节码 + JVM + JIT，运行期预热后峰值性能好</td><td>静态编译单二进制，启动快、内存省、容器镜像小；无 JVM 预热</td></tr>
+<tr><td>生态</td><td>Spring 全家桶、ORM、事务、依赖注入成熟</td><td>标准库强（net/http、json、并发），业务框架薄；腾讯内部用 tRPC-Go 补链路</td></tr>
+</table>
+<p><b>「为什么用 Go 做后端 / 为什么从 Java 转 Go」话术：</b>先按事实讲「团队技术栈就是 Go（腾讯 FiT 这边服务是 Go/tRPC-Go）」，再说感受：IO 密集、并发多的业务用 goroutine + channel 表达直观；编译快、部署轻；不足也直说：抽象/泛型能力比 Java 弱、错误处理啰嗦、生态和成熟中间件客户端不如 Java 厚，复杂业务逻辑靠分层和规范补。</p>
+<p><span class="tag pit">别踩</span>不要说「Go 比 Java 好」；也不要说「Go 性能一定比 Java 高」（Java 有 JIT 峰值并不差）。按场景说取舍。</p>
+
+<h3 id="sec-10-9">10.7 结合我的项目怎么说</h3>
+<p class="warn">下面只是<b>可结合的方向</b>，不是已确认我做过的事。讲之前先按自己记忆核对；记不清的别硬编，说「这块当时是 XX 负责 / 我主要是 XX」更稳。</p>
+<table>
+<tr><th>项目</th><th>可结合点（Go 视角）</th><th>关联度</th></tr>
+<tr><td>腾讯 · 信用卡分期预热（重构）</td><td>批跑任务调度、多银行接口（20+ if-else 归一化）调用；如果有并发拉取：goroutine + 限流 + errgroup 收错误；任务取消/进度观测：状态字段 + context 取消；预热数据写独立库表，分期批跑游标</td><td><span class="tag recall">待回忆</span>是否真正用 goroutine 池并发拉接口、用没用到 errgroup</td></tr>
+<tr><td>腾讯 · BOSS 跨境商户（履职/审批重构）</td><td>Go 服务 fx-boss-trpc-server（tRPC-Go）；状态机流转 + 幂等键；定时扫在途单（ticker + ctx）；防并发篡改靠数据库 CAS（<code>where Fstatus = 预期前置态</code>，非独立 version 列，不是 Go 锁）；优雅停机等任务收尾；全链路 traceid 从 ctx 透传</td><td><span class="tag proj">已确认技术栈</span></td></tr>
+<tr><td>腾讯 · 信用卡发卡权益（BO 原子链路）</td><td>BO 层面向数据库的原子读写；并发安全靠 DB 唯一键/乐观锁而不是进程锁；批跑补偿任务；埋点监控命中率/准确率</td><td><span class="tag recall">待回忆</span>是否用过 singleflight/分片锁</td></tr>
+<tr><td>华为 · 服务中台/用户中心</td><td>Java 为主（Spring/SSO/权限），不硬套 Go；这段讲 Java 背景和系统设计</td><td>—</td></tr>
+</table>
+<p><b>「Go 在你项目里具体怎么用的」口述框架（3 句）：</b>① 业务是「接口服务 + 批处理跑数」两类负载，IO 密集；② Go 侧用 goroutine 并发调外部接口/分批处理，channel 或 errgroup 收敛错误，context 统一超时和取消，服务收到 SIGTERM 后优雅退出；③ 排障靠 pprof（goroutine 数量、CPU profile）和业务埋点（<span class="tag recall">待回忆</span>是否真用 pprof 查过问题，没用过就只讲埋点监控，别说 pprof 实操）。</p>
+<p><span class="tag recall">待回忆清单</span>① 是否用过 pprof / trace 定位过问题；② 有没有用 errgroup / sync.Pool / singleflight；③ 有没有写过自定义 channel 编排；④ 项目里的超时重试/降级是框架层（tRPC-Go filter）还是业务层；⑤ 有没有因为数据类型问题踩过坑（slice 共享、map 并发、typed nil）。</p>
+
+<h3 id="sec-10-13">10.8 Go 关键特性 5 段口述（结合我的项目，快速背）</h3>
+<p class="note">用法：下面每段是一道「Go 关键特性」面试题的口述骨架，场景按我在腾讯的业务写（批跑 / 银行接口 / 状态机 / 埋点）。<b>背之前先把【方括号】里的模块换成我真实写过的；没做过的细节别讲，讲相邻的。</b>原则：<b>先用一句话给结论，再落回项目用法，不背源码</b>。被追问底层时用「机制层面我了解大概，没读过源码」兜底，别硬编。</p>
+
+<h4>① 并发模型：goroutine + channel + context</h4>
+<p class="note"><b>问：</b>Go 的并发你怎么理解？项目里怎么用的？<br>
+<b>话术：</b>「Go 的并发单位是 goroutine，由运行时调度、栈从 2KB 起可以扩，比线程轻很多，所以可以放心开。goroutine 之间用 channel 通信——无缓冲是同步交接，有缓冲可以解耦生产消费。我项目里主要是两种用法：一是【批跑 / 批量处理】把一批任务丢给固定数量的 worker 并发处理，用 WaitGroup 等全部完成、用 errgroup 收敛第一个错误并取消其余；二是所有并发任务都传 context，外部取消或超时的时候，每个任务 select 监听 ctx.Done() 尽快退出，避免 goroutine 泄漏。跨 goroutine 要汇总的数据用带缓冲的 channel 收，或者让每个任务写自己下标的结果数组，不加锁。」</p>
+<ul>
+ <li><b>可追问的关键词：</b>goroutine 泄漏（阻塞在 channel / 无退出路径 / 没超时）怎么防（所有阻塞带 ctx + 结果 chan 带缓冲 + WaitGroup 汇合）；无缓冲 vs 有缓冲；关闭 channel 只由发送方关；select 多个 case 就绪随机选；<code>errgroup.SetLimit(n)</code> 限并发。</li>
+ <li><b>对应附录：</b>10.2 并发编程（10.2.1 GMP 图 / 10.2.2 channel / 10.2.4 context / 10.2.6 并发模式）。</li>
+</ul>
+<pre><code>// 并发拉多个下游：一个失败取消其余，ctx 统一超时
+g, ctx := errgroup.WithContext(ctx)
+for _, bank := range banks {
+    g.Go(func() error { return queryBank(ctx, bank) })
+}
+if err := g.Wait(); err != nil {
+    return fmt.Errorf("query banks: %w", err)
+}</code></pre>
+
+<h4>② defer 与错误处理</h4>
+<p class="note"><b>问：</b>defer 的执行时机？Go 的错误处理你怎么做？<br>
+<b>话术：</b>「defer 是函数返回前执行，注册顺序是后进先出，参数在注册那一刻求值，命名返回值能被它改掉。我一般用它做资源释放——关连接、释放锁、cancel context。错误处理上，Go 是显式返回 error，我习惯逐层带上下文包装 <code>fmt.Errorf("...: %w", err)</code>，上层用 <code>errors.Is</code> 判断哨兵错误、<code>errors.As</code> 取具体类型；业务错误一律走 error 返回，panic 只留给程序写错这种不可恢复的情况。另外自己起的每个 goroutine 入口会 defer recover，因为子 goroutine panic 没人接会挂掉整个进程。」</p>
+<ul>
+ <li><b>可追问：</b>recover 只在 defer 里有效；defer 参数立即求值；<code>%w</code> 与 <code>%v</code> 差别；为什么不用 panic 做业务错误。</li>
+ <li><b>对应附录：</b>10.4 错误处理与工程化（defer / recover 细节表已删，口述这几句就够）。</li>
+</ul>
+
+<h4>③ interface 与 struct：Go 的抽象方式</h4>
+<p class="note"><b>问：</b>Go 没有继承，怎么做抽象和复用？<br>
+<b>话术：</b>「Go 靠组合 + 接口隐式实现。接口是调用方按需要定义的小接口，实现方不用声明 implements，只要方法集对上就算实现——这个和 Java 的显式 implements 不一样，解耦更彻底。struct 之间靠嵌入复用字段和方法，但它是提升不是继承，不能重写。我项目里【分期预热银行接口归一化 / 判据收口】就是定义统一的接口，不同实现各自处理自己的差异，调度方只面向接口调用，新增一类接入时不用改主流程。」</p>
+<ul>
+ <li><b>可追问：</b>值接收者 vs 指针接收者（指针接收者的方法只属于 *T，<code>T</code> 不能实现接口）；接口 nil 陷阱（typed nil 不等于 nil）；<code>iface</code> / <code>eface</code>；嵌入同名方法会遮蔽不是重写。<span class="tag recall">待回忆</span>银行接口归一化当时是不是用 interface 实现的，如果不是就换成实际方式。</li>
+ <li><b>对应附录：</b>10.3 接口与类型系统。</li>
+</ul>
+
+<h4>④ slice / map 与值语义</h4>
+<p class="note"><b>问：</b>slice 和数组什么区别？map 并发安全吗？<br>
+<b>话术：</b>「slice 是个结构体，三个字段：指针、长度、容量，传参拷的是这三个字段，底层数组是共享的——所以函数里改元素会影响外面，但只要 append 没超过容量就写在同一块数组上，可能把原来 slice 的数据覆盖掉，要隔离就 copy 新数组或者用三索引切片把容量卡死。预分配我知道长度时会 make 带 cap，省掉反复扩容拷贝。map 本身不是并发安全的，并发写会直接 fatal error，recover 都接不住，所以要么加锁（RWMutex），要么读多写少用 sync.Map；nil map 能读不能写。struct 是值语义，传参是拷贝，大对象我传指针；启动一个 goroutine 时要注意它捕获的是变量的引用，循环里别直接取循环变量的地址（1.22 起循环变量每轮是新的）。」</p>
+<ul>
+ <li><b>可追问：</b>slice 扩容规则（1.18 后 256 阈值，小于翻倍，大于约 1.25 倍 + 对齐）；map 扩容（负载因子 6.5、渐进式搬迁）；<code>append</code> 后原 slice 看不到新元素（值传递）。</li>
+ <li><b>对应附录：</b>（slice / map 细节表已删，口述这几句就够）。</li>
+</ul>
+
+<h4>⑤ 排障与优雅退出（项目里怎么用好 Go）</h4>
+<p class="note"><b>问：</b>线上 goroutine 泄漏 / CPU 高怎么查？服务怎么优雅退出？<br>
+<b>话术：</b>「先看指标：goroutine 数量是不是持续涨、CPU 占比、请求耗时。goroutine 泄漏八成是某个 goroutine 阻塞在 channel 收发、锁或者没有超时的 IO 上退不出来，用 pprof 的 goroutine profile 看阻塞栈就能定位到是哪行；CPU 高用 CPU profile 找热点函数。服务退出我会用 signal.NotifyContext 监听 SIGTERM，取消根 context，各个后台循环都 select 监听 ctx.Done() 退出，正在处理的请求走 http.Server.Shutdown 等它收尾，主流程用 WaitGroup 等所有 worker 结束后再退出，不要直接 os.Exit。另外请求入口从 ctx 里透传 trace_id 到日志和下游，线上排查靠它串链路。」</p>
+<ul>
+ <li><b>可追问：</b>pprof 四类 profile 看什么（10.5）；<code>runtime.NumGoroutine()</code> 监控；<code>defer cancel()</code> 不写会泄漏 timer；http server Shutdown 与 <code>ErrServerClosed</code>。<span class="tag recall">待回忆</span>pprof 是否真用过，没用过就只讲排查思路和埋点监控，别说「我用 pprof 查过」。</li>
+ <li><b>对应附录：</b>10.2.5 goroutine 泄漏与优雅退出；10.5 性能分析与线上排障。</li>
+</ul>
+<p class="warn"><b>背诵红线：</b>五段话术里只有【】占位的项目场景可能对不上你的真实经历，先改对再背；其余语言特性是通用知识，随便讲。被问到不会的（GMP 细节、三色标记源码级）：一句话给结论（goroutine 2KB 栈 M:N 调度、三色标记 + 写屏障 + 两段 STW），坦白没读过源码，把话题拉回你写过的用法。<b>绝不编造没用过的工具（pprof / errgroup / singleflight）当作自己做过的事。</b></p>
+
+<h2 id="sec-11">11. 附录 B：MySQL · Redis · CKV 高频面试题</h2>
+<p class="note">用途：后端面试的存储三件套速查（MySQL / Redis / 腾讯 CKV）+ 结合我项目的话术。<span class="tag hot">高频</span>优先背；<span class="tag pit">易错</span>是面试官爱挖的坑；<span class="tag proj">项目</span>是能结合腾讯业务讲的点；<span class="tag recall">待回忆</span>需要我自己确认后再讲。<b>MySQL 与 Redis 部分为通用知识；CKV 部分内网细节以平台文档为准，别把通用 Redis 知识说成 CKV 内部实现。</b></p>
+
+<h3 id="sec-11-1">11.1 复习地图：按面试频率排</h3>
+<table>
+<tr><th>模块</th><th>必答到什么程度</th><th>高频题</th></tr>
+<tr><td>MySQL 索引</td><td>画得出 B+ 树 + 回表，说得出最左前缀与失效场景</td><td>为什么用 B+ 树、聚簇 vs 二级索引、覆盖索引、索引下推</td></tr>
+<tr><td>MySQL 事务与锁</td><td>6.5 年不是必考细节，但金融/交易岗常问：<b>能讲清 RC / RR 区别 = ReadView 什么时候建</b>、<b>幻读靠「快照读走 MVCC、当前读走 next-key lock」</b>、死锁怎么排查（<code>show engine innodb status</code>）；版本链 / ReadView 字段名被追问再展开，不用背</td><td>RR 怎么防幻读、RC 与 RR 区别、死锁排查</td></tr>
+<tr><td>MySQL 日志与复制</td><td>redo/undo/binlog 区别 + 两阶段提交</td><td>两阶段提交为什么、主从延迟怎么办</td></tr>
+<tr><td>MySQL 分库分表与优化</td><td>拆法、分片键、全局 ID、跨库问题、深分页、大表 DDL</td><td>分库分表后分页/事务怎么做、慢 SQL 怎么查</td></tr>
+<tr><td>Redis 数据结构</td><td>每种类型的底层编码 + 为什么快</td><td>SDS、跳表、为什么单线程还快、6.0 多线程改了什么</td></tr>
+<tr><td>Redis 持久化与淘汰</td><td>RDB/AOF/混合 + 过期删除 + 8 种淘汰</td><td>fork 阻塞、AOF 重写、内存淘汰策略</td></tr>
+<tr><td>缓存三大问题 + 一致性</td><td>能画读写流程并给方案</td><td>穿透/击穿/雪崩、先删缓存还是先更库、延迟双删</td></tr>
+<tr><td>Redis 锁/事务/集群</td><td>能写 SET NX + Lua，讲清哨兵与 Cluster 槽</td><td>分布式锁怎么防误删/续期、16384 槽为什么</td></tr>
+<tr><td>CKV（腾讯）</td><td>讲清与 Redis 关系 + 我在项目里怎么用</td><td>CKV 和 Redis 区别、为什么不用自建 Redis</td></tr>
+</table>
+
+<h3 id="sec-11-2">11.2 MySQL：索引与执行计划</h3>
+<h4>1.1 为什么是 B+ 树</h4>
+<ul>
+ <li><b>对比：</b>哈希不支持范围查询与排序；二叉树/红黑树树高太高、磁盘 IO 次数多；B 树非叶子也存数据，单页能放的指针少、树更高；跳表适合内存不适合磁盘页。B+ 树<b>非叶子只存键和指针、叶子存数据并用链表串起来</b>，树矮（一般 3–4 层）、范围扫描顺链表走、磁盘 IO 次数稳定。</li>
+ <li><b>别说成「B+ 普适最优」</b>：MySQL 选 B+ 是因为关系库<b>范围扫描 / 排序 / 顺序读</b>多，叶子链表正好治这个；<b>MongoDB（WiredTiger）用的是 B 树</b>（非叶子也放数据，点查少走一层），因为文档库以点查 / 按 '_id' 取文档为主；写多读少的引擎（RocksDB / LevelDB / HBase）用 <b>LSM 树</b> 追加写。面试问的是「<b>MySQL</b> 为什么选 B+」，答完补一句「选型看读写形态」就完整了。</li>
+ <li><b>一个页 16KB：</b>每页能放约上千个指针，3 层 B+ 树大致撑到千万到两千万行（经验估算，按行宽变化），查一行约 3–4 次 IO，根节点常驻内存。</li>
+ <li><b>聚簇索引：</b>InnoDB 表本身按主键组织的 B+ 树，叶子节点存整行数据。所以「主键要短且自增」——短省空间、自增避免页分裂和随机写入。</li>
+ <li><b>二级索引（辅助索引）：</b>叶子只存<b>索引列 + 主键值</b>，不是行指针。查非索引列要拿主键回聚簇索引再查一次 = <b>回表</b>。</li>
+</ul>
+<svg viewBox="0 0 880 300" width="100%" style="display:block;border:1px solid #d7dfe8;border-radius:4px;background:#fbfcfe;margin:8px 0" xmlns="http://www.w3.org/2000/svg" font-family="-apple-system,'PingFang SC','Microsoft YaHei',sans-serif">
+ <defs><marker id="arrM" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#7a8ba0"/></marker></defs>
+ <!-- left title -->
+ <text x="20" y="22" font-size="11.5" fill="#1f3a5f" font-weight="600">聚簇索引（主键 id）：叶子存整行</text>
+ <!-- root -->
+ <rect x="160" y="44" width="160" height="34" fill="#fff" stroke="#c9d3df"/>
+ <text x="240" y="65" font-size="11" fill="#1f3a5f" text-anchor="middle">根 [ 10 | 30 ]</text>
+ <!-- root->leaf arrows -->
+ <path d="M195,78 L100,126" stroke="#7a8ba0" stroke-width="1.2" fill="none" marker-end="url(#arrM)"/>
+ <path d="M240,78 L245,126" stroke="#7a8ba0" stroke-width="1.2" fill="none" marker-end="url(#arrM)"/>
+ <path d="M285,78 L395,126" stroke="#7a8ba0" stroke-width="1.2" fill="none" marker-end="url(#arrM)"/>
+ <!-- leaves -->
+ <rect x="30" y="130" width="130" height="66" fill="#fff" stroke="#c9d3df"/>
+ <text x="40" y="150" font-size="10.5" fill="#1f3a5f" font-weight="600">id=10</text>
+ <text x="40" y="168" font-size="10" fill="#5a6b80">name=Alice</text>
+ <text x="40" y="184" font-size="10" fill="#5a6b80">age=20 ...整行</text>
+ <rect x="180" y="130" width="130" height="66" fill="#fff" stroke="#9db4d4"/>
+ <text x="190" y="150" font-size="10.5" fill="#1f3a5f" font-weight="600">id=20</text>
+ <text x="190" y="168" font-size="10" fill="#5a6b80">name=Bob</text>
+ <text x="190" y="184" font-size="10" fill="#5a6b80">age=25 ...整行</text>
+ <rect x="330" y="130" width="130" height="66" fill="#fff" stroke="#c9d3df"/>
+ <text x="340" y="150" font-size="10.5" fill="#1f3a5f" font-weight="600">id=30</text>
+ <text x="340" y="168" font-size="10" fill="#5a6b80">name=Carol</text>
+ <text x="340" y="184" font-size="10" fill="#5a6b80">age=31 ...整行</text>
+ <!-- leaf linked list -->
+ <path d="M160,163 L176,163" stroke="#7a8ba0" stroke-width="1.2" fill="none" marker-end="url(#arrM)"/>
+ <path d="M310,163 L326,163" stroke="#7a8ba0" stroke-width="1.2" fill="none" marker-end="url(#arrM)"/>
+ <!-- right title -->
+ <text x="500" y="22" font-size="11.5" fill="#1f3a5f" font-weight="600">二级索引（name）：叶子只存 name + 主键 id</text>
+ <rect x="640" y="44" width="160" height="34" fill="#fff" stroke="#c9d3df"/>
+ <text x="720" y="65" font-size="11" fill="#1f3a5f" text-anchor="middle">根 [ Bob | Carol ]</text>
+ <path d="M700,78 L640,126" stroke="#7a8ba0" stroke-width="1.2" fill="none" marker-end="url(#arrM)"/>
+ <rect x="560" y="130" width="160" height="66" fill="#fff" stroke="#c9d3df"/>
+ <text x="570" y="150" font-size="10.5" fill="#1f3a5f" font-weight="600">name=Bob → id=20</text>
+ <text x="570" y="168" font-size="10" fill="#5a6b80">name=Carol → id=30</text>
+ <text x="570" y="184" font-size="10" fill="#5a6b80">只存索引列 + 主键值</text>
+ <text x="740" y="150" font-size="10" fill="#5a6b80">没有整行数据</text>
+ <text x="740" y="166" font-size="10" fill="#5a6b80">回表才能取到 age</text>
+ <!-- 回表 arrow -->
+ <path d="M560,163 L490,163 L490,236 L245,236 L245,200" stroke="#c0392b" stroke-width="1.4" fill="none" stroke-dasharray="5 3" marker-end="url(#arrM)"/>
+ <text x="250" y="256" font-size="10.5" fill="#a33030">回表：二级索引只给主键 id=20 → 回聚簇索引再查一次，取整行</text>
+ <!-- bottom -->
+ <text x="20" y="282" font-size="10.5" fill="#3c4a5a">覆盖索引：查询的列全在二级索引里（如只查 name, id）就不回表 → EXPLAIN 的 Extra 显示 Using index</text>
+</svg>
+<table>
+<tr><th>概念</th><th>一句话</th><th>EXPLAIN 信号</th></tr>
+<tr><td>回表</td><td>二级索引查到主键后再去聚簇索引取整行</td><td>Extra 无 Using index</td></tr>
+<tr><td>覆盖索引</td><td>查询列都在索引里，不用回表</td><td>Extra: Using index</td></tr>
+<tr><td>索引下推（ICP）</td><td>WHERE 里能用索引列的判断条件下推到存储引擎先过滤，减少回表次数</td><td>Extra: Using index condition</td></tr>
+<tr><td>最左前缀</td><td>联合索引 (a,b,c)：查 a / a,b / a,b,c 能用；只查 b、c 用不上</td><td>key 长度变化</td></tr>
+</table>
+<h4>1.2 索引失效场景（必背）</h4>
+<ul>
+ <li>对索引列做函数/运算：<code>where date(create_time)=?</code>、<code>where id+1=10</code>；</li>
+ <li>隐式类型转换：字符串列传数字（<code>where phone=138xxxx</code>）、字符集不一致 JOIN；</li>
+ <li>前导模糊：<code>like '%xx'</code>（<code>like 'xx%'</code> 可用）；</li>
+ <li>OR 连接的列有没索引的；</li>
+ <li>不满足最左前缀；范围查询（<code>&gt;</code>、<code>between</code>）之后的列无法再用索引做等值定位（8.0 部分场景有 skip scan 优化，别答死）；</li>
+ <li>优化器选错索引：统计信息不准（<code>ANALYZE TABLE</code>）、区分度低（性别这种列走索引不如全表扫）；</li>
+ <li>order by / group by 不匹配索引顺序，出现 <code>Using filesort</code> / <code>Using temporary</code>。</li>
+</ul>
+<h4>1.3 EXPLAIN 看什么</h4>
+<table>
+<tr><th>列</th><th>看什么</th></tr>
+<tr><td>type</td><td>访问类型好坏：system &gt; const &gt; eq_ref &gt; ref &gt; range &gt; index &gt; ALL；至少要 range，出现 ALL 要警惕全表扫（小表无所谓）</td></tr>
+<tr><td>key / key_len / rows</td><td>实际用的索引、用了联合索引的哪几段、预估扫的行数</td></tr>
+<tr><td>Extra</td><td>Using index（覆盖索引，好）、Using index condition（索引下推）、Using where、Using filesort（要优化）、Using temporary（要优化）</td></tr>
+</table>
+<p>进阶：<code>EXPLAIN ANALYZE</code>（8.0）看实际耗时与行数；<code>SHOW INDEX FROM t</code> 看索引基数（Cardinality）。</p>
+
+<h3 id="sec-11-3">11.3 MySQL：事务、MVCC 与锁</h3>
+<h4>2.1 四个隔离级别与并发问题</h4>
+<table>
+<tr><th>隔离级别</th><th>脏读</th><th>不可重复读</th><th>幻读</th><th>实现要点</th></tr>
+<tr><td>读未提交 RU</td><td>可能</td><td>可能</td><td>可能</td><td>直接读最新页，无 ReadView</td></tr>
+<tr><td>读已提交 RC</td><td>不会</td><td>可能</td><td>可能</td><td>每条 SELECT 新建 ReadView</td></tr>
+<tr><td>可重复读 RR（InnoDB 默认）</td><td>不会</td><td>不会</td><td>快照读靠 MVCC，当前读靠 next-key lock</td><td>事务内首次 SELECT 建 ReadView 并复用</td></tr>
+<tr><td>串行化</td><td>不会</td><td>不会</td><td>不会</td><td>读也加共享锁，所有操作串行</td></tr>
+</table>
+<p>RR 下「同一事务里每次 SELECT 结果一致」是因为 ReadView 复用；<code>select ... for update</code>、<code>update</code>、<code>delete</code> 这类<b>当前读</b>读最新记录并加锁，靠 next-key lock 挡住别的事务插入，所以 RR 也算防住了幻读。RC 不加间隙锁（只有记录锁），幻读可能，但并发更好、主从不一致风险低（配 ROW binlog），互联网公司常用 RC。</p>
+
+<h4>2.2 MVCC：版本链 + ReadView</h4>
+<svg viewBox="0 0 880 290" width="100%" style="display:block;border:1px solid #d7dfe8;border-radius:4px;background:#fbfcfe;margin:8px 0" xmlns="http://www.w3.org/2000/svg" font-family="-apple-system,'PingFang SC','Microsoft YaHei',sans-serif">
+ <defs><marker id="arrM1" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#7a8ba0"/></marker></defs>
+ <text x="20" y="22" font-size="11.5" fill="#1f3a5f" font-weight="600">undo 版本链：记录被改一次就在 undo 里留一个旧版本，靠 roll_pointer 串起来</text>
+ <!-- version boxes -->
+ <rect x="30" y="60" width="150" height="66" fill="#fff" stroke="#c9d3df"/>
+ <text x="40" y="80" font-size="10.5" fill="#1f3a5f" font-weight="600">v1（最旧）</text>
+ <text x="40" y="98" font-size="10" fill="#5a6b80">trx_id = 50</text>
+ <text x="40" y="114" font-size="10" fill="#5a6b80">name = 旧值 A</text>
+ <rect x="220" y="60" width="150" height="66" fill="#fff" stroke="#c9d3df"/>
+ <text x="230" y="80" font-size="10.5" fill="#1f3a5f" font-weight="600">v2</text>
+ <text x="230" y="98" font-size="10" fill="#5a6b80">trx_id = 80</text>
+ <text x="230" y="114" font-size="10" fill="#5a6b80">name = 旧值 B</text>
+ <rect x="410" y="60" width="150" height="66" fill="#fff" stroke="#9db4d4"/>
+ <text x="420" y="80" font-size="10.5" fill="#1f3a5f" font-weight="600">v3（当前最新）</text>
+ <text x="420" y="98" font-size="10" fill="#5a6b80">trx_id = 100</text>
+ <text x="420" y="114" font-size="10" fill="#5a6b80">name = 新值 C</text>
+ <path d="M410,93 L374,93" stroke="#7a8ba0" stroke-width="1.3" fill="none" marker-end="url(#arrM1)"/>
+ <path d="M220,93 L184,93" stroke="#7a8ba0" stroke-width="1.3" fill="none" marker-end="url(#arrM1)"/>
+ <text x="300" y="88" font-size="9.5" fill="#5a6b80">roll_ptr</text>
+ <text x="140" y="88" font-size="9.5" fill="#5a6b80">roll_ptr</text>
+ <!-- readview -->
+ <rect x="600" y="46" width="250" height="140" fill="#f3f6fa" stroke="#8a9bb0"/>
+ <rect x="600" y="46" width="250" height="26" fill="#5a6b80"/>
+ <text x="610" y="64" font-size="11.5" fill="#fff" font-weight="600">ReadView（事务 95 创建）</text>
+ <text x="610" y="92" font-size="10.5" fill="#1f3a5f">m_ids = [ 80, 100 ]（活跃事务）</text>
+ <text x="610" y="112" font-size="10.5" fill="#1f3a5f">min_trx_id = 80</text>
+ <text x="610" y="132" font-size="10.5" fill="#1f3a5f">max_trx_id = 101</text>
+ <text x="610" y="152" font-size="10.5" fill="#1f3a5f">creator_trx_id = 95</text>
+ <text x="610" y="174" font-size="10" fill="#5a6b80">事务 95 想知道「查 v3 能看到什么」</text>
+ <!-- judgement lines -->
+ <text x="30" y="162" font-size="10.5" fill="#3c4a5a">① v3：trx_id=100 在 m_ids 中（还活跃）→ 不可见 → 顺 roll_ptr 找 v2</text>
+ <text x="30" y="182" font-size="10.5" fill="#3c4a5a">② v2：trx_id=80 在 m_ids 中 → 不可见 → 找 v1</text>
+ <text x="30" y="202" font-size="10.5" fill="#3c4a5a">③ v1：trx_id=50 &lt; min_trx_id=80 → 已提交且早于视图 → 可见 → 返回 v1</text>
+ <text x="20" y="230" font-size="10.5" fill="#3c4a5a">规则：trx_id = creator 可见；&lt; min 可见；&gt;= max 不可见；在 [min, max) 之间看是否在 m_ids（在→不可见，不在→可见）</text>
+ <text x="20" y="252" font-size="10.5" fill="#1f3a5f">RC：每条 SELECT 新建 ReadView（看得到别人已提交的新值）；RR：事务内首次 SELECT 创建后复用（可重复读）</text>
+ <text x="20" y="272" font-size="10.5" fill="#5a6b80">当前读（for update / update / delete）不走快照，读最新版本并加锁</text>
+</svg>
+<ul>
+ <li><b>隐藏字段：</b>InnoDB 每行有 <code>DB_TRX_ID</code>（最后修改的事务 id）、<code>DB_ROLL_PTR</code>（指向 undo 旧版本）、<code>DB_ROW_ID</code>（无主键时的自动 rowid）。</li>
+ <li><b>undo log 作用：</b>MVCC 版本链依赖 undo；事务回滚也靠 undo（逻辑日志：插变删、改变改回）。</li>
+ <li>长事务的代价：undo 不能 purge、版本链越来越长、回表扫描变慢，还可能卡住 DDL 的元数据锁。</li>
+</ul>
+
+<h4>2.3 锁</h4>
+<table>
+<tr><th>锁</th><th>要点</th></tr>
+<tr><td>行锁（记录锁）</td><td>锁的是索引记录。WHERE 没走索引会退化成锁所有扫描到的记录（接近表锁），这是线上「更新一条却堵一片」的常见原因</td></tr>
+<tr><td>间隙锁 gap / 临键锁 next-key</td><td>临键锁 = 记录锁 + 间隙锁，锁住左开右闭区间，阻止别的事务往间隙里插入（RR 防幻读）。唯一索引等值命中时退化为记录锁</td></tr>
+<tr><td>意向锁 / 表锁</td><td>表锁（ALTER、加排他表锁）与行锁冲突判断用意向锁做标记；<code>lock tables</code> 少用</td></tr>
+<tr><td>共享锁 S / 排他锁 X</td><td><code>select ... lock in share mode</code> 加 S、<code>for update</code> 加 X；普通 SELECT 走快照不加锁</td></tr>
+<tr><td>乐观锁（业务层）</td><td>不加 DB 锁，更新时带条件：<code>update t set status=新, version=version+1 where id=? and version=? and status=预期</code>；影响行数 0 说明被别人改了 → 重读重试。这是 CAS 思想在数据库的落地</td></tr>
+<tr><td>死锁</td><td>两个事务互相等待对方持有的锁（交叉顺序更新两行、并发唯一键插入）。看 <code>SHOW ENGINE INNODB STATUS</code>、<code>information_schema.innodb_trx</code>；InnoDB 会自动检测并回滚代价小的事务。预防：统一加锁顺序、事务尽量短、一次锁住需要的行、避免大范围更新</td></tr>
+</table>
+<p><span class="tag proj">项目 · BOSS</span> 新流程防并发篡改用的是<b>数据库条件更新（CAS）</b>而不是 Redis 分布式锁：<code>where 当前状态 = 预期状态</code> 才写入，影响 0 行就重读判断——这和乐观锁是一回事，天然带幂等，不引入额外组件。被问「为什么不用 Redis 锁」就答这个理由。</p>
+
+<h3 id="sec-11-4">11.4 MySQL：日志、复制与高可用</h3>
+<table>
+<tr><th>日志</th><th>属于谁</th><th>内容 / 作用</th></tr>
+<tr><td>redo log</td><td>InnoDB 引擎层</td><td>物理日志、WAL 先写日志再刷数据页；固定大小循环写（write pos / checkpoint），保证崩溃不丢已提交数据</td></tr>
+<tr><td>undo log</td><td>InnoDB 引擎层</td><td>逻辑日志，记录回滚版本；支撑回滚与 MVCC</td></tr>
+<tr><td>binlog</td><td>MySQL Server 层</td><td>逻辑日志，追加写；格式 STATEMENT / ROW（主流）/ MIXED；用于主从复制与数据恢复（全量备份 + binlog 重放）</td></tr>
+</table>
+<h4>3.1 两阶段提交（面试必问）</h4>
+<p><b>流程：</b>更新数据页 → 写 redo log（prepare）→ 写 binlog → 提交 redo log（commit）。<b>为什么：</b>两份日志必须一致，否则主从会分叉。如果不用两阶段提交，先写 redo 后 binlog 崩了 → 从库少执行一个事务；先写 binlog 后 redo 崩了 → 主库少了数据从库多了数据。用两阶段提交后崩溃恢复时：打捞到 redo 是 prepare、binlog 完整 → 提交；binlog 不完整 → 回滚。<b>追问：</b>redo 和 binlog 靠 XA 事务与「两阶段提交协调器」保持一致，sync_binlog 与 innodb_flush_log_at_trx_commit 双 1 是最安全配置（每个事务双落盘，性能有代价）。</p>
+<h4>3.2 主从复制与高可用</h4>
+<ul>
+ <li><b>流程：</b>主库 dump 线程推 binlog → 从库 IO 线程写 relay log → SQL 线程回放；位点靠 <code>GTID</code> / binlog 的 file + pos。</li>
+ <li><b>主从延迟原因：</b>大事务（一次改几十万行）、从库回放单线程或并发度不够、从库有大查询/慢查询占 CPU、DDL、网络抖动、锁等待。排查：<code>SHOW REPLICA STATUS</code> 看 Seconds_Behind_Master、对比 GTID、看从库负载。</li>
+ <li><b>解决：</b>拆大事务成小批、并行复制（8.0 默认基于 WRITESET 的并行）、从库独立机器、半同步复制（semi-sync，至少一个从库确认才返回）、对一致性敏感的读强制走主库（会话一致性）。</li>
+ <li><b>高可用：</b>主从 + 哨兵式自动切换（MHA / Orchestrator）、MGR（Group Replication，多数派共识）或云数据库以平台为单位做故障切换。</li>
+ <li><b>读写分离：</b>写主读从，注意「刚写完马上读」会读到旧值——用强制主库/等待延迟阈值解决。<b>知识口径</b>：实际项目只有以前权益服务做过，当前服务读主库；预算充足时不做读写分离更划算（见 12.1）</li>
+</ul>
+
+<h3 id="sec-11-5">11.5 MySQL：分库分表与分布式事务</h3>
+<h4>4.1 为什么拆、怎么拆</h4>
+<ul>
+ <li><b>触发信号：</b>单表数据量过大（千万级后 B+ 树变高、二级索引膨胀、DDL 和备份成本陡增）、单库连接数/IOPS 到瓶颈、写入成热点。</li>
+ <li><b>垂直拆：</b>按业务域拆库（用户库、订单库）；表字段冷热拆。优先于水平拆。</li>
+ <li><b>水平拆：</b>按分片键把同一张表拆到多个库/表。</li>
+ <li><b>分片键怎么选：</b>选查询里最常带的条件且分布均匀（如 <code>user_id</code>、<code>order_id</code>）；避免按时间单调递增（末库热点）或按状态这类低区分度列；跨片查询要尽量避免，必要时建异构索引表（按另一维度冗余一份）。<b>例外</b>：按时间分月表 + 少量库在「写入批量可控 + 查询全是点查」时成立（信贷要素表，见 12.1），此时既无末库热点也无跨片聚合</li>
+ <li><b>分片算法：</b>取模（<code>hash(key) % N</code>，扩容要迁移数据）、范围 range（按时间/号段）、一致性哈希（扩容迁移少）、双倍扩容/基因法（把分片位写进业务主键）。</li>
+ <li><b>全局 ID：</b>雪花算法（时间戳 + 机器 ID + 序列，趋势自增、注意时钟回拨）、号段模式（DB 批量发号缓存在内存，美团 Leaf）、Redis incr（有依赖）、UUID（无序、占空间、导致页分裂，不推荐做主键）。</li>
+</ul>
+<h4>4.2 分库分表带来的新问题</h4>
+<table>
+<tr><th>问题</th><th>常见解法</th></tr>
+<tr><td>跨库 JOIN</td><td>避免：冗余字段/宽表、应用层组装、建异构表；分片键设计时就避开</td></tr>
+<tr><td>跨库分页</td><td>全局排序内存合并（页深了很慢）；不让用户乱翻页（游标翻页/限制最大页数）；搜索类交给 ES</td></tr>
+<tr><td>跨库聚合 count/sum/max</td><td>各分片算再合并；实时性要求低用离线汇总表；count 不准时接 ES / 计数表</td></tr>
+<tr><td>分布式事务</td><td>能单库事务就单库。跨库用最终一致：本地消息表 + 定时补偿、事务消息；强一致用 2PC/XA（性能差）或 TCC（侵入大、要写空回滚/防悬挂/幂等）。选型原则：能用最终一致就不上强一致<br><b>现实边界</b>：2PC / TCC 要求所有参与方接入同一套协议，<b>银行这类外部机构不会配合</b>，调用超时只得到「结果未知」，只能查证 + 对账 + 补偿。我项目里没上过这两者，属知识口径</td></tr>
+<tr><td>扩容迁移</td><td>双写 + 数据迁移校验 → 切读 → 停旧写；或用支持在线扩容的分布式数据库/中间件（ShardingSphere、Vitess、云原生分布式库）</td></tr>
+<tr><td>全局唯一 / 幂等</td><td>分片键 + 业务单号做唯一键；外部事件处理先按幂等键去重</td></tr>
+</table>
+<p><span class="tag ok">已确认</span>分库分表是贯穿两段的主线经验：<b>腾讯所有业务都是分库分表</b>，两种形态 —— <b>百库千表</b>（按业务维度哈希分片）或<b>按日分库分表</b>（如分期预热数据池的四库日表）；<b>华为用户中心是 MongoDB 分库分表</b>（百库 × 每库 200–300 万，应用层路由）。<span class="tag recall">待回忆</span>各业务的具体分片键与路由规则，被问到别编字段名。</p>
+
+<h3 id="sec-11-6">11.6 MySQL：优化与线上排障</h3>
+<h4>5.1 慢 SQL 排查顺序（面试就照这个讲）</h4>
+<ol>
+ <li><b>定位：</b>慢查询日志（<code>slow_query_log</code>、<code>long_query_time</code>）、APM/监控告警、<code>show processlist</code> 看正在跑的长事务、<code>pt-query-digest</code> 聚合</li>
+ <li><b>看执行计划：</b><code>EXPLAIN</code> 查 type / key / rows / Extra；重点看全表扫、filesort、temporary、rows 预估与实际差距大</li>
+ <li><b>改写 SQL：</b>补索引 / 覆盖索引 / 去掉索引列上的函数 / 拆复杂子查询 / 用 JOIN 代替嵌套子查询（视情况）/ 只查需要的列 / 避免 <code>select *</code></li>
+ <li><b>数据量问题：</b>深分页、归档冷数据、分页优化</li>
+ <li><b>系统性优化：</b>缓存热点读、读写分离、批量写、连接池调参、库表拆分</li>
+</ol>
+<h4>5.2 高频优化点</h4>
+<table>
+<tr><th>问题</th><th>做法</th></tr>
+<tr><td>深分页 <code>limit 100000,10</code></td><td>延迟关联：先在覆盖索引里取主键 <code>select id from t where ... limit 100000,10</code> 再 JOIN 回表；或游标：<code>where id &gt; last_id order by id limit 10</code>（推荐，适合无限下拉）</td></tr>
+<tr><td>大表 DDL 加字段</td><td>8.0 的 online DDL（ALGORITHM=INPLACE）允许并发读写但有元数据锁等待，尽量在低峰做；大表用 pt-osc / gh-ost（影子表 + 增量同步 + 切换）；加字段选允许 NULL 或给默认值避免整表重写</td></tr>
+<tr><td>批量写入 / 更新</td><td>多值 INSERT 分批（每批 500–1000 行）、事务按批提交；更新避免一次锁太多行</td></tr>
+<tr><td>count 慢</td><td><code>count(*)</code> 会走最小可用索引；大表实时 count 用近似值/缓存/计数表/ES；别用 <code>count(列)</code> 当全量计数（会排除 NULL）</td></tr>
+<tr><td>连接数打满</td><td>连接池：最大连接、空闲连接、生命周期；慢 SQL 拖住连接是最常见根因；<code>max_connections</code> 不是越大越好</td></tr>
+<tr><td>Buffer Pool 污染</td><td>大表全表扫会挤掉热数据页；InnoDB 用 young/old 分区 LRU（midpoint insertion）减缓；监控 Buffer Pool 命中率</td></tr>
+<tr><td>唯一索引与普通索引</td><td>唯一索引不能 <code>change buffer</code> 加速写入、查找到即返回（<code>limit 1</code> 级）；普通索引要回表多看一条；业务真要唯一约束才用唯一索引</td></tr>
+<tr><td>字符集</td><td>utf8mb4（支持 emoji），排序规则统一 utf8mb4_general_ci/0900_ai_ci；JOIN 字符集不一致导致索引失效</td></tr>
+</table>
+
+<h3 id="sec-11-7">11.7 Redis：数据结构与底层</h3>
+<h4>6.1 五种基本类型 + 底层编码</h4>
+<table>
+<tr><th>类型</th><th>底层编码</th><th>典型场景</th></tr>
+<tr><td>String</td><td>SDS（len、alloc、flags、buf）；简单动态字符串，二进制安全、O(1) 取长度、预分配防频繁扩</td><td>缓存对象、计数器（incr）、分布式锁、限流</td></tr>
+<tr><td>List</td><td>quicklist（7.0 后由 listpack 节点组成双向链表）</td><td>简单消息队列（LPUSH + BRPOP）、时间线</td></tr>
+<tr><td>Hash</td><td>小数据 listpack，超阈值转 hashtable（渐进式 rehash）</td><td>对象字段缓存、购物车、计数聚合</td></tr>
+<tr><td>Set</td><td>intset（全整数小集合）→ listpack（7.x）→ hashtable</td><td>去重、抽奖、共同好友（交并差）</td></tr>
+<tr><td>ZSet</td><td>listpack → skiplist（跳表）+ hashtable</td><td>排行榜、延迟队列（score 存执行时间）、范围查询</td></tr>
+</table>
+<p><b>跳表为什么不用红黑树：</b>跳表加随机层数（概率 1/4，最多 32 层）实现简单、范围查询天然按链表走、并发/实现成本低；ZSet 同时要按成员查 score（hash）又要按 score 排序（跳表），所以是组合编码。</p>
+<p><b>高级类型：</b>Bitmap（签到/状态位，<code>bitcount</code> 统计）、HyperLogLog（UV 基数估算，12KB 误差约 0.81%）、GEO（底层 ZSet，经纬度编码成 score）、Stream（消息队列，支持消费组与 ack，类似 Kafka 简化版）。</p>
+<h4>6.2 为什么单线程还快 + 6.0 多线程</h4>
+<ul>
+ <li><b>五个原因：</b>① 全内存操作；② 单线程命令执行避免锁竞争和上下文切换；③ IO 多路复用（epoll/kqueue）处理海量连接；④ 高效数据结构（SDS、跳表、listpack）；⑤ 协议简单（RESP）、无复杂查询。</li>
+ <li><b>瓶颈在哪：</b>CPU 不是瓶颈时单线程没毛病；真正瓶颈通常是内存带宽和网络。6.0 起网络 IO 读写可多线程（<code>io-threads N</code>），<b>命令执行仍是单线程</b>（不用加锁，保持原子性）。</li>
+ <li><b>有哪些操作会阻塞单线程：</b><code>keys *</code>、大 key 的 <code>del</code>/<code>flushall</code>、<code>hgetall</code>/<code>sort</code> 大数据、复杂 Lua、大 ZSet 范围删除。<b>不用 <code>keys *</code> 用 <code>scan</code> 游标；大 key 用 <code>unlink</code> 异步删。</b></li>
+</ul>
+
+<h3 id="sec-11-8">11.8 Redis：持久化、过期与淘汰</h3>
+<table>
+<tr><th>方式</th><th>原理</th><th>优点</th><th>缺点</th></tr>
+<tr><td>RDB</td><td>fork 子进程生成内存快照；写时复制 COW（父进程改页时才复制）</td><td>文件紧凑、恢复快、适合备份/主从全量同步</td><td>会丢最后一次快照后的数据；fork 瞬间阻塞（内存越大越久）、C 内存可能翻倍</td></tr>
+<tr><td>AOF</td><td>追加每条写命令；<code>appendfsync</code>：always / everysec（默认，最多丢 1 秒）/ no；重写用子进程 <code>bgrewriteaof</code> 压缩</td><td>丢数据少</td><td>文件大、恢复慢、重写占 CPU 和 IO</td></tr>
+<tr><td>混合（4.0+）</td><td>AOF 重写时前面写 RDB 格式、后面追加增量命令</td><td>恢复快 + 丢数据少</td><td>默认开启 <code>aof-use-rdb-preamble yes</code></td></tr>
+</table>
+<ul>
+ <li><b>过期删除：</b>惰性删除（访问时检查是否过期）+ 定期删除（每隔一段时间随机抽样 20 个 key，过期比例超 25% 继续抽）。主动定时删除会太耗 CPU，所以过期 key 不会立刻释放内存。<b>主从：</b>从库不主动删过期 key，等主库同步 DEL；从库读到过期 key 返回空（防读到已过期数据）。</li>
+ <li><b>内存淘汰（maxmemory-policy，8 种）：</b><code>noeviction</code>（默认，写满报错）、<code>allkeys-lru</code>（最常用）、<code>allkeys-lfu</code>（热点有频次）、<code>volatile-lru</code>、<code>volatile-lfu</code>、<code>volatile-ttl</code>、<code>allkeys-random</code>、<code>volatile-random</code>。LRU 是近似实现（采样 5 个淘汰最近最久未用），LFU 记录访问频次（适合冷热明显、防偶发扫描污染）。</li>
+ <li><b>内存碎片：</b>看 <code>mem_fragmentation_ratio</code>，大于 1.5 可以考虑 <code>activerehash</code>/重启；用 jemalloc 分配器。</li>
+ <li><b>慢查询/大 key：</b><code>slowlog get</code>、<code>redis-cli --bigkeys</code>、<code>memory usage key</code>、<code>latency monitor</code>。</li>
+</ul>
+
+<h3 id="sec-11-9">11.9 Redis：缓存三大问题与一致性</h3>
+<table>
+<tr><th>问题</th><th>是什么</th><th>方案</th></tr>
+<tr><td>缓存穿透</td><td>查的数据压根不存在，请求全打到 DB（恶意攻击或业务脏数据）</td><td>布隆过滤器（一定说不在的才拒绝，有误判）、缓存空值 + 短 TTL、参数校验</td></tr>
+<tr><td>缓存击穿</td><td>单个热点 key 过期瞬间大量请求同时回源</td><td>互斥锁/singleflight 只放一个请求去重建；逻辑过期（key 不设过期，异步刷新）；热点 key 永不过期 + 后台更新</td></tr>
+<tr><td>缓存雪崩</td><td>大量 key 同时过期，或缓存服务整体挂掉，DB 被打爆</td><td>过期时间加随机值打散；多级缓存（本地 + 分布式）；限流/熔断/降级兜底；Redis 集群高可用</td></tr>
+</table>
+<svg viewBox="0 0 880 250" width="100%" style="display:block;border:1px solid #d7dfe8;border-radius:4px;background:#fbfcfe;margin:8px 0" xmlns="http://www.w3.org/2000/svg" font-family="-apple-system,'PingFang SC','Microsoft YaHei',sans-serif">
+ <defs><marker id="arrM2" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#7a8ba0"/></marker></defs>
+ <text x="20" y="22" font-size="11.5" fill="#1f3a5f" font-weight="600">读路径（Cache Aside）</text>
+ <rect x="20" y="44" width="80" height="40" fill="#fff" stroke="#c9d3df"/><text x="60" y="69" font-size="11" fill="#1f3a5f" text-anchor="middle">应用</text>
+ <rect x="140" y="44" width="140" height="40" fill="#fff" stroke="#c9d3df"/><text x="210" y="69" font-size="11" fill="#1f3a5f" text-anchor="middle">缓存 CKV / Redis</text>
+ <rect x="140" y="140" width="140" height="40" fill="#fff" stroke="#c9d3df"/><text x="210" y="165" font-size="11" fill="#1f3a5f" text-anchor="middle">MySQL</text>
+ <path d="M100,64 L136,64" stroke="#7a8ba0" stroke-width="1.3" fill="none" marker-end="url(#arrM2)"/>
+ <path d="M210,84 L210,136" stroke="#7a8ba0" stroke-width="1.3" fill="none" marker-end="url(#arrM2)"/>
+ <text x="218" y="116" font-size="10" fill="#5a6b80">未命中</text>
+ <path d="M282,64 L322,64" stroke="#7a8ba0" stroke-width="1.3" fill="none" marker-end="url(#arrM2)"/>
+ <text x="330" y="68" font-size="10" fill="#5a6b80">命中 → 直接返回</text>
+ <path d="M280,160 C330,160 330,88 284,88" stroke="#7a8ba0" stroke-width="1.3" fill="none" stroke-dasharray="5 3" marker-end="url(#arrM2)"/>
+ <text x="345" y="124" font-size="10" fill="#5a6b80">查库后回填，带 TTL</text>
+ <!-- write path -->
+ <text x="480" y="22" font-size="11.5" fill="#1f3a5f" font-weight="600">写路径：先更新 MySQL，再删缓存</text>
+ <rect x="480" y="44" width="80" height="40" fill="#fff" stroke="#c9d3df"/><text x="520" y="69" font-size="11" fill="#1f3a5f" text-anchor="middle">应用</text>
+ <rect x="590" y="44" width="120" height="40" fill="#fff" stroke="#c9d3df"/><text x="650" y="69" font-size="11" fill="#1f3a5f" text-anchor="middle">更新 MySQL</text>
+ <rect x="740" y="44" width="110" height="40" fill="#fff" stroke="#c9d3df"/><text x="795" y="69" font-size="11" fill="#1f3a5f" text-anchor="middle">删除缓存</text>
+ <path d="M560,64 L586,64" stroke="#7a8ba0" stroke-width="1.3" fill="none" marker-end="url(#arrM2)"/>
+ <path d="M710,64 L736,64" stroke="#7a8ba0" stroke-width="1.3" fill="none" marker-end="url(#arrM2)"/>
+ <text x="560" y="120" font-size="10" fill="#5a6b80">删失败：重试 / 订阅 binlog 异步删 / 延迟双删（等 500ms 再删一次，压掉并发回填旧值窗口）</text>
+ <!-- bottom notes -->
+ <g font-size="10.5" fill="#3c4a5a">
+  <text x="20" y="200">为什么删不直接更新：删是懒加载，下次读自然回填最新值；更新缓存要重算值，并发写还会乱序覆盖</text>
+  <text x="20" y="220">不一致窗口：读线程在更新前读到旧值、在删缓存后才回填 → 延迟双删 / binlog 补偿 / TTL 兜底都能压短但消不掉</text>
+  <text x="20" y="240">要强一致只能串行化（读写同锁），代价是吞吐；常规业务按最终一致 + 兜底讲，别说「一定强一致」</text>
+ </g>
+</svg>
+<p><b>缓存一致性高频追问：</b>①「为什么不更新缓存」→ 更新要重算、并发写会乱序覆盖、很多缓存值算起来贵；②「先删缓存再更新库行不行」→ 删完后读线程回源到旧值又回填，窗口更大，所以标准是先更库再删缓存；③「删缓存失败怎么办」→ 重试 + binlog 订阅（canal 拿到变更后删）+ TTL 兜底；④「能保证强一致吗」→ 不能，只能压窗口，强一致要串行化或无缓存直查库。</p>
+
+<h3 id="sec-11-10">11.10 Redis：分布式锁、事务与集群</h3>
+<h4>9.1 分布式锁</h4>
+<pre><code>// 加锁：SET key value NX PX 30000（value 要能标识持有者，防误删）
+SET lock:order:123  uuid-abc  NX  PX 30000
+// 解锁：必须比对 value 再删，用 Lua 保证比较+删除原子
+if redis.call("get", KEYS[1]) == ARGV[1] then
+  return redis.call("del", KEYS[1])
+else
+  return 0
+end</code></pre>
+<ul>
+ <li><b>三个坑：</b>① 锁过期了业务还没跑完 → 锁被释放、别人拿到锁 → 误删/并发；要「看门狗」自动续期（Redisson 默认 30s 每 10s 续一次）；② value 不对就千万别 del，要用 Lua 比对后删；③ 主从切换丢锁（主写锁后未同步就从库升主）→ Redlock 多节点多数派，或更稳的方案是业务层用<b>数据库唯一键/乐观锁</b>保证幂等与互斥。</li>
+ <li><b>可重入：</b>Redisson 用 Hash 存「线程标识 → 重入次数」实现可重入锁。</li>
+ <li><b>集群下多 key 锁：</b>同一把锁的所有操作必须落同一个槽（key 用 <code>{tag}</code> 保证同槽）。</li>
+ <li><b>对比：</b>ZooKeeper/etcd 临时有序节点 CP 强一致、实现更复杂但更可靠；Redis AP 性能高、极端情况可能丢锁。高倍业务有幂等兜底（唯一键/状态CAS）时用 Redis 锁更常见。</li>
+</ul>
+<h4>9.2 事务、Lua、Pipeline</h4>
+<table>
+<tr><th>能力</th><th>要点</th></tr>
+<tr><td>MULTI / EXEC</td><td>命令排队一起执行，但<b>不是原子回滚</b>：入队时语法错整个不执行；运行时错误（如对 string 做 incr）其他命令照常执行。DISCARD 放弃；WATCH 做乐观锁（被改则 EXEC 失败）</td></tr>
+<tr><td>Lua 脚本</td><td>整段原子执行、不被打断；复杂操作（比较后删、计数+判断）用它；禁止长脚本阻塞单线程</td></tr>
+<tr><td>Pipeline</td><td>批量发送省 RTT，<b>不保证原子</b>；批量写/读热点数据用；注意单批别太大</td></tr>
+<tr><td>7.0 Functions</td><td>脚本升级版（可持久化、可命名、支持集群），了解即可</td></tr>
+</table>
+<h4>9.3 集群与高可用</h4>
+<table>
+<tr><th>形态</th><th>要点</th></tr>
+<tr><td>主从（复制）</td><td>异步复制；全量同步（psync 无 offset → RDB + 缓冲）与增量同步（replid + offset 从 backlog 补）；主挂要人工/外部切</td></tr>
+<tr><td>哨兵 Sentinel</td><td>监控、自动故障转移、客户端拿新主地址；选主规则（从库优先级、复制 offset 最新、runid 最小）</td></tr>
+<tr><td>Cluster</td><td>分片：16384 个槽，<code>crc16(key) % 16384</code>；每个节点管一部分槽；客户端缓存槽映射；<b>MOVED</b>（槽已迁走，客户端更新路由再请求）与 <b>ASK</b>（迁移中临时跳转，不更新缓存）；<code>{hash_tag}</code> 让同业务多 key 落同一槽</td></tr>
+<tr><td>为什么 16384 槽</td><td>节点心跳消息要带槽位图，16384 位 = 2KB，65536 就 8KB，心跳太胖；集群节点数实际不超过 1000 个，16384 够分。且 Redis 集群不做跨槽事务/多 key 操作，这是分片后的设计取舍</td></tr>
+</table>
+
+<h3 id="sec-11-11">11.11 CKV（腾讯）：怎么和 Redis 对比着讲</h3>
+<p><span class="tag proj">已确认的定位（通用口径，内网细节以平台文档为准）</span>CKV 是腾讯内部的统一 Key-Value / 缓存服务：<b>协议兼容 Redis</b>（客户端和命令用法基本沿用 Redis），平台化部署（申请实例、扩缩容、多副本高可用、监控告警、就近接入都走平台），内部一般分<b>内存版</b>与<b>持久化版</b>。</p>
+<table>
+<tr><th>维度</th><th>Redis（自建/开源）</th><th>CKV（腾讯内部）</th></tr>
+<tr><td>协议与数据结构</td><td>Redis 协议、五种基本类型 + 高级类型</td><td>兼容 Redis 协议，数据结构/命令基本通用；部分命令或版本受平台限制</td></tr>
+<tr><td>部署运维</td><td>自己搭主从/哨兵/Cluster，自己扩缩容、换主、升级</td><td>平台托管：申请实例即用，扩缩容/故障切换/备份由平台做，业务只配容量与策略</td></tr>
+<tr><td>高可用</td><td>哨兵/Cluster 自动切换</td><td>多副本 + 平台自动切换，接入点稳定</td></tr>
+<tr><td>持久化</td><td>RDB / AOF / 混合</td><td>内存版不强调落盘；需要不丢数据/更大容量用持久化版（细节以平台文档为准）</td></tr>
+<tr><td>监控与治理</td><td>自己接 Prometheus 等</td><td>接入内部监控告警、容量与配额管理</td></tr>
+<tr><td>面试里的关系</td><td colspan="2"><b>底层原理题按 Redis 答（数据结构、缓存三问、一致性、锁），平台题按 CKV 答（怎么申请、怎么用、为什么不用自建）——不要硬说 CKV 内部就是 Redis 源码。</b></td></tr>
+</table>
+<h4>CKV 高频问法</h4>
+<table>
+<tr><th>问题</th><th>回答骨架</th></tr>
+<tr><td>CKV 和 Redis 有什么区别？</td><td>协议兼容、数据结构与命令基本一致，所以使用和原理都按 Redis 讲；差异在形态与运维：CKV 是平台托管的分布式缓存（多副本、自动扩缩容、统一监控告警），不用自己搭集群做切主；代价是版本/命令受平台约束、问题排查依赖平台工具、本地无法完全复现</td></tr>
+<tr><td>为什么用 CKV 不用自建 Redis？</td><td>公司内统一缓存平台：免运维、就近访问延迟低、与内部监控/权限/网络体系打通、容量申请规范化；自建要自己处理高可用、扩容、故障演练，团队成本高</td></tr>
+<tr><td>CKV 缓存用法和 Redis 一样吗？</td><td>客户端按 Redis 协议/内部 SDK 接入，set/get/expire/hash/zset 等都一样，注意点是：key 命名规范（业务前缀 + 冒号）、TTL 必设防泄漏、大 key/热 key 拆散；<b>更关键的是使用边界 —— CKV 不放核心链路</b>。项目里只放不轻易改变的配置项和断点续传的进度 / 位点，都是丢了不影响主流程的辅助功能（见 12.1）</td></tr>
+<tr><td>CKV 用的时候踩过什么坑？</td><td><span class="tag ok">已确认</span><b>没踩过 CKV / Redis 相关的线上坑</b>。面试就如实说：「没出过 CKV 相关的线上问题，平时按规范用 —— key 命名带业务前缀、TTL 必设、避免大 key 和热 key、超时做降级兜底」；<b>不要为了凑答案编一个「大 key / 忘设 TTL」的假案例</b></td></tr>
+<tr><td>缓存挂了业务怎么办？</td><td><span class="tag ok">已确认</span><b>压根不把 CKV 放在核心链路上</b> —— CKV 不能保证 4 个 9 的可用性，所以核心链路不依赖它；CKV 只用在非核心链路，挂了不影响主流程。理由就这一条，别展开成「回源限流 + 本地缓存兜底 + 异步重试」那套没做过的降级方案</td></tr>
+</table>
+
+<h3 id="sec-11-12">11.12 快问快答</h3>
+<h4>MySQL 10 条</h4>
+<table>
+<tr><th>问题</th><th>一句话答案</th></tr>
+<tr><td>为什么用 B+ 树不用 B 树</td><td>非叶子只存键，单页能放更多指针树更矮；叶子存整行且有链表，范围扫描快</td></tr>
+<tr><td>聚簇索引和二级索引区别</td><td>聚簇叶子存整行，二级索引叶子存索引列 + 主键值，查非索引列要回表</td></tr>
+<tr><td>什么是回表、覆盖索引</td><td>二级索引查主键再查聚簇索引 = 回表；查询列全在索引里不用回表 = 覆盖索引</td></tr>
+<tr><td>最左前缀原则</td><td>联合索引 (a,b,c) 从左到右匹配，跳列就断；范围查询后的列用不上等值定位</td></tr>
+<tr><td>RR 怎么实现可重复读</td><td>快照读靠 MVCC（ReadView 复用），当前读靠 next-key lock 挡插入（防幻读）</td></tr>
+<tr><td>RC 和 RR 区别</td><td>RC 每条 SELECT 新建 ReadView（看得到别人已提交）、不加间隙锁；RR 复用 ReadView、加临键锁</td></tr>
+<tr><td>redo / undo / binlog</td><td>redo 物理日志 WAL 崩溃恢复；undo 逻辑回滚 + MVCC；binlog Server 层逻辑日志，复制与恢复</td></tr>
+<tr><td>两阶段提交为什么</td><td>redo 与 binlog 一致，防主从分叉：redo prepare → binlog → redo commit</td></tr>
+<tr><td>主从延迟怎么解决</td><td><b>先认清本质：主库产生 binlog 的速率 &gt; 从库回放速率</b>，常见诱因是写入流量过大、大事务（一次改几十万行）、从库慢查询占资源、回放并发不足。<br><b>处理顺序</b>：<br>① <b>先止血</b>：限流 / 降级非核心写入把流量压下来；要求强一致的读直接走主库（半同步只保证 binlog 落从库 relay log，不保证从库已回放，所以不能拿它当「读从库也强一致」）<br>② <b>再治本</b>：优化代码、拆掉大事务（大事务回放最慢，是从库延迟最常见的原因）、开并行复制、提升回放并发、治理从库慢查询<br>③ 必要时加从库分担读流量</td></tr>
+<tr><td>深分页怎么优化</td><td><b>什么是深分页</b>：<code>limit offset, n</code> 里 <code>offset</code> 很大（如 <code>limit 100000, 10</code>），也就是用户一直往后翻页。<b>为什么慢</b>：MySQL 要先按条件取出并丢弃前 offset 行（还要回表、排序），只返回最后 10 行，翻得越深扫描越多。<br><b>优化就两条路</b>：<br>① <b>改代码方式（最有效）</b>：游标分页 / 基于上一页最大 id 继续查 <code>where id &gt; last_id order by id limit 10</code>（无限下拉场景，不跳页）；或延迟关联，先在覆盖索引里取出主键再 JOIN 回表；业务上限制最大可翻页数<br>② <b>索引</b>：让 <code>where + order by</code> 命中合适的联合索引，避免 filesort 和大量回表<br>分库分表下更是如此：跨片深分页代价成倍放大，所以基本都改成游标 / 带分片键的定向查询</td></tr>
+</table>
+<h4>Redis 12 条</h4>
+<table>
+<tr><th>问题</th><th>一句话答案</th></tr>
+<tr><td>Redis 为什么快</td><td>纯内存 + 单线程免锁 + IO 多路复用 + 高效数据结构 + 简单协议</td></tr>
+<tr><td>6.0 多线程改了什么</td><td>网络 IO 读写多线程，命令执行仍单线程，不用加锁</td></tr>
+<tr><td>SDS 和 C 字符串区别</td><td>有 len 字段 O(1) 取长度、二进制安全、预分配扩容、防溢出</td></tr>
+<tr><td>ZSet 为什么用跳表</td><td>实现简单、范围查询按链表走、层高随机 1/4 概率；同时用 hash 查成员 score</td></tr>
+<tr><td>RDB 和 AOF 怎么选</td><td>生产用混合持久化；RDB 恢复快适合备份，AOF 丢数据少；everysec 最多丢 1 秒</td></tr>
+<tr><td>fork 时有什么问题</td><td>阻塞主线程（内存越大越久）、COW 期间内存可能翻倍，大实例避免频繁全量持久化</td></tr>
+<tr><td>过期 key 什么时候删</td><td>惰性删除 + 定期抽样删除（不是到点就删）；从库不主动删、等主库同步</td></tr>
+<tr><td>内存满了怎么办</td><td><b>先按现实处理顺序讲，别上来就背淘汰策略</b>：<br>① <b>先应急</b>：扩容 / 加分片把容量顶上去，或先清理过期 / 无用的 key 腾空间<br>② <b>再查为什么涨</b>：TTL 没设或没生效导致 key 只增不减、大 key、缓存了不该缓存的数据、流量涨了容量没跟上<br>③ <b>再治本</b>：补齐并打散 TTL 让过期能正常回收、清理大 key、控制写入与缓存范围，容量确实不够再长期扩容<br>④ <b>兜底配置</b>：<code>maxmemory-policy</code> 选 allkeys-lru / lfu；<code>noeviction</code> 会写入报错（只适合不允许淘汰的场景）</td></tr>
+<tr><td>缓存穿透/击穿/雪崩</td><td><b>穿透</b>（查的数据压根不存在，每次都穿到 DB）：<br>① <b>先在代码入口挡</b>：空值 / 格式不合法 / 明显不存在的参数直接校验拒绝，根本不走 CKV、更不走 DB —— 这是第一道，也是最便宜的<br>② 合法格式但确实查不到的，再靠<b>缓存空值 + 短 TTL</b>，量大时加<b>布隆过滤器</b>（判断「一定不存在」直接挡掉）<br><b>击穿</b>（单个热点 key 过期瞬间大量回源）：互斥重建 / 逻辑过期<br><b>雪崩</b>（大批 key 同时过期或缓存整体挂掉）：TTL 打散 + 限流降级</td></tr>
+<tr><td>先删缓存还是先更新库</td><td>标准 Cache Aside 先更新库再删缓存；不一致窗口用延迟双删/binlog 订阅/TTL 兜底</td></tr>
+<tr><td>分布式锁怎么写</td><td>SET NX PX + 唯一 value + Lua 比对删除 + 看门狗续期；跨节点用 Redlock</td></tr>
+<tr><td>Cluster 多少槽、为什么</td><td>16384；心跳位图 2KB 不浪费带宽、节点数不超过 1000 够分</td></tr>
+</table>
+<h4>CKV 5 条</h4>
+<table>
+<tr><th>问题</th><th>一句话答案</th></tr>
+<tr><td>CKV 和 Redis 区别</td><td>协议兼容用法一致；CKV 是平台托管（多副本、扩缩容、监控），差异在运维形态与命令/版本受限</td></tr>
+<tr><td>为什么用 CKV</td><td>内部统一缓存平台，免运维、就近接入、监控权限打通；自建要自己扛高可用与扩容</td></tr>
+<tr><td>CKV 内存版和持久化版</td><td>内存版纯缓存低延迟；持久化版落盘适合不能丢的数据（以平台文档为准）</td></tr>
+<tr><td>用 CKV 注意什么</td><td>key 规范 + TTL 必设 + 防大 key/热 key + 超时与降级 + 命中率监控</td></tr>
+<tr><td>缓存挂了业务怎么保</td><td><b>核心链路根本不用 CKV</b>（可用性不到 4 个 9），只在非核心链路使用，挂了不影响主流程</td></tr>
+</table>
+
+<h3 id="sec-11-13">11.13 面试前自检</h3>
+<ul>
+ <li>能 1 分钟画出「二级索引 → 回表 → 聚簇索引」和「MVCC 版本链 + ReadView」两张图，并口述判定规则。</li>
+ <li>能把 RR 防幻读、RC 与 RR 的区别、为什么互联网常用 RC 讲顺。</li>
+ <li>能讲清两阶段提交「为什么」而不只是「是什么」。</li>
+ <li>能给出至少 5 个索引失效场景和一个线上慢 SQL 排查顺序。</li>
+ <li>能讲清「为什么要删缓存而不是更新缓存」和三种兜底手段。</li>
+ <li>能默写分布式锁的加锁/解锁（含 Lua）并说出三个坑。</li>
+ <li>CKV 能按「协议兼容 + 平台托管 + 项目用法」三句话答完，不硬编内部实现。</li>
+ <li>「结合我的项目怎么说」里的「待回忆」先自己想清楚；分清分期预热（库表不是缓存）、用户中心（MongoDB 不是 Redis）、BOSS（MySQL CAS 不是 Redis 锁）。</li>
+</ul>
+
+
+
+<h2 id="sec-12">12. 简历逐词追问清单（写了就要能接住）</h2>
+<p class="note">原则：<b>简历上每一个词都可能被单独拎出来问「你在哪用过、怎么做的」</b>。下面按当前简历逐词列出追问方向与答题落点；标 <span class="tag recall">待回忆</span> 的必须自己先补，标 <span class="tag pit">风险</span> 的是说岔了会露怯的点。通用知识查第 10、11 节。</p>
+
+<h3 id="sec-12-1">12.1 数据存储：MySQL、MongoDB、CKV；分库分表</h3>
+<h4>MySQL</h4>
+<table>
+<tr><th>面试官可能怎么问</th><th>答题落点 / 注意</th></tr>
+<tr><td>「你在 MySQL 上具体做过什么？哪张表最大、多少数据量？」</td><td><span class="tag ok">已确认</span><b>最大的一张：信贷要素表，一个月约 3.2 亿行</b>。按<b>用户 + 卡 + 币种</b>维度记，<b>一个用户有多张卡就是多行</b> —— 3.2 亿是行数不是用户数，别讲成「3.2 亿用户」<br><b>怎么拆</b>：总共 <b>4 个库，每个库按月分表（月表）</b> → 单库单表约 8000 万行/月；<b>查询全是点查</b>，带用户 / 卡维度能定向到单库单表，所以一直没出问题<br><b>为什么成立</b>：B+ 树 3 层左右就能覆盖这个量级（量级估算，非实测），点查 3~4 次页访问、Buffer Pool 命中后接近 1 次；分库分表真正的痛点（跨片 JOIN、范围扫描、排序聚合、深分页）这里一个都没有<br><b>边界主动讲</b>：跨月对账 / 范围统计会吃力；当月表集中写入，靠写入可控才成立；历史月表保留多久、怎么归档记不清别编<br>其他可讲：BOSS 新库表三层（第 4 节）、发卡 <code>uid%10</code> 分表（第 5.1 节）、华为用户中心 MongoDB 百库分库分表</td></tr>
+<tr><td>「两个请求同时改同一张单，怎么防并发覆盖？」</td><td><span class="tag ok">已确认</span>状态机 + <b>CAS 条件更新</b>：<code>where Fstatus = 预期前置态</code> 才写入，影响 0 行就重读判断；受理幂等靠 <code>Fkey_no</code>（第 4 节）<br><b>为什么不引入分布式锁</b>：① 状态合法性本来就在 DB，一条 SQL 原子做完「判断 + 写入」，不用多养一个组件和它的可用性；② 锁的超时、续期、只能释放自己的锁、主从切换丢锁都得自己兜，复杂度比业务本身高；③ 锁只挡住接了锁的请求，批跑、运维改库、别的服务绕过锁就失效 —— <b>CAS 贴着数据，谁都绕不过</b><br><b>什么时候才用锁</b>：临界区里有数据库之外的操作（调外部接口、写文件），或长计算没法写成单条条件更新；这时锁也只是减少冲突，落库仍要条件更新 / 唯一键兜底</td></tr>
+<tr><td>「事务怎么用的？跨服务一致性怎么办？」</td><td><span class="tag ok">已确认</span><b>实际口径：没用过复杂分布式事务</b>。简单操作有事务，但都在<b>同一个库</b>内 —— 发卡一次发放用一个本地事务写 5 张表（<code>DoTrans</code>，第 5.1 节）、华为三包用 MongoDB 多文档事务（同一副本集），共同点是有一个能原子提交 / 回滚的资源管理器<br><b>跨服务一律最终一致</b>：幂等键 + 失败重试 + <code>ucc_batch</code> 批跑补发 + 对账收敛，不做 2PC / TCC<br><b>尤其涉及银行这类外部机构</b>：对方不会实现你的 prepare / commit / rollback，也没有回滚接口；一次调用超时拿到的是「<b>结果未知</b>」而不是「失败」（可能已经受理 / 扣款）。这时只能查证状态 → 对账 → 补偿推进，不能假设同步拿到确定结果或能回滚<br>被追问就讲「先单库事务收住能原子的，再靠查证与补偿收敛外部」</td></tr>
+<tr><td>「索引怎么设计？遇到过慢 SQL 吗？」</td><td>按查询条件建联合索引、最左前缀；排查讲 EXPLAIN（type/key/Extra）+ 慢日志（第 11.6 节）。<span class="tag recall">待回忆</span>有没有自己主导优化过的真实慢 SQL；没有就只讲排查方法，别抢功</td></tr>
+<tr><td>「隔离级别？RR 和 RC？幻读怎么防的？」</td><td>见第 11.3 节（MVCC 版本链 + ReadView、临键锁）。答「业务库是 DBA 统一配置的」，别硬说改过隔离级别</td></tr>
+<tr><td>「主从复制、读写分离你接触过吗？」</td><td><span class="tag ok">已确认</span><b>两个分开答</b>：<br>① <b>主从复制默认就有</b>：平台 / DBA 统一运维，业务侧不需要自己搭，也别抢功；它解决的是高可用、备份与容灾，不是业务侧的性能选型<br>② <b>读写分离：当前服务没做，以前的权益服务做过</b>。被问「为什么现在不做」讲取舍 —— 读写分离是<b>性能不足时用一致性换吞吐</b>的权衡：读从库就要兜主从延迟（刚写完马上读会读到旧值，得强制走主库 / 等延迟阈值）、路由规则与故障切换；<b>预算充足时直接读主库最省事</b>，不用拿一致性去换机器钱<br>③ 平台能力（DBA 的活）和业务侧选型分开讲，别把背过的方案说成落地经验</td></tr>
+</table>
+<h4>MongoDB</h4>
+<table>
+<tr><th>面试官可能怎么问</th><th>答题落点 / 注意</th></tr>
+<tr><td>「为什么用 MongoDB 不用 MySQL？」</td><td>设备 + 权益履历是嵌套变长数据，文档模型按设备维度一次取全（第 1 节）；用户中心 2–3 亿设备用户、读多写少（第 3 节）</td></tr>
+<tr><td>「分片怎么做的？分片键是什么？」</td><td><span class="tag recall">待回忆</span>（10 库还是百库、分片键）。答不上就直说「按用户维度分片，具体库数与分片键记不清」，不要临场编数字</td></tr>
+<tr><td>「2–3 亿数据为什么不加缓存？」</td><td>已确认口径：读多写少、MongoDB 性能已够；加缓存收益不抵一致性与失效成本（第 3 节）</td></tr>
+<tr><td>「写入一致性怎么保证？」</td><td>已确认：无多渠道并发写入，一致性无特殊要求；通用可提副本集写关注 / 文档事务，但别说「我们用了」（未确认）</td></tr>
+<tr><td>「MongoDB 和 MySQL 怎么选型？」</td><td>文档模型、schema 弹性、嵌套一次取全 vs 关系模型、JOIN、强事务；查询模式固定 vs 变长嵌套决定选型</td></tr>
+<tr><td>「索引 / explain 用过吗？」</td><td>单键、复合、分片键索引；<code>explain()</code> 看是否走索引。<span class="tag recall">待回忆</span>是否亲手调过索引</td></tr>
+</table>
+<h4>CKV</h4>
+<table>
+<tr><th>面试官可能怎么问</th><th>答题落点 / 注意</th></tr>
+<tr><td>「你在项目里用 CKV 做什么？」</td><td><span class="tag ok">已确认</span><b>只做辅助功能，不进核心链路</b>：<br>① <b>不轻易改变的配置项</b>：变更极少、读多写少，命中率高、回源成本也低，TTL 不是主要矛盾（别硬报具体时长）<br>② <b>断点续传 / 恢复能力</b>：把批跑或任务的进度、断点放进去，进程重启后接着跑；丢了最坏重跑一小段，不会写错数据<br><b>为什么可以这样用</b>：CKV 保证不了 4 个 9，所以只放「丢了不会错、最多慢一点」的辅助状态，主流程的数据与状态都在库里（第 11.11 节）<br><b>别讲</b>权益 / 资格信息缓存、计数、限流、去重这些没做过的用法；key 设计和具体 TTL 记不清就讲思路，不编数值</td></tr>
+<tr><td>「CKV 和 Redis 有什么区别？为什么不用自建 Redis？」</td><td>第 11.11 节：协议兼容、用法与原理一致；CKV 平台托管（多副本、扩缩容、监控告警、就近接入），免自建高可用与运维；别硬编 CKV 内部实现</td></tr>
+<tr><td>「缓存一致性 / 穿透 / 击穿 / 雪崩怎么处理？」</td><td>第 11.9 节：先更新库再删缓存、延迟双删、TTL 打散、布隆/空值、互斥重建；<b>项目里真做过哪条要先想好</b>，别把八股说成做过的</td></tr>
+<tr><td>「用 CKV 踩过什么坑？」</td><td><span class="tag ok">已确认</span><b>没有</b>。直接答「没踩过 CKV 相关的线上坑」，再补一句日常规范（key 前缀、TTL、大 key/热 key 控制、超时降级）即可，别编例子</td></tr>
+<tr><td>「缓存挂了业务怎么办？」</td><td><span class="tag ok">已确认</span>核心链路<b>不使用 CKV</b> —— 它保证不了 4 个 9 的可用性，所以不让它进入核心链路；只在非核心场景用，挂了不影响主流程。<b>别说成「做了回源限流 / 本地缓存兜底」</b></td></tr>
+</table>
+<h4>分库分表</h4>
+<table>
+<tr><th>面试官可能怎么问</th><th>答题落点 / 注意</th></tr>
+<tr><td>「什么时候该分库分表？」</td><td>单表量级（千万级后索引膨胀、DDL/备份成本高）、连接数/IOPS 瓶颈；垂直拆优先，水平拆次之（第 11.5 节）。<b>现实参照：量大不等于必须细拆</b> —— 信贷要素表 3.2 亿行/月只拆 4 库 + 每库月表（单表约 8000 万行），因为全是点查、能定向到单库单表；<b>触发信号要看查询模式，不只看行数</b></td></tr>
+<tr><td>「分片键怎么选？扩容怎么迁？」</td><td>查询最常带 + 分布均匀（用户维度），避开时间单调与低区分度列；扩容双写迁移校验再切流；全局 ID 用雪花/号段</td></tr>
+<tr><td>「拆完跨片分页 / 聚合 / 事务怎么做？」</td><td>避免跨片 JOIN；深分页用游标；聚合各片算再合并或离线表；跨库事务走最终一致（本地消息表 / 对账）</td></tr>
+<tr><td>「MongoDB 分片集群什么结构？」</td><td>通用概念：mongos 路由、config 存元数据、shard 存数据；分片键选高基数且能定向；chunk 切分与 balancer 迁移。<span class="tag recall">待回忆</span>你们集群的架构细节</td></tr>
+<tr><td>「讲一个你真实做过的分库分表」</td><td><span class="tag ok">已确认</span><b>首选讲信贷要素表</b>：3.2 亿行/月 → <b>4 个库，每库按月分表（月表）</b>，单表约 8000 万行；按用户 + 卡 + 币种维度点查，定向到单库单表，简单方案够用。取舍是「用 4 库 + 月表换低路由与运维成本」，代价是跨月查询 / 范围聚合吃力、当月表写入集中<br><b>三张表形态对比见本小节末表</b>（订单表百库千表 / 信贷要素表 4 库月表 / 预热池表 4 库日表）；另外可讲<b>华为用户中心</b> MongoDB 百库分库分表（应用层路由）。<span class="tag recall">待回忆</span>具体分片键字段名，别编</td></tr>
+</table>
+
+<h4>三张表的形态对比：为什么不一样（已确认）</h4>
+<table>
+<tr><th>表</th><th>分片形态</th><th>访问模式</th><th>为什么这么拆</th></tr>
+<tr><td><b>订单表</b></td><td><b>百库千表</b>：100 个库 × 每库 10 张表<br>按 uid 后三位与后 10 位定位库表</td><td>在线交易读写；按用户查订单，一个用户多单</td><td><b>分片键贴合查询维度</b>：同一 uid 的订单全部落同库同表，定向查询不跨片<br>100 库分摊在线写的连接数 / IOPS，1000 表压低单表量级<br>不能用时间分片 —— 查某用户全部订单会变成扫所有时间表</td></tr>
+<tr><td><b>信贷要素表</b></td><td><b>4 库 + 每库月表</b><br>约 3.2 亿行/月 → 单表约 8000 万行</td><td><b>全部点查</b>；用户 + 卡 + 币种维度，一个用户多卡多行</td><td>点查能定向到单库单表，B+ 树 3 层量级就够，<b>不需要细拆</b><br>月表负责冷热与生命周期：历史归档、清理按表做<br>代价：当月表写入集中（批量可控才成立）、跨月统计吃力</td></tr>
+<tr><td><b>预热池表</b></td><td><b>4 库 + 按日分表</b><br>日均千万级、按 8 倍增长设计</td><td><b>涉及扫描遍历</b>：预热批跑按天推进扫数据</td><td><b>分片维度贴合扫描维度</b>：日表把一次扫描范围锁在一张表内，不拖累其他日期的数据<br>按天重跑 / 归档 / 清理、预热进度可观测都方便<br>4 库分摊批跑写入压力</td></tr>
+</table>
+<p class="note"><b>一句话结论：决定形态的不是行数，是访问模式 + 写入形态。</b><br>① <b>访问维度定分片键</b>：按用户查 → uid（订单表）；按时间周期扫 → 日 / 月（预热池表、信贷要素表）；只点查不扫 → 轻分片 + 时间切分就够（信贷要素表）。<br>② <b>写入形态定拆多细</b>：在线高并发写要百库分摊 IOPS / 连接数；批跑或可控写入 4 库足够。<br>③ <b>时间分片的通用代价</b>：写入热点落在当期表、跨周期查询要扫多表合并 —— 只有订单表承受不起这个代价，因为它的查询维度是用户不是时间。<br>④ <b>容灾档位也不同</b>：信贷要素表是同城三园区架构、预热池表是三地五中心架构（平台实例架构，见 12.2）。<span class="tag recall">待回忆</span>订单表路由公式的精确取位与各表分片键字段名，别临场编</p>
+
+<h3 id="sec-12-2">12.2 系统设计：分布式系统、高可用与容错、可观测性、系统分析与优化</h3>
+<h4>分布式系统</h4>
+<table>
+<tr><th>面试官可能怎么问</th><th>答题落点 / 注意</th></tr>
+<tr><td>「讲一个你做过的分布式系统 / 重构」</td><td>BOSS 最顺：原编排权在外部审批系统 → 收回系统内 → 环节级状态 + 留痕 + 授权幂等 + 批跑（第 4 节）；发卡：BO 原子链路 + 防重防漏 + 批跑补发（第 5.1 节）</td></tr>
+<tr><td>「分布式一致性怎么保证？」</td><td>先分场景：同一库 / 同一副本集内的多条文档，用本地事务或 Mongo 多文档事务（配 MongoTransactionManager，@Transactional）保原子（华为三包）；异步跨服务才谈最终一致——状态机 + 幂等 + 补偿对账，发卡防重 / 防丢 / 防乱序（第 5.1 节）</td></tr>
+<tr><td>「幂等怎么做？」</td><td>受理幂等键 <code>Fkey_no</code>、状态机 CAS 推进、发卡防重键（<span class="tag ok">已确认</span>applyID = <code>Fjoin_order_id</code> 入口两次查重 + <code>Ftrans_id</code> 主键 + 状态 CAS，见第 5.1 节）。别只答「加唯一索引」</td></tr>
+<tr><td>「分布式事务方案怎么选？」</td><td>2PC/XA（强一致、性能差）、TCC（侵入大、要处理空回滚/悬挂/幂等）、本地消息表 / 事务消息、SAGA、对账补偿；能最终一致就别上强一致（第 11.5 节）<br><b>先划清口径</b>：以上是知识清单，<b>我项目里没上过 2PC / TCC</b>，跨服务一律幂等 + 补偿 + 对账拿最终一致；对接银行等外部机构时强一致协议根本不成立，别把背过的方案说成落地经验</td></tr>
+<tr><td>「重试会不会打死下游？超时怎么设？」</td><td>幂等前提下重试 + 指数退避 + 限流；分期对银行接口的限流上限与产品对齐（第 6 节）</td></tr>
+<tr><td>「CAP 怎么取舍？」</td><td>按场景：资金/对账类偏 CP，运营查询可 AP 最终一致；别背完定义就停，落回自己项目</td></tr>
+</table>
+<h4>高可用与容错</h4>
+<table>
+<tr><th>面试官可能怎么问</th><th>答题落点 / 注意</th></tr>
+<tr><td>「做过限流、熔断、降级吗？怎么做的？」</td><td>分期预热：对银行接口限流上限与产品对齐，避免挤占实时链路（第 6 节）；缓存/下游异常时回源限流 + 降级。<span class="tag pit">风险</span>没写熔断框架就别编 Hystrix/Sentinel</td></tr>
+<tr><td>「系统单点在哪？怎么容错？」</td><td>服务多实例；DB 主从由平台/DBA 负责（不抢功）；批跑失败补偿：<code>ucc_batch</code> 扫有效申请补发、同步卡券状态（第 5.1 节）</td></tr>
+<tr><td>「同城三园区 / 三地五中心什么区别？你们用的哪种？」</td><td><span class="tag ok">已确认</span><b>都是平台给的实例架构档位，差别在容灾半径</b>：<br>· <b>同城三园区（三园区架构）</b>：同城 3 个园区，园区级容灾，延迟低，防单园区故障，<b>防不住城市级灾难</b><br>· <b>三地五中心架构</b>：5 个中心分布在 3 个地域，城市级容灾；代价是跨地域延迟、专线与机房成本<br><b>从平台架构图看到的拓扑（以界面为准）</b>：<b>主 → 从机 → 备机 的三级级联</b>，不是 5 副本共识组 —— 三园区是 <b>1 主 + 2 从机 + 3 备机</b>（6 节点）；三地五中心是 <b>1 主 + 4 从机 + 2 备机</b>（7 节点），节点分布在 5 个命名中心。<b>第三层是备机，不是从机</b>：挂在二级从机下、优先级为负，从界面推断不参与选主，只做灾备 / 异步复制；二级从机优先级非负，参与选主切换。每个节点带优先级与「静态角色」，级联是为了分摊主节点同步压力<br><span class="tag pit">口径纠正</span>别套 OceanBase 那类「5 副本 + Paxos 多数派」的通用说法描述内部平台，两者机制不同；<b>「1 主 4 从」对三地五中心其实基本成立</b>（第二层正好 4 个从机），只是下面还挂了 2 台备机，别把备机数进从机里<br><span class="tag ok">已确认</span><b>我们这边</b>：<b>信贷要素表是同城三园区架构，数据池表（预热池）是三地五中心架构</b> —— 不同实例选了不同档位；另外业务申请 4 套数据库分布在两个城市，那是实例分布，和单实例架构档位是两层事。全部是<b>平台 / DBA 的部署能力</b>，业务侧没参与架构设计，别抢功<br><span class="tag pit">红线</span>被问「为什么这张表选三地五中心」若没参与选型，如实说平台按容灾档位分配；可讲「数据池表跨城、涉及批跑扫描，档位更高」，别编做过切换演练或容灾设计</td></tr>
+<tr><td>「数据不一致了怎么兜？」</td><td>发卡按错位类型分：重复靠入口查重 + <code>Ftrans_id</code> 主键 + 状态 CAS；丢失靠单库事务 + 上游重试 + <code>ucc_batch</code> 批跑补发；乱序靠同一 applyID 只发一次 + 带前置态的 CAS。不一致窗口 = 事件丢失到批跑补发之间（第 5.1 节）</td></tr>
+<tr><td>「讲一次线上故障 / 线上压力」</td><td>有真实故障就按「现象 → 定位（监控/日志）→ 止血 → 根因 → 改进」讲；<b>没有重大故障就如实说没有</b>，改讲一次日常告警 / 值班压力处理，别为了答题编事故（第 9 节）</td></tr>
+</table>
+<h4>可观测性</h4>
+<table>
+<tr><th>面试官可能怎么问</th><th>答题落点 / 注意</th></tr>
+<tr><td>「你们的系统怎么监控？监控看什么？」</td><td>分期预热：重构前主流程黑盒、故障感知要 30 分钟以上；重构后补监控面板，缓存准确率/命中率靠埋点（第 6 节）</td></tr>
+<tr><td>「举一个通过监控发现问题的例子」</td><td><span class="tag recall">待回忆</span>用埋点评估缓存准确率、辅助决定缓存时长的例子（如果确实参与过）</td></tr>
+<tr><td>「指标 / 日志 / 链路三件套怎么设计？」</td><td>黄金指标（延迟、流量、错误、饱和度）+ 结构化日志 + 全链路 trace_id；可以补 Agent 项目的统一埋点（轮次/子 Agent/工具调用，时间、序号、父子归属，可回放）——但说清那是 Agent 项目</td></tr>
+<tr><td>「告警怎么设计才不吵？」</td><td>按黄金指标与业务指标分级、阈值 + 持续时间、聚合去重、明确责任人与处置手册</td></tr>
+</table>
+<h4>系统分析与优化</h4>
+<table>
+<tr><th>面试官可能怎么问</th><th>答题落点 / 注意</th></tr>
+<tr><td>「你怎么快速熟悉一个复杂系统？」</td><td>第 9 节：业务指标 → 架构 → 对照通用做法 → 监控找盲区 → 问人翻历史 → 动手验证 → 输出清单排优先级</td></tr>
+<tr><td>「举个优化例子，指标变化多少？」</td><td>分期预热：两套批跑重复度 60–70% → 归一化；银行接口 if-else → 插件化，新接口 3–5 天 → 约 1 天；主流程黑盒 → 监控面板（数字来自 iWiki，可放心讲）</td></tr>
+<tr><td>「优化的业务价值是什么？」</td><td>预热支撑运营定向投放、提升分期转化率；多策略取数缓解流量增长与银行供给收缩矛盾；服务稳定性与运营效率</td></tr>
+</table>
+
+<h4>场景设计题：微服务怎么设计（和 Agent 设计同一套骨架，重点不同）</h4>
+<p class="note">被问「设计一个 XX 系统 / 怎么设计微服务」时按这 7 步走：<b>澄清约束 → 拆需求与领域 → 画骨架 → 深挖难点 → 横切通用 → 验证 → 落地分期</b>。做法是挑 2–3 个真难点讲透，其余一句过。</p>
+<table>
+<tr><th>步</th><th>做什么</th><th>和 Agent 设计的对应</th></tr>
+<tr><td>1 澄清约束</td><td>谁来用、量级（DAU / QPS 峰值 / 数据量）、读写比、SLA 延迟、一致性要求、失败代价、存量系统、团队与部署约束；先做容量粗算</td><td>同：先定边界与失败代价</td></tr>
+<tr><td>2 拆需求与领域</td><td>功能用例 + 非功能（一致性、可用性、扩展性、成本、安全、可观测）；领域建模、服务边界按业务能力 / 数据 owner 拆。<b>先问要不要拆</b>：单体优先，只有扩展 / 部署 / 团队边界成立才拆，否则分布式事务自找麻烦</td><td>对应「拆维度」，但多一步「要不要拆」</td></tr>
+<tr><td>3 画骨架</td><td>接入 → 服务 → 缓存 / MQ → 存储 → 外部依赖；服务内分层；核心流程时序；<b>数据模型（表、索引、分片键）</b>；接口契约（同步 / 异步、幂等、错误码）</td><td>同：先结构后细节</td></tr>
+<tr><td>4 深挖难点</td><td>事务边界与最终一致（本地消息表 / 补偿对账）、幂等、并发（乐观锁 / 状态机）、热点大流量（缓存 / 限流 / 降级 / 熔断）、超时重试、长流程状态机、数据迁移双写；挑 2–3 个讲透</td><td>像 Agent 的上下文 / 预算 / 恢复，但靠协议和事务，不靠提示词</td></tr>
+<tr><td>5 横切通用</td><td>鉴权 RBAC、限流熔断、幂等、日志 / 指标 / trace、配置与开关、灰度、审计、发布回滚、告警；标 P0 / P1 / P2</td><td>对应「横切清单」，内容不同</td></tr>
+<tr><td>6 验证</td><td>单测 / 集成 / 契约测试、压测（验证容量）、故障演练、对账工具、验收场景、灰度与回滚预案、SLO 指标</td><td>微服务的「评测」= 测试 + 压测 + 故障演练 + SLO，没有 LLM 裁判</td></tr>
+<tr><td>7 落地</td><td>分期：MVP 单体 → 拆服务 → 规模化；新旧并行 / 双跑 / 开关回滚；容量与成本</td><td>同：MVP → 标准化 → 规模化</td></tr>
+</table>
+<p class="note"><b>三点关键差异</b>：① 微服务多两个硬步骤——容量估算、数据模型与事务边界（核心是数据怎么存、事务怎么划、一致性怎么保）；② 「怎么拆服务」本身就是考点——按业务能力 / 数据归属拆，拆完跨服务一致性成本上升，要能说为什么这么拆；③ 「评测」换成测试 + 压测 + 故障演练 + 线上 SLO。复盘自己项目时用这套流程反推（分期第 6 节、华为售后第 4 节、发卡第 5 节）。</p>
+
+<h3 id="sec-12-3">12.3 编程语言：Java、Go（主力）；C++、Python（有使用经验）</h3>
+<table>
+<tr><th>语言</th><th>必问问题</th><th>落点 / 注意</th></tr>
+<tr><td rowspan="4">Java（3 年余）</td><td>HashMap 原理、ArrayList vs LinkedList、equals/hashCode</td><td>数组 + 链表 + 红黑树（8 链表 / 6 退化）、扩容 2 倍、1.8 尾插</td></tr>
+<tr><td>并发：线程池参数与拒绝策略、synchronized 锁升级、AQS/ReentrantLock、volatile、CAS、ConcurrentHashMap</td><td>这是 Java 面试主线，要能讲；你 6.5 年里 Java 是华为主力，被问概率高</td></tr>
+<tr><td>JVM：内存区域、GC、类加载双亲委派、OOM 排查</td><td>理解级即可，别被追到底层 HotSpot 源码</td></tr>
+<tr><td>Spring：IOC/AOP、事务传播、Bean 生命周期、循环依赖</td><td>华为服务中台/权益服务是 Java + Spring 栈，可结合讲</td></tr>
+<tr><td rowspan="1">Go</td><td>GMP、channel、slice/map、GC、pprof、Go vs Java</td><td>全部见第 10 节附录 A；简历写「主力」，这是必考区，不能只答概念，要能落回腾讯项目</td></tr>
+<tr><td rowspan="1">C++ / Python</td><td>「熟悉吗？用过什么？」</td><td><span class="tag pit">风险</span>简历写「有使用经验」：直说写过但没深入特性。Python 用在 TradingAgents 项目与脚本；C++ 不展开、别说「精通」。别被问出「模板元编程 / GIL 细节」的坑</td></tr>
+</table>
+
+<h3 id="sec-12-4">12.4 Agent 技能三行 + AI 项目五条（逐词追问）</h3>
+<table>
+<tr><th>简历原话</th><th>必被问</th><th>落点 / 注意</th></tr>
+<tr><td>边界与场景取舍</td><td>哪些交给模型、哪些必须程序/规则？你怎么划分的？</td><td>量化计算、数字校验走程序；模型做归纳与调用工具；写操作要人工确认</td></tr>
+<tr><td>ReAct 与规划范式</td><td>你的 Agent 怎么规划？循环怎么终止？死循环怎么防？</td><td>讲 TradingAgents 的实际流程，别泛讲概念；设步数/预算上限</td></tr>
+<tr><td>多 Agent 编排</td><td>为什么拆量化/宏观/风险三个子 Agent？并行还是串行？上下文怎么隔离？主 Agent 只做归纳怎么理解？</td><td>对应简历 AI 项目描述行（原架构，上游设计，只说「读透」）；新增维度只需加子 Agent 的扩展性</td></tr>
+<tr><td>工具调用与 MCP 设计</td><td>工具怎么定义？参数怎么校验？错误怎么回给模型？MCP 是什么、和直接写工具的区别？</td><td>工具契约、超时/失败返回、白名单；MCP 是标准化工具接入协议</td></tr>
+<tr><td>RAG 与引用溯源</td><td>「先登记为证据、结论只能引用证据、程序校验」具体怎么做的？</td><td>对应简历项目描述行的原架构（上游设计）：证据编号、引用存在性校验、计算按证据引用交给计算工具；注意它是运行时护栏，不是评测</td></tr>
+<tr><td>上下文工程与压缩</td><td>上下文超长怎么办？截断还是摘要？丢信息怎么办？</td><td>按子 Agent 隔离上下文天然缩小；压缩策略讲你的实现</td></tr>
+<tr><td>记忆体系</td><td>会话文件怎么存？为什么追加写？失败/取消轮次为什么不能写回？</td><td>上游原有机制，简历未写，面试只讲「读透」：保守估算腾挪上下文、证据指针可回取、追加写、失败轮次不写回、按已提交历史恢复</td></tr>
+<tr><td>Skill 按需加载</td><td>什么是 Skill？什么时候加载？和塞进 prompt 有什么区别？</td><td>按需注入、省上下文、可维护；讲你项目里怎么用（如有）</td></tr>
+<tr><td>生产级可靠性（预算、降级、恢复、可观测）</td><td>预算怎么控？失败怎么降级/恢复？埋点记了什么字段？怎么回放？</td><td>对应简历「可观测性」「数据与工具扩展」「质量保障」三条（我的增量，见第 13 节）：调用树与 HTML 调用链可回放、工具参数校验失败附修正提示、预算与引用契约测试；统一失败策略（每种结局只允许一次）为上游设计，只讲读透</td></tr>
+<tr><td>安全与权限（最小权限、工具白名单、人工确认）</td><td>哪一步要人工确认？怎么保证模型绕不过去？</td><td>双工具模式：模型只能发起确认工具，真正执行在后端校验后做</td></tr>
+<tr><td>评测与回归（评测集、判定器、回归门禁）</td><td>评测集多少条？判定器怎么写？回归门禁怎么拦？</td><td>详见《Agent评测体系-面试题库.html》与脑图；<span class="tag recall">待回忆</span>自己项目的真实评测数字</td></tr>
+</table>
+
+<h3 id="sec-12-5">12.5 投递前自检（每一条都要能「接住」）</h3>
+<ul>
+ <li><span class="tag recall">待回忆</span>先补齐：各业务分库分表的分片键与路由规则；（如有）一次线上告警 / 故障处理；一个真实慢 SQL / 索引优化；发卡中台侧幂等语义（本地无源码）。</li>
+ <li>简历写的每个词都要能说出「哪个项目、什么场景、我做了什么、结果是什么」，说不出就删词。</li>
+ <li>面试官问「这个你没做过吧」时，坦诚 + 迁移：承认没做过，讲相邻经验与通用做法，别硬编。</li>
+ <li>数字必须能对上：AI 项目 106 次提交、分期接口 3–5 天 → 1 天、重复度 60–70%、用户中心 2–3 亿、监控 30 分钟以上。</li>
+</ul>
+
+
+
+<h2 id="sec-13">13. 投研 Agent：主线、六个增量详解与追问</h2>
+<p class="note">核对开发仓库提交记录（作者 aurelzhong）：<b>共 106 次提交，其中功能类（feat / fix / test）约 26 次</b>，其余是代码注释中文化与学习文档。<span class="tag pit">红线</span>证据编号与引用校验、上下文预算腾挪、失败恢复策略是<b>上游原有设计</b>，只能说「我读透了，能讲清设计原因」，不能说成自己设计的。本节 5 个小节：<b>13.1 主线与口述</b> → <b>13.2 六个增量详解</b> → <b>13.3 设计题</b> → <b>13.4 原系统不足</b> → <b>13.5 避坑自检</b>。</p>
+
+<h3 id="sec-13-1">13.1 主线与口述（先背这一段）</h3>
+<p class="note"><b>结构：边界（只做分析不做交易）→ 六维推约束 → 推出骨架 → 按约束清单核对选型（缺什么就是我的增量）→ 增量 → 最大缺口（评测未做）。</b>这是「从约束推架构」的讲法：先有判断，选型是拿清单去核，不是先拿了开源再补。原架构细节留给追问（追问块 A）；六维逐项展开见追问块 C。</p>
+<table>
+<tr><th>段落</th><th>讲什么</th><th>时长</th></tr>
+<tr><td>1 边界</td><td>只做分析、不做交易（交易不可逆、风险高，人自己做最稳）→ 全只读 → 不需要审批 / 回滚 / 补偿</td><td>10 秒</td></tr>
+<tr><td>2 六维推约束</td><td>控制权 → 开放咨询用 ReAct、不用固定 workflow、按需委派专家<br>副作用 → 只读，但专家上下文与工具隔离<br>错误后果 → 数字要对，结论带证据编号 + 程序校验，按轮提交<br>知识来源 → 外部行情 / 宏观 / 新闻，无内部文档，不用 RAG 知识库<br>交互时效 → 一轮几分钟几十次调用，并行、预算、可取消、可观测<br>受众 → 个人本地用，不做多租户</td><td>30 秒</td></tr>
+<tr><td>3 推出骨架</td><td>ReAct 主循环 + 主 Agent 按需委派专家（上下文与工具隔离）+ 证据编号与引用校验 + 预算收束 + 本地按轮存储</td><td>10 秒</td></tr>
+<tr><td>4 按清单核对选型</td><td>TradingAgents 骨架对得上（主从委派、证据编号与引用校验、预算、失败恢复、按轮提交）；缺可观测、缺历史参照、工具容错弱 → 缺口就是我的增量；顺带回答为什么不自研</td><td>15 秒</td></tr>
+<tr><td>5 增量</td><td>可观测（调用树 + HTML，借轨迹修 4 个缺陷）/ 历史参照（结构化台账 + 精确过滤的统计工具，不是 RAG）/ 工具契约（报错带示例、参数容错）；其余一句过</td><td>30 秒</td></tr>
+<tr><td>6 最大缺口</td><td>没做端到端评测，只有契约测试 → 转 13.3 A</td><td>15 秒</td></tr>
+</table>
+<div class="talk">
+<p><b>边界</b>：我讲一下这个投研 Agent 是怎么推出来的，再讲我做了什么。边界先定：只做分析、不做交易。交易不可逆、风险高，人自己做最稳妥；只读这一步也决定了后面不需要审批、回滚、补偿那一套。</p>
+<p><b>六维推约束</b>：然后拿六个维度逐项推约束：控制权——问题是开放的咨询还是固定问答？投研是开放咨询，不能用固定 workflow 写死，得用 ReAct 循环，让模型自己决定查什么、要不要找专家；副作用——全只读，但不同专家看不同数据，上下文和工具要按专家隔离；错误后果——结论会被拿去做决策，数字不能错，所以要有证据编号、程序核对引用，分析失败不像交易要回滚，按轮提交会话就行；知识来源——全部在外部行情、宏观、新闻，没有内部文档，所以不需要 RAG 知识库，要的是接数据源、保证数据准确；交互时效——一轮几分钟、几十次工具调用，所以要并行委派、步数和时间预算、可取消、可观测；受众规模——当前个人本地用，不做多租户，会话存本地。</p>
+<p><b>推出骨架</b>：推出来的骨架就是：ReAct 主循环、主 Agent 按需委派专家、证据编号与引用校验、预算收束、本地按轮存储。</p>
+<p><b>核对选型</b>：有了这张清单再去核开源框架：TradingAgents 的骨架对得上——主从委派、证据编号与引用校验、上下文预算、失败恢复、按轮提交都有；缺的是可观测、历史参照，工具容错也弱。</p>
+<p><b>增量</b>：我做的增量就按这几个缺口来：一是可观测，把扁平事件流建成轮次 / 子 Agent / 步骤三级调用树、每轮出可回放 HTML，还借轨迹修了 4 个缺陷；二是历史参照，建了 QQQ 回撤事件的因素标签台账，按因素精确过滤再组内统计，不是向量 RAG；三是工具契约，报错附正确写法示例、字符串化参数先解析再校验。</p>
+<p><b>最大缺口</b>：没做端到端评测，目前只针对数字准确性做了校验，即引用校验和上下文预算的契约测试。如果做成企业级应用，还要从安全红线、忠实度、结果质量、轨迹质量、链路质量、成本延迟这几个角度做综合评测；手段可以是程序化断言和程序指标、LLM as judge、人工标注，以及真实世界的反馈。这块我清楚该怎么做，只是还没落地。（细节见 13.3 A）</p>
+</div>
+
+<h4>追问块 A：原架构读到什么程度（四层）</h4>
+<table>
+<tr><th>层</th><th>内容</th></tr>
+<tr><td>核心架构</td><td>规划 → 委派量化 / 宏观 / 风险三子 Agent → 证据登记 → <b>归纳</b> → 引用校验 → 输出。<b>归纳</b> = 主 Agent 把各子 Agent 报告与编号证据权衡成一份带引用的结论：结论先行、事实与推断分开、风险与反面情形单列、子 Agent 的关键读数不省略（不是写摘要）</td></tr>
+<tr><td>分层骨架</td><td><code>contracts</code>（契约与事件协议）/ <code>agents</code>（子 Agent 定义、循环、预算、失败恢复）/ <code>tools</code>（工具集）/ <code>observe</code>（观测）</td></tr>
+<tr><td>硬约束</td><td>证据编号、引用存在性校验、上下文预算（只裁不压）、失败结局各一次（retry / compact / regenerate / truncate / cancel）</td></tr>
+<tr><td>主要难点</td><td>数字可信（防编造）、长任务不失控（上下文与中断恢复）</td></tr>
+</table>
+
+<h4>追问块 B：四处「和通用做法不一样」的地方（读懂架构的进阶讲法）</h4>
+<p class="note">背机制只是「是什么」；讲出<b>「这里为什么和通用做法不一样、约束是什么、代价是什么」</b>才是「为什么」。讲法固定四句：<b>通用怎么做 → 这里怎么做 → 依据哪个约束 → 代价是什么</b>。别说「它做得不对 / 和标准不一致」，要说「它有意的不同，因为约束不同」。<span class="tag pit">红线</span>这四处都是上游设计，话术是「我读透后能解释」。</p>
+<table>
+<tr><th>问题</th><th>通用做法</th><th>这里的做法</th><th>为什么（约束）</th><th>代价</th></tr>
+<tr><td>上下文满了怎么办</td><td>把旧历史摘要 / 压缩成一段</td><td><b>只裁不压</b>：从最老的工具结果开始，替换成指向其证据 id 的指针（<code>evidence</code> 能取回全文，<code>calc</code> 的 <code>{"ref":"e7"}</code> 照样认得）；子 Agent 报告、已加载 Skill、模型还没看到的结果不动；改 output 不删消息</td><td>地基是<b>证据编号</b>：结论必须引用编号、裁剪后引用仍须有效，摘要会把编号和数字一起毁掉；删消息会断 tool_call 与结果的配对，服务商 400。取舍是「可追溯」优先于「省 token」</td><td>模型可能不记得能取回；但引用恒有效</td></tr>
+<tr><td>会话怎么落盘 / 能否回到上一个动作</td><td>每步 checkpoint，可回滚到上一动作</td><td><b>按轮提交</b>：完成的轮追加写，失败或取消的轮不写回（半截对话不继续用）；一轮开始压缩前先存原始历史，这轮失败则压缩回退</td><td>一轮结束才有经过引用校验的结论；半轮保存会留下「模型说了但没校验」的半成品，被当有效历史会污染后续与长期校准（「没有答案就不算决策」）</td><td>崩溃丢半轮工作（重跑即可），换历史干净</td></tr>
+<tr><td>单轮能跑多少步</td><td>通用助手（OpenClaw 类）不设硬步数上限，支持长对话、长期运行</td><td>默认给步数上限（主 Agent 30 步；子 Agent 按文件默认 15、上限 30），token 与时间可选配置；<b>四把尺子</b>（步数 / 本次 token / 整轮 token / 墙钟）任一触顶切「最终模式」：停止取数研究，只允许记账类工具，强制写出最终答案</td><td>「一个问题 → 一份带引用的结论」，必须能交付、能结算；无上限会预算无界、模型在工具之间空转</td><td>复杂问题触顶后只能按已有证据作答；靠拆子问题、子 Agent 并行、多轮追问补</td></tr>
+<tr><td>多 Agent 怎么组织</td><td>固定角色流水线：预设角色，每次按固定顺序跑</td><td><b>没有固定拓扑，按需临时委派</b>：主 Agent 按问题决定派谁（可不派，不合适的专家直接省略并说明原因），子 Agent 由文件定义、可增删；每个 Agent 文件用 <code>tools</code> 白名单声明自己能用的工具（按名字或 <code>price_*</code> 模式），调度时不发别的工具</td><td>问题复杂度差很大（「今天市场怎么走」不需要四个专家），全跑既烧预算又塞进无关信息；工具隔离是最小权限，也省工具声明的上下文占用</td><td>派谁靠模型判断，会漏派 / 多派 → 提示词硬约束 + 程序校验兜底（13.3 D）</td></tr>
+</table>
+
+<h4>追问块 C：用六个维度推导「为什么补这些」（不是拍脑袋列短板）</h4>
+<p class="note">六个维度：<b>控制权、副作用、错误后果、知识来源、交互时效、受众规模</b>。讲的时候别念清单，挑 <b>错误后果、知识来源</b> 两个讲透，其余一带而过。</p>
+<table>
+<tr><th>维度</th><th>本场景约束 → 推出的能力</th><th>框架已有（上游）</th><th>我补的</th><th>仍缺（→ 设计题）</th></tr>
+<tr><td><b>控制权</b></td><td>只读、判断权在人、模型不能无限跑 → 只读边界、可取消、步数/预算上限、计划可见（update_plan）、触顶强制收束</td><td>只读工具、取消、计划、默认 30 步、token/时间可配</td><td>提示词硬约束（宏观必须派子 Agent）</td><td>结构校验程序化（13.3 D）；交易人工确认（13.3 C，边界外）</td></tr>
+<tr><td><b>副作用</b></td><td>查询为主，但有写入（会话、决策记录、教训复盘），写错会污染后续 → append-only、按轮提交、失败不写回、压缩失败回退</td><td>均为上游设计</td><td>—</td><td>交易 HITL（13.3 C）</td></tr>
+<tr><td><b>错误后果</b></td><td>金融数字错一个就误导决策且不易察觉 → 证据编号、引用校验、计算交给程序（calc）、事实与推断分开、可校准</td><td>证据 / 引用校验 / calc / record_decision 超额复盘</td><td>契约测试接 CI；情绪与宏观栏目不得遗漏的提示词修正</td><td><b>回归评测集与门禁（13.3 A）</b></td></tr>
+<tr><td><b>知识来源</b></td><td>知识全在外部实时数据、取不到要明说 → 行情 / 宏观 / 情绪 / 历史事件数据集、日期时效标注、不可读项说明</td><td>多数据源工具集</td><td>长桥行情、宏观与情绪数据、QQQ 回撤事件数据集、按 ETF 裁剪子 Agent</td><td>评测用数据快照；盈利预期 / 期权等缺口只能照实说未取到</td></tr>
+<tr><td><b>交互时效</b></td><td>一轮几分钟、几十次工具调用，要看进度能取消 → 并行委派、进度、取消、超限收束、事后看耗时</td><td>并行、取消、事件流、最终模式</td><td>调用树 + 可回放 HTML（带每步耗时与 token）</td><td>默认时间上限；跨模型降级（13.3 B）</td></tr>
+<tr><td><b>受众规模</b></td><td>当前单人本地；产品化后是团队 / 多租户 → 会话隔离、并发控制、成本可观测</td><td>会话文件、会话锁、用量统计</td><td>调用树里每轮 token 与耗时可见</td><td>多租户、配额、审计（产品化才做）</td></tr>
+</table>
+
+<h3 id="sec-13-2">13.2 六个增量详解（每一项：问题 → 改了什么 → 设计逻辑 → 价值 → 依据）</h3>
+
+<h4>① 可观测性：从只有扁平事件流，到能定位到哪一步、哪次调用</h4>
+<table>
+<tr><th>问题</th><td>原系统只落盘扁平事件流（append-only 会话日志）；一次提问几十次工具调用，出错看不出是哪个子 Agent、哪一步、哪次调用；模型调了不存在的工具也看不出来</td></tr>
+<tr><th>改了什么</th><td>三级链路一步步长出来：<br>① 执行轨迹日志（<code>scripts/trace-log.ts</code>）—— 读会话文件，按 agent / 工具调用 / token 排成可读轨迹<br>② trace 命令（<code>src/observe/trace.ts</code>）—— 把事件流聚合成「turn → run → step → call」调用树<br>③ 每轮结束生成自包含 HTML 调用链（<code>src/observe/trace-html.ts</code>，内嵌 JSON，浏览器直接打开）</td></tr>
+<tr><th>设计逻辑</th><td>① <b>纯读侧</b>：只读已落盘事件，不改运行时、不进模型上下文、不影响会话恢复 —— 观测不能改变被观测的系统<br>② <b>事件流是事实源，树是派生视图</b>：引擎只发事件，怎么拼是消费方的事<br>③ <b>串联靠信封字段</b>：<code>seq</code>（全局序号）、<code>turn</code>、<code>run</code>（<code>t1.main</code> / <code>t1.equity.1</code>）、<code>parent</code>；工具调用用 <code>call</code> 配对（called / completed / failed）；<code>run_agent</code> 的 call 经 <code>spawned</code> 映射到子 run<br>④ <b>HTML 自包含</b>：零依赖、离线可看、可转发<br>⑤ <b>记录粒度：模型调用按「步」记，不按「原文」记</b> —— 每步一条 <code>model.step.completed</code>（<code>finish</code> + <code>usage</code>，含缓存读写与 <code>setAside</code>；空回复重试的用量单列，计入步但不算进本次请求），trace 以它为 step 边界挂耗时与 token；模型名记在 <code>session.started</code> / <code>agent.started</code>；重试是 <code>notice</code>（<code>code=model_retry</code>，带第几次）；总账每步发 <code>usage.updated</code><br>· 不落盘每次请求的 prompt 与回复正文（上下文动辄几万 token），trace 里只看得见「哪一步、哪个模型、多少 token、多久、重试几次、调了哪些工具」</td></tr>
+<tr><th>价值</th><td>拿真实问题跑一次轨迹，暴露并修复 <b>4 个缺陷</b>（提交 7519150）：<br>· 长桥限频 429003 —— 并发必撞 → 所有请求排队间隔 30ms，<b>并发 5 个从 1/5 变 5/5</b><br>· <code>article</code> 只实现新闻列表、没实现单篇<br>· <code>intraday</code> 只实现日线 → 补 1h / 15m<br>· 主 Agent 工具列表不按可用性过滤（模型会去试不可用工具）<br>同一次还改了关键词搜新闻（长桥只按标的查 → 先取列表再本地筛）<br><b>失败调用 6 次 → 1 次</b>（剩 1 次是 calc 参数当字符串，归 ④）</td></tr>
+<tr><th>依据</th><td>7519150（12-06 日志 + 4 缺陷）、ae4097d（12-09 trace）、cbaa5d5（12-23 每轮 HTML）；<code>src/observe/trace.ts</code>、<code>trace-html.ts</code></td></tr>
+</table>
+
+<h4>② 历史事件参照：让研判能对照「历史上类似情形怎么走」</h4>
+<table>
+<tr><th>问题</th><td>原系统只看当下数据（行情 / 指标 / 新闻 / 宏观），没有历史参照；对 ETF 这类标的，缺历史基准</td></tr>
+<tr><th>改了什么</th><td>① <b>离线台账</b> <code>learning/episodes/</code>（<code>build_episodes.py</code> 可复跑）：<br>· 数据：QQQ 前复权日线 1999-03-10 起<br>· 切段规则：从运行高点回撤 ≥8% 起一段、自低点反弹 ≥8% 确认结束、相邻段满足「创新低、无新高、20 交易日内」合并<br>· 结果：原始 85 腿 → <b>61 条事件</b> + 34 条 5–8% 负样本<br>· 每条含：形状、事前状态（T-1）、outcome、因素软标签（9 类：policy_tighten / trade_policy / exogenous_shock / bubble_unwind / earnings_reset / credit_event / liquidity_shock / mixed / other；60/61 有值，来源记 nature_source）<br>② <b>工具与 Skill</b>：<code>recall_episodes</code>（<code>src/tools/episodes.ts</code>，必填 factors，先因素后形状）+ <code>drawdown-reference</code> Skill（触发：回撤 ≥8%、单日 -2.5%、VIX 单日 +20%）+ 175 行测试</td></tr>
+<tr><th>设计逻辑</th><td><ol>
+<li><b>「结构化台账」就是一张固定列的明细表</b>：61 条回撤事件，一条占一行；列分四组——<b>形状</b>（峰值 / 谷底 / 确认 / 收复日期、最深跌幅、峰到谷天数、是否二次探底）、<b>事前状态</b>（T-1 的 20 / 60 日涨幅、离 200 日均线、政策利率、10y / 2y、信用利差、VIX 等）、<b>后续结果</b>（VIX 峰值、信用利差走阔 bp）、<b>因素标签</b>（9 类 nature + 来源）。字段固定、值有类型，所以能直接按列筛选、按列算统计；它不是文档、不是文本块，也不是向量</li>
+<li><b>先因素后形状</b>：「历史类似」先指<b>机制同类</b>——货币收紧压估值与信用事件砸盘，跌的形态不一样；同类之后再比跌多深、多久，也就是「同因素里有多少段到过当前深度」。所以先按因素筛、再按形状统计，而不是先找跌幅差不多的</li>
+<li><b>统计纪律写进输出</b>：N 必须与分布一起出现、N&lt;5 标「只能当个案看」、N=0 明说、不跨 nature 合并、并发（同时两类原因）只来自 mixed、只给参照不给预测、不可得显式 not available 并给覆盖数</li>
+<li><b>为什么不用 RAG</b>：RAG 的做法是文本切块 → 向量化 → 语义相似度召回 top-k。这里不适用，四个理由：① 要的不是「最相似的几段文字」，而是<b>同因素全体的统计</b>（N=17、中位 −11.8%、最深最浅、峰到谷中位）——向量检索只给 top-k，给不出全量分布；② 数据是数值和分类标签，不是自然语言，语义相似度分不稳「货币收紧」和「信用事件」，标签等值过滤则 100% 可复现；③ 金融数字不能错：精确过滤 + 统计聚合可复算、可审计，向量召回是近似的、不可复现；④ 全表 61 行、几十 KB，根本用不着向量化。和 RAG 只是思路同源——都是「先取事实，再让模型基于事实作答」，不靠模型记忆；取数手段是过滤 + 聚合，不是相似度</li>
+<li><b>可复跑可审</b>：静态 CSV 随仓库（<code>build_episodes.py</code> 纯标准库可重算），路径可用环境变量改；文件缺失明确报错，不静默返回空</li>
+</ol></td></tr>
+<tr><th>价值</th><td>2026-12-28 实测「当前 QQQ 是什么走势」触发两次：<br>· 主 Agent 给 <code>policy_tighten</code>（N=17，15 段达 ≥10.4%，中位 −11.8%，最深 −32.7% / 最浅 −8.5%，峰到谷中位 17 交易日；全体参照 44 段中位 −14.6%）<br>· Risk 子 Agent 另行调用（bubble_unwind N=14、中位 −18.25%）<br>· 支撑结论「像紧缩中途的估值压缩，不像高位过热后破裂」</td></tr>
+<tr><th>依据</th><td>633aa40（12-24，约 2000 行）；<code>learning/episodes/</code>（CSV / 构建脚本 / README）；<code>src/tools/episodes.ts</code>；<code>specs/skills/drawdown-reference</code></td></tr>
+</table>
+
+<h4>③ 数据与模型适配：换数据源、换模型、按 ETF 裁剪专家</h4>
+<table>
+<tr><th>问题</th><td>原默认数据源与模型不适合国内环境；原系统偏个股，ETF 没有财报估值可看——Equity Research 专家的 13 个工具里 12 个是财报估值，对 ETF 没意义；且 ETF 缺宏观与情绪维度</td></tr>
+<tr><th>改了什么</th><td>· 数据源改长桥、模型换 DeepSeek<br>· 接入 FRED / 美国财政部宏观（收益率、曲线、政策利率、CPI、非农、失业率等）与 CNN 恐惧贪婪指数（失败明确报错）<br>· 按 ETF 裁剪子 Agent（删 Equity Research，macro / quant / risk 保留并改口径）<br>· 新增 4 个「非公司标的」Skill：<code>etf-behavior</code>、<code>etf-vs-holdings</code>、<code>index-review</code>、<code>options-context</code></td></tr>
+<tr><th>设计逻辑</th><td>知识来源全在外部数据（模型不掌握）→ 数据源决定能力边界；<b>标的决定专家与工具</b>：没有财报可读的专家对 ETF 空跑，直接删掉而不是让它说「无可分析」；宏观与情绪是判断的两类输入，各单列一栏而不是混进正文；模型可替换（AI SDK 多 provider）</td></tr>
+<tr><th>价值</th><td>QQQ 分析具备宏观（利率 / CPI / 就业 / 信用）与情绪（恐惧贪婪）维度；实测回答带 10y、CPI、PCE、VIX、10s2s 等读数与日期</td></tr>
+<tr><th>依据</th><td>2536b33（12-06）、59269bd（12-07 宏观 + 裁剪）、78fd6b2（12-07 情绪）、0193393（12-08 4 个 Skill）</td></tr>
+</table>
+
+<h4>④ 工具契约补强：报错带示例、参数容错、能力边界写清</h4>
+<table>
+<tr><th>问题</th><td><ol>
+<li>模型调用 calc 反复写错参数（表达式写法、引用写法、函数不存在），工具只回 zod 原文，模型只能猜着重试</li>
+<li>偶尔把整份参数 JSON 序列化成一个字符串传进来（如 <code>"{\"expression\":\"...\"}"</code>），schema 直接判类型错</li>
+<li>去查本部署没接入的 FRED 序列（ICSA、WALCL、信用利差等），换着名字一遍遍试</li>
+</ol></td></tr>
+<tr><th>改了什么</th><td><ol>
+<li><b>失败时附正确写法</b>：<code>Tool</code> 加 <code>inputHint</code> 字段，工具自己声明「参数写错该长什么样」；registry 在 schema 校验失败或引用解析失败时把它拼在报错后面。calc 的示例是一段正确调用：<code>{"expression":"(a - b) / b * 100","values":{"a":644.16,"b":759.66}}</code>，引用写 <code>{"ref":"e7","path":"closes"}</code>，多结果用列表。同一提交补上 calc 缺的能力：expression 支持字符串数组、加 <code>pct_change</code> / <code>argmax</code> / <code>argmin</code></li>
+<li><b>字符串化参数自动纠</b>：registry 收到字符串参数先 <code>JSON.parse</code>，是普通对象就归一化后照常校验；解析不了才按 schema 报错。事件仍记录原始 args</li>
+<li><b>macro 边界写进 agent 文件</b>：列明哪些 key / 别名可用，哪些（ICSA、WALCL、BAMLH0A0HYM2、BAMLC0A0CM、DFL，以及初请 / 续请失业金、Fed 资产负债表、准备金、信用利差）本部署没有，要求别猜别重试、直接写未取到；补利率别名 FED FUNDS RATE / EFFR → DFEDTARU / DFF；periods 上限 36 → 72</li>
+</ol></td></tr>
+<tr><th>设计逻辑</th><td><ol>
+<li>schema 校验发生在工具 run 之前，工具没机会在 run 里补提示 → 把示例挂在工具声明上，失败了由 registry 统一带出；示例只在错时出现，不占常驻上下文（和写进提示词不是一回事）</li>
+<li>能自动纠的自动纠（字符串化 → 先 parse），纠不了的才提示；解析失败仍按 schema 报错，不静默吞</li>
+<li>容错不牺牲审计：事件里仍记原始 args，事后查得到模型实际发了什么</li>
+<li>边界提前写清比让模型试错便宜：每次试错都是一步模型调用 + 一次失败工具调用</li>
+</ol></td></tr>
+<tr><th>价值</th><td>报错从「只有 zod 原文」变成「错在哪 + 正确长什么样」，下一跳就能改对，少无效重试和步数；字符串化参数不再直接失败（4 缺陷之后剩下的那 1 次失败就是它）；不再试本部署没有的宏观序列</td></tr>
+<tr><th>依据</th><td>d8f3c5b（12-24，inputHint + calc 能力）、9883f4a（12-23，字符串容错 + macro 边界）；<code>src/tools/tool.ts</code>、<code>registry.ts</code>、<code>calc.ts</code>、<code>specs/agents/macro.md</code></td></tr>
+</table>
+
+<h4>⑤ 提示词修正：按轨迹里的「漏派、漏栏、截断」来改</h4>
+<table>
+<tr><th>问题</th><td><ol>
+<li>问走势时，主 Agent 自己取了 VIX + 10 年期两条就写「宏观已覆盖」，不派 macro 子 Agent（而 macro 会取四十多次，覆盖利率曲线、通胀、就业、信用、情绪）</li>
+<li>走势判断里漏掉利率与情绪</li>
+<li>macro 报告里给了恐惧贪婪七项分项，主答案只留 VIX；宏观被压成一句「10 年期 5.08%」，通胀、就业、信用全无</li>
+<li>恐惧贪婪的返回被截断（历史序列排在前面，后面的分项被截掉）；综合分因渲染逆序垫在最底下</li>
+</ol></td></tr>
+<tr><th>改了什么</th><td><ol>
+<li><b>宏观独立成栏 + 必须派子 Agent</b>：走势 / 操作类回答的宏观栏放在技术面之后、情绪之前，给具体读数与日期（长端利率与期限利差、政策利率与下次决议、最近一期通胀与就业、信用是否印证），不许只有一个利率数或「宏观偏空」这种没读数的形容；走势类问题必须派 macro，自己取两条不算；子 Agent 查到的读数要写进答案，不能省</li>
+<li><b>情绪独立成栏</b>：综合位置（数值 + 档位，对比上周 / 上月）、分项是否背离、背离支持还是削弱判断；没数据写「本次未取到」，不省略整栏；只对「要给看法」的问题要求，问价格 / 单个数字不凑栏</li>
+<li><b>修恐惧贪婪数据</b>：分项逐行（<code>rating</code> 独立字段，不拼进 label）、综合分置顶、历史压到最近 6 条（放前面）、参照点 + 11 条分项跟在后面——既修截断，也修综合分垫底</li>
+<li><b>中文输出规范</b>：<code>DEFAULT_OUTPUT_STYLE</code>（先给结论、事实与推断分开、术语统一、给具体点位、风险单列、少用表格），可用环境变量 <code>TRADINGAGENTS_OUTPUT_STYLE</code> 指向文件或文本替换；指令部分保持英文，风格段用中文原话</li>
+</ol></td></tr>
+<tr><th>设计逻辑</th><td><ol>
+<li>提示词是软约束——先快修，长期该程序校验（13.3 D）</li>
+<li>只约束「要给出看法」的回答：问单个价格 / 数字不要求凑栏目</li>
+<li>风格规范不碰英文指令本体：英文指令模型遵循稳，风格要求用中文原话（翻译过味道就变）；环境变量可替换，不硬编码</li>
+<li>从轨迹里改：看到「该派的没派、该列的没列、返回被截断」才改；截断属于代码 bug（provider 层），提示词改不了，必须一起修</li>
+</ol></td></tr>
+<tr><th>价值</th><td>报告结构完整（宏观独立栏、情绪独立栏），子 Agent 的读数不被稀释；该派的子 Agent 派出去了；恐惧贪婪 11 条分项完整可见、综合分置顶；中文输出可用且可配</td></tr>
+<tr><th>依据</th><td>6d88665（宏观成栏 + 必须派 agent）、1c043a1（走势不漏利率情绪）、f985363（情绪单列 + 修截断）、1bd7953（分项逐行 + 综合分置顶）、dbbd838（中文规范，12-07 / 12-08）；<code>src/agents/prompts.ts</code>、<code>src/data/macro/provider.ts</code></td></tr>
+</table>
+
+<h4>⑥ 评测与质量保障：先守住硬约束</h4>
+<table>
+<tr><th>问题</th><td>引用校验与上下文预算是两块核心约束，原先没有测试——改提示词、换模型、重构后无法确认没被破坏；评测（回归集 / 裁判）上游常量 <code>EVALS</code> 定义了但未被使用</td></tr>
+<tr><th>改了什么</th><td>补两个测试并接入 CI：<br>· <code>tests/contracts/citations.test.ts</code> —— 引用 id 解析与重编号（括号多 id、区间展开、倒序、无效 id 丢弃、编号对到 source）<br>· <code>tests/agents/budget.test.ts</code> —— 请求字符计数、保守估算（新增按 2 字符/token、腾出按 4 字符/token）、<code>elideOldest</code> 腾挪规则（保留首行与 id、不腾模型还没看过的结果、不动子 Agent 报告）<br>12-24 随工具改动又补了 calc / episodes 测试</td></tr>
+<tr><th>设计逻辑</th><td>评测分三层别混：<b>我做的</b> = 契约测试（离线断言，守硬约束不被改坏，进 CI）；<b>上游已有</b> = 方向性研判记录 + 相对基准超额复盘（长期校准，只能说读透）；<b>未落地</b> = 回归评测集与门禁（13.3 A）</td></tr>
+<tr><th>价值</th><td>改引用校验 / 预算后能立刻发现破坏；CI 拦；为后续「先有评测再做模型路由」（13.3 B）铺前提</td></tr>
+<tr><th>依据</th><td>557e0c1（12-18）；测试共 4 个文件：citations、budget（我补）、calc、episodes（随工具补）</td></tr>
+</table>
+
+<h3 id="sec-13-3">13.3 没做，但我会怎么设计（挑 2 个讲透，别列一串）</h3>
+<p>结构统一：<b>现状 → 问题 → 方案 → 为什么合理 → 代价与边界</b>。主动说明「这块没落地」，再讲设计，比被追问后才承认强得多。</p>
+<table>
+<tr><th>设计题</th><th>方案</th><th>为什么合理</th><th>代价与边界</th></tr>
+<tr><td><b>A. 回归评测</b>（首选）</td><td>真实 case + 固定数据快照（回放数据源，隔离行情漂移）→ 三轨判定：① 程序断言（引用存在、数字与证据一致），不过即失败；② 规则 / LLM 二分判定，不低于基线；③ 方向性研判按相对基准超额做长期校准，只报趋势 → 接入 CI 门禁</td><td>投研没有标准答案，不能做「对错打分」：能程序判定的硬约束进门禁，主观质量看相对基线，方向判断交给市场</td><td>快照要维护；LLM 判定器先用人工标注校准 TPR / TNR，不达标改评分条目而不是换模型</td></tr>
+<tr><td><b>B. 模型路由与降级</b></td><td>按任务分层：规划与归纳用强模型，取数型子 Agent 用便宜快速模型；在现有「五种失败结局」之上加一档跨模型降级（超时 / 限流 → 备用模型），降级打标记写入 trace 并在结果中注明</td><td>取数子 Agent 主要是工具调用和整理，强模型溢价没有意义；降级标记保证可审计</td><td>不同模型工具调用格式与提示词要分别调，评测要覆盖每种组合——所以<b>先有评测，再做路由</b></td></tr>
+<tr><td><b>C. 扩展到交易时的人工确认</b></td><td>双工具模式：模型只能调「生成待确认单」，执行工具只接受用户确认后的单号；后端二次校验限额与持仓，全程审计日志</td><td>不可逆的资金操作不能让模型直达执行</td><td>当前只读，不需要；这是边界外的扩展预案</td></tr>
+<tr><td><b>D. 结构约束程序化</b></td><td>报告输出前做结构校验（必须含宏观 / 情绪等栏目），缺栏目回退重生成一次</td><td>提示词是软约束，程序校验才能保证必有</td><td>重生成会增加耗时与成本，要限次数</td></tr>
+</table>
+
+<h4>A 展开：没做，但能讲清怎么做（企业级评测的六个角度）</h4>
+<p class="note">口径：<b>未落地</b>，目前只对数字准确性有契约测试；这里是「如果做成企业级应用该补什么」的框架——讲维度、讲手段，别说成已经做了。</p>
+<table>
+<tr><th>评测角度</th><th>评什么</th><th>主要手段</th></tr>
+<tr><td><b>安全红线</b></td><td>只读边界不越界（不承诺交易、不出现「所以这次会涨 / 该买」式断言）、不编造不存在的读数</td><td>程序断言（规则 / 关键词 / 必须带引用）不过即挂 + 人工抽检；红线一票否决</td></tr>
+<tr><td><b>忠实度</b></td><td>答案里的数字、日期、事件能否追到证据；引用 id 有效；事实与推断是否分开</td><td>程序断言（引用存在、数字与证据一致、可回算比较）+ LLM 裁判按 rubric 核对</td></tr>
+<tr><td><b>结果质量</b></td><td>结论是否清楚、依据是否充分、宏观 / 情绪栏目是否完整、风险与反面情形是否单列</td><td>LLM as judge（rubric 打分，先用人工标注校准）+ 人工抽检</td></tr>
+<tr><td><b>轨迹质量</b></td><td>该派的专家派没派、工具选得对不对、参数错几次、该查时是否硬答、步数是否合理、是否触顶</td><td>用现成 trace 做程序指标（步数、工具成功率、派发、失败调用）+ LLM 裁判看推理链</td></tr>
+<tr><td><b>链路质量</b></td><td>数据源成功率与延迟、失败结局分布（重试 / 压缩 / 截断 / 取消）、引用校验触发率、单位时间错误率</td><td>程序指标（事件流 / 日志统计）+ 告警阈值</td></tr>
+<tr><td><b>成本与延迟</b></td><td>每轮 token 与费用、墙钟耗时、各子 Agent 占比、触顶比例</td><td>程序指标（trace 的 usage / durationMs）→ 设预算阈值进门禁</td></tr>
+</table>
+<table>
+<tr><th>手段</th><th>用在哪</th><th>关键要求</th></tr>
+<tr><td>程序化断言 / 程序指标</td><td>安全红线、忠实度、轨迹指标、链路指标、成本延迟——凡是能判定的</td><td>进 CI 门禁，失败即挂；数据源用快照回放隔离行情漂移</td></tr>
+<tr><td>LLM as judge</td><td>结果质量、轨迹质量、忠实度的复杂核对</td><td>rubric 明确到条目；先用人工标注样本校准 TPR / TNR，不达标改 rubric 而非换模型</td></tr>
+<tr><td>人工标注 / 人工评审</td><td>校准裁判、红线复核、争议样本抽检</td><td>小样本、定期做；双标看一致性</td></tr>
+<tr><td>真实世界反馈</td><td>上线后的用户反馈 / 追问 / 纠错；方向性研判相对基准的超额</td><td>长期看趋势，样本够了再统计，不拿单次对错下结论</td></tr>
+</table>
+<p class="note"><b>起步顺序</b>：先硬约束断言（引用、数字一致、预算、只读）→ 数据快照回放保证可重复 → LLM 裁判（校准后）→ 人工抽检 → 真实反馈长期校准。</p>
+
+<h3 id="sec-13-4">13.4 原系统的不足（我的判断）</h3>
+<table>
+<tr><th>不足</th><th>表现</th><th>影响</th><th>我的处理</th></tr>
+<tr><td>可观测只到事件流</td><td>没有聚合与父子归属视图</td><td>定位慢，问题藏在轨迹里看不到</td><td>已做（13.2 ①）</td></tr>
+<tr><td>没有评测与回归</td><td>评测常量未被使用，没有评测脚本与门禁</td><td>改提示词、换模型后不知道有没有退化</td><td>完成方案设计，未落地（13.3 A）</td></tr>
+<tr><td>模型单一</td><td>子 Agent 不能单独配模型，全部跟随会话模型；无跨模型降级</td><td>成本与能力无法按任务匹配；主模型故障时整体不可用</td><td>设计题（13.3 B）</td></tr>
+<tr><td>结构约束靠提示词</td><td>宏观、情绪栏目会被模型跳过</td><td>报告结构性遗漏</td><td>已修提示词；更好的做法是程序校验（13.3 D）</td></tr>
+<tr><td>缺历史参照</td><td>只看当下数据</td><td>研判缺少可对照的历史基准</td><td>已做（13.2 ②）</td></tr>
+</table>
+
+<h3 id="sec-13-5">13.5 避坑与口径自检</h3>
+<ul>
+ <li><span class="tag pit">归属</span>上游机制（证据编号与引用校验、上下文预算只裁不压、失败恢复五种结局、按轮提交、四处与通用做法的差异）只说「读透 / 能解释」，不说「我设计 / 我改的」。</li>
+ <li><span class="tag pit">数字</span>「106 次提交」真实，但六成是注释与学习文档；被问就如实说「功能类约 26 次」。</li>
+ <li><span class="tag pit">不要混线</span>①「4 个缺陷」= 长桥限频、article、intraday、工具列表过滤（7519150，12-06），失败 6→1、并发 1/5→5/5，<b>不是参数问题</b>；② 参数问题另一条线 = registry 容忍字符串化 + calc inputHint（9883f4a / d8f3c5b，12-23/24），是 4 缺陷之后剩余那 1 次失败。</li>
+ <li><span class="tag pit">评测三层</span>我做的（契约测试 + CI）→ 上游的长期校准（record_decision + 超额复盘，只读透）→ 未落地（回归评测集，13.3 A）。别把 4 个测试文件说成「评测体系」。</li>
+ <li><span class="tag pit">历史参照不是 RAG</span>说是「检索增强」可以，但实现是结构化台账 + 因素精确过滤 + 统计聚合，没有 embedding / 相似度 / top-k；别主动说「我做了个 RAG」。</li>
+ <li><span class="tag pit">讲法</span>按 13.1 结构讲（边界 → 六维推约束 → 骨架 → 拿清单核选型 → 增量 → 评测缺口），别从开源讲起；六维别念清单（重点错误后果、知识来源）；选型那段不能省（省了就变成「开源项目上改了几行」）；复用要带代价讲（受框架约束）；设计题挑 2 个讲透（A 评测展开在 13.3 下方）；面试官打断问细节，答完两句就收回主线。</li>
+ <li><span class="tag recall">待回忆</span>如果想讲「对比过别的框架」，先想清对比了哪几个、为什么不选；没有就只说「评估了它是否匹配」，别临场编。</li>
+</ul>
+
+</div>
+</body>
+</html>

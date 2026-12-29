@@ -1,0 +1,368 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>QQQ 投研 Agent 系统 · 整体链路梳理</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:#f4f6f9;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:#232a33;font-size:14px;line-height:1.65}
+  .page{max-width:900px;margin:0 auto;padding:28px 20px 60px}
+  h1{font-size:24px;color:#1f3a5f;letter-spacing:1px;margin-bottom:4px}
+  .meta{color:#7a8796;font-size:12px;margin-bottom:18px}
+  h2{font-size:16px;color:#1f3a5f;margin:26px 0 8px;padding-left:8px;border-left:4px solid #1f3a5f}
+  p{margin:6px 0}
+  .lead{background:#fff;border:1px solid #e2e8f0;border-radius:8px;padding:12px 14px;margin:10px 0}
+  .lead b{color:#1f3a5f}
+  .flow{display:flex;flex-direction:column;gap:6px;margin:12px 0}
+  .row{display:flex;align-items:stretch;gap:8px;flex-wrap:wrap}
+  .card{flex:1 1 240px;background:#fff;border:1px solid #dbe2ec;border-left:4px solid #1f3a5f;border-radius:6px;padding:8px 11px}
+  .card .tag{font-size:11px;color:#7a8796;letter-spacing:.5px}
+  .card h4{font-size:13.5px;color:#1f3a5f;margin:1px 0 2px}
+  .card p{font-size:12.5px;color:#4a5664;margin:0}
+  .card.llm{border-left-color:#b7791f;background:#fffaf0}
+  .card.gate{border-left-color:#2f6f4f}
+  .card.mem{border-left-color:#6b4fa1}
+  .arrow{text-align:center;color:#95a3b5;font-size:15px;line-height:1}
+  table{width:100%;border-collapse:collapse;background:#fff;border:1px solid #e2e8f0;border-radius:6px;overflow:hidden;margin:10px 0;font-size:13px}
+  th{background:#eef2f7;color:#1f3a5f;text-align:left;padding:7px 10px;font-weight:600}
+  td{padding:6px 10px;border-top:1px solid #eef2f7;vertical-align:top}
+  td.n{color:#95a3b5;width:34px;text-align:right}
+  tr.sep td{background:#f8fafc;color:#7a8796;font-size:12px;font-weight:600;letter-spacing:.5px}
+  .pill{display:inline-block;font-size:11px;padding:1px 7px;border-radius:10px;background:#eef2f7;color:#4a5664;margin-right:4px}
+  .pill.warn{background:#fdf3e3;color:#9a6412}
+  .pill.ok{background:#eaf5ee;color:#2f6f4f}
+  code{font-family:ui-monospace,Menlo,monospace;font-size:12px;background:#eef2f7;padding:1px 5px;border-radius:3px;color:#1f3a5f}
+  .diagram{background:#fff;border:1px solid #e2e8f0;border-radius:8px;padding:14px 12px 10px;margin:12px 0}
+  .diagram svg{display:block;width:100%;height:auto}
+  .diagram .cap{font-size:12px;color:#7a8796;margin-top:8px;padding:0 4px}
+  ul{padding-left:18px;margin:6px 0}
+  li{margin:3px 0}
+  .note{background:#fffaf0;border:1px solid #f0dfc0;border-radius:8px;padding:10px 14px;margin:10px 0;font-size:13px}
+  .note b{color:#9a6412}
+  .spoken{background:#fff;border:1px dashed #c7d2e0;border-radius:8px;padding:12px 14px;margin:8px 0;font-size:13.5px}
+  .spoken span{display:block;font-size:11.5px;color:#7a8796;margin-bottom:2px}
+  footer{margin-top:28px;font-size:12px;color:#95a3b5;border-top:1px solid #e2e8f0;padding-top:10px}
+  @media print{body{background:#fff}.page{max-width:none;padding:0}}
+</style>
+</head>
+<body>
+<div class="page">
+
+<h1>QQQ 投研 Agent 系统 · 整体链路梳理</h1>
+<div class="meta">基于 qqq_drivers 仓库实读；代码 33 模块 / 12,558 行，测试 172 条；最近一次完整运行 2026-11-27</div>
+
+<div class="lead">
+  <p><b>一句话：</b>一条固定的 22 步流水线，其中 20 步是确定性计算（不调 LLM、可回放，合计约 1 秒），只有「取证」和「撰写」两步交给模型（约 130 秒）；报告出来之前还有一道独立的数字溯源校验。</p>
+  <p><b>判断原则：</b>能写成函数的，绝不交给 LLM；需要自由找料和挑措辞的，才交给 Agent。因为要求同一套规则在任意历史日重算，结论必须一样。</p>
+</div>
+
+<h2>一、架构设计</h2>
+
+<p>链路讲的是「跑起来依次发生什么」，架构讲的是「系统怎么切开、切面之间靠什么衔接、哪里刻意不用 LLM」。这套系统的架构可以压成一句：<b>层与层之间不共享内存，全靠磁盘文件交接；LLM 只在第四层，只能读数据包和只读工具，碰不到计算代码和存储。</b></p>
+
+<div class="diagram">
+<svg viewBox="0 0 860 824" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="QQQ 投研 Agent 系统架构图" font-family="-apple-system,'PingFang SC','Microsoft YaHei',sans-serif">
+  <defs>
+    <marker id="arch-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#7a8796"/>
+    </marker>
+  </defs>
+
+  <!-- ① 配置层 -->
+  <rect x="20" y="20" width="590" height="112" rx="8" fill="#fff" stroke="#dbe2ec"/>
+  <rect x="20" y="20" width="5" height="112" rx="2" fill="#1f3a5f"/>
+  <text x="36" y="43" font-size="13.5" font-weight="600" fill="#1f3a5f">① 配置层 · 唯一出处</text>
+  <rect x="534" y="29" width="60" height="18" rx="9" fill="#eef2f7"/>
+  <text x="564" y="42" font-size="10.5" fill="#4a5664" text-anchor="middle">无 LLM</text>
+  <text x="36" y="64" font-size="11" fill="#3c4a5a">config/factors.yaml · style_spec.yaml · scenarios.yaml 等 11 份（阈值 / 权重 / 规则只写在这里）</text>
+  <text x="36" y="83" font-size="11" fill="#3c4a5a">编译出三份产物 ▸ factors.runtime.json（给代码求值） · tool_schema.json（给取证 Agent）</text>
+  <text x="36" y="102" font-size="11" fill="#3c4a5a">　　　　　　　　▸ prompt_dict.md（给 writer —— 不含任何阈值数字）</text>
+
+  <line x1="315" y1="132" x2="315" y2="150" stroke="#7a8796" stroke-width="1.5" marker-end="url(#arch-arrow)"/>
+  <text x="326" y="146" font-size="10.5" fill="#6b7a8a">factors.runtime.json 驱动因子求值</text>
+
+  <!-- ② 取数层 -->
+  <rect x="20" y="154" width="590" height="84" rx="8" fill="#fff" stroke="#dbe2ec"/>
+  <rect x="20" y="154" width="5" height="84" rx="2" fill="#1f3a5f"/>
+  <text x="36" y="177" font-size="13.5" font-weight="600" fill="#1f3a5f">② 取数层 · 数据落盘</text>
+  <rect x="534" y="163" width="60" height="18" rx="9" fill="#eef2f7"/>
+  <text x="564" y="176" font-size="10.5" fill="#4a5664" text-anchor="middle">无 LLM</text>
+  <text x="36" y="197" font-size="11" fill="#3c4a5a">行情（长桥→东财） · 宏观（FRED 9 条） · 新闻（7×24） · 财报 / capex</text>
+  <text x="36" y="216" font-size="11" fill="#3c4a5a">失败走替代源；缺失如实标记、不补数 —— quality_gate 分级，根因序列不可用则本次不调档</text>
+
+  <line x1="315" y1="238" x2="315" y2="256" stroke="#7a8796" stroke-width="1.5" marker-end="url(#arch-arrow)"/>
+  <text x="326" y="252" font-size="10.5" fill="#6b7a8a">落盘：runs/daily/&lt;日&gt;/ 下每步一个文件（signals / pack / tool_trace …）</text>
+
+  <!-- ③ 计算层 -->
+  <rect x="20" y="260" width="590" height="140" rx="8" fill="#fff" stroke="#dbe2ec"/>
+  <rect x="20" y="260" width="5" height="140" rx="2" fill="#1f3a5f"/>
+  <text x="36" y="283" font-size="13.5" font-weight="600" fill="#1f3a5f">③ 计算层 · 13 个模块</text>
+  <rect x="452" y="269" width="142" height="18" rx="9" fill="#eef2f7"/>
+  <text x="523" y="282" font-size="10.5" fill="#4a5664" text-anchor="middle">零 LLM · 可回放 · 约 1 秒</text>
+  <text x="36" y="306" font-size="11" fill="#3c4a5a">engine · rates · compare · technical · stats · analog · regime · events</text>
+  <text x="36" y="324" font-size="11" fill="#3c4a5a">crowding · ta · macro_ta · pack · news_side（离线：episodes · audit · replay）</text>
+  <line x1="36" y1="336" x2="594" y2="336" stroke="#edf1f6"/>
+  <text x="36" y="356" font-size="11" font-weight="600" fill="#1f3a5f">输出 ▸ signals.json（计算全貌） + pack.json（420 个数值 + _owners 归属索引）</text>
+  <text x="36" y="376" font-size="11" fill="#3c4a5a">每步落盘、可单步重跑；纯粹输入输出，不依赖任何上层内存状态</text>
+
+  <line x1="315" y1="400" x2="315" y2="432" stroke="#7a8796" stroke-width="1.5" marker-end="url(#arch-arrow)"/>
+  <text x="326" y="420" font-size="10.5" fill="#6b7a8a">pack.json（只搬不改）—— 计算层对智能层与校验层的唯一数据契约</text>
+
+  <!-- ④ 智能层：取证 Agent -->
+  <rect x="20" y="436" width="285" height="114" rx="8" fill="#fffaf0" stroke="#f0dfc0"/>
+  <rect x="20" y="436" width="5" height="114" rx="2" fill="#b7791f"/>
+  <text x="34" y="458" font-size="12.5" font-weight="600" fill="#8a5a10">④ 智能层 1 · 取证 Agent</text>
+  <rect x="236" y="444" width="56" height="17" rx="8.5" fill="#fdf3e3" stroke="#e8cfa0"/>
+  <text x="264" y="456.5" font-size="10" fill="#9a6412" text-anchor="middle">LLM</text>
+  <text x="34" y="479" font-size="10.5" fill="#3c4a5a">8 个只读工具 + finish（只读，写不回去）</text>
+  <text x="34" y="497" font-size="10.5" fill="#3c4a5a">只输出 claim + factor_id + polarity</text>
+  <text x="34" y="515" font-size="10.5" fill="#3c4a5a">限 10 次调用 / 150 秒，超限强制收工</text>
+  <text x="34" y="534" font-size="10.5" fill="#9a6412">失败 → 固定 4 个工具确定性取证（照常出报告）</text>
+
+  <line x1="305" y1="493" x2="318" y2="493" stroke="#7a8796" stroke-width="1.5" marker-end="url(#arch-arrow)"/>
+
+  <!-- ④ 智能层：writer -->
+  <rect x="320" y="436" width="290" height="114" rx="8" fill="#fffaf0" stroke="#f0dfc0"/>
+  <rect x="320" y="436" width="5" height="114" rx="2" fill="#b7791f"/>
+  <text x="334" y="458" font-size="12.5" font-weight="600" fill="#8a5a10">智能层 2 · writer（单作者）</text>
+  <rect x="548" y="444" width="50" height="17" rx="8.5" fill="#fdf3e3" stroke="#e8cfa0"/>
+  <text x="573" y="456.5" font-size="10" fill="#9a6412" text-anchor="middle">LLM</text>
+  <text x="334" y="479" font-size="10.5" fill="#3c4a5a">提示词 ← prompt_dict.md（零阈值数字）</text>
+  <text x="334" y="497" font-size="10.5" fill="#3c4a5a">16 条确定性评审（出处 / 归属 / 空话 / 小样本）</text>
+  <text x="334" y="515" font-size="10.5" fill="#3c4a5a">读回 prior，强制说明「与上次比变了什么」</text>
+  <text x="334" y="534" font-size="10.5" fill="#9a6412">2 轮不过 → 规则版报告（_rule_only）</text>
+
+  <!-- 记忆 → writer -->
+  <line x1="624" y1="488" x2="613" y2="488" stroke="#6b4fa1" stroke-width="1.3" marker-end="url(#arch-arrow)"/>
+
+  <!-- ⑥ 记忆层 -->
+  <rect x="626" y="436" width="214" height="166" rx="8" fill="#faf7fd" stroke="#ddd0ee"/>
+  <rect x="626" y="436" width="5" height="166" rx="2" fill="#6b4fa1"/>
+  <text x="640" y="458" font-size="12.5" font-weight="600" fill="#6b4fa1">⑥ 记忆层 · 双向</text>
+  <text x="640" y="479" font-size="10.5" fill="#3c4a5a">snapshots.jsonl · 事实快照</text>
+  <text x="640" y="497" font-size="10.5" fill="#3c4a5a">decisions.jsonl · 判断账本</text>
+  <text x="652" y="514" font-size="10" fill="#6b7a8a">档位 / 仓位 / 理由 / 证伪条件</text>
+  <text x="640" y="533" font-size="10.5" fill="#3c4a5a">outcome · T+20 / T+60 结算</text>
+  <line x1="640" y1="545" x2="826" y2="545" stroke="#e6ddf2"/>
+  <text x="640" y="564" font-size="10.5" fill="#6b4fa1">当前：判断 5 条 · 结算 0 条</text>
+  <text x="640" y="584" font-size="10.5" fill="#6b4fa1">读回 prior → 注入 writer</text>
+
+  <!-- ④ → ⑤ -->
+  <line x1="315" y1="550" x2="315" y2="572" stroke="#7a8796" stroke-width="1.5" marker-end="url(#arch-arrow)"/>
+  <text x="326" y="566" font-size="10.5" fill="#6b7a8a">evidence.json / analysis.json / tool_trace.jsonl 落盘</text>
+
+  <!-- ⑤ 校验层 -->
+  <rect x="20" y="576" width="590" height="90" rx="8" fill="#f6fbf8" stroke="#cfe3d7"/>
+  <rect x="20" y="576" width="5" height="90" rx="2" fill="#2f6f4f"/>
+  <text x="36" y="599" font-size="12.5" font-weight="600" fill="#2f6f4f">⑤ 校验层 · verify 数字溯源</text>
+  <rect x="410" y="585" width="186" height="18" rx="9" fill="#eaf5ee"/>
+  <text x="508" y="598" font-size="10" fill="#2f6f4f" text-anchor="middle">无 LLM · 独立运行（避免自我审批）</text>
+  <text x="36" y="619" font-size="10.5" fill="#3c4a5a">① 存在性：报告里每个数字能否在 pack.json 找到 —— 抓凭空编数</text>
+  <text x="36" y="637" font-size="10.5" fill="#3c4a5a">② 归属：标签与数值是否同一因子、同一窗口 —— 抓张冠李戴</text>
+  <text x="36" y="655" font-size="10.5" fill="#2f6f4f">实测：正常报告误报 0 · 注入 7 类错误全部检出 · 旧包缺 _owners 显式报错</text>
+
+  <!-- ⑤ → ⑦ -->
+  <line x1="315" y1="666" x2="315" y2="688" stroke="#7a8796" stroke-width="1.5" marker-end="url(#arch-arrow)"/>
+  <text x="326" y="682" font-size="10.5" fill="#6b7a8a">通过 ▸ 出报告；不通过 ▸ 显式报错，不静默通过</text>
+
+  <!-- ⑦ 产物层 -->
+  <rect x="20" y="692" width="590" height="88" rx="8" fill="#fff" stroke="#dbe2ec"/>
+  <rect x="20" y="692" width="5" height="88" rx="2" fill="#1f3a5f"/>
+  <text x="36" y="715" font-size="12.5" font-weight="600" fill="#1f3a5f">⑦ 产物层</text>
+  <text x="36" y="735" font-size="10.5" fill="#3c4a5a">report.md / report.html（可单独打开） · terminal 摘要 · runs/daily/&lt;日&gt;/ 全部落盘</text>
+  <text x="36" y="754" font-size="10.5" fill="#3c4a5a">delivery 6 通道（飞书 / 钉钉 / 企业微信 / Telegram / 邮件 / 本地），任一失败不影响报告</text>
+
+  <!-- 读图 -->
+  <rect x="626" y="628" width="214" height="152" rx="8" fill="#fff" stroke="#dbe2ec"/>
+  <text x="640" y="649" font-size="11" font-weight="600" fill="#1f3a5f">读图</text>
+  <rect x="640" y="659" width="12" height="12" rx="2" fill="#fffaf0" stroke="#b7791f"/>
+  <text x="659" y="669" font-size="10.5" fill="#4a5664">调 LLM 的环节（全系统仅 2 处）</text>
+  <rect x="640" y="678" width="12" height="12" rx="2" fill="#f6fbf8" stroke="#2f6f4f"/>
+  <text x="659" y="688" font-size="10.5" fill="#4a5664">校验（只读复核，不改报告）</text>
+  <rect x="640" y="697" width="12" height="12" rx="2" fill="#faf7fd" stroke="#6b4fa1"/>
+  <text x="659" y="707" font-size="10.5" fill="#4a5664">记忆（append-only，读回 prior）</text>
+  <line x1="640" y1="722" x2="656" y2="722" stroke="#7a8796" stroke-width="1.5" marker-end="url(#arch-arrow)"/>
+  <text x="668" y="726" font-size="10.5" fill="#4a5664">落盘交接（文件名即接口）</text>
+  <text x="640" y="748" font-size="10.5" fill="#9a6412">橙色标注 = 失败降级路径</text>
+
+  <!-- 底部说明 -->
+  <text x="20" y="806" font-size="11" fill="#6b7a8a">层与层之间不共享内存：每条箭头上的文件名就是接口。每步落盘，才可单步重跑、按历史日回放、事后复盘。</text>
+</svg>
+<div class="cap">图 1 · 七层架构与层间接口：橙色为仅有的两处 LLM 环节，绿色为独立校验，紫色为双向记忆；箭头上的文件名就是层与层之间的契约。</div>
+</div>
+
+<p><b>1. 七层结构与模块边界</b></p>
+<table>
+  <tr><th style="width:92px">层</th><th>模块</th><th style="width:78px">调 LLM</th><th style="width:70px">可回放</th><th style="width:210px">这一层解决什么</th></tr>
+  <tr><td>① 配置层</td><td><code>factors.yaml</code> <code>style_spec.yaml</code> <code>scenarios.yaml</code> 等 11 份</td><td>否</td><td>—</td><td>阈值、权重、规则的唯一出处；编译出三份产物</td></tr>
+  <tr><td>② 取数层</td><td><code>sources</code> <code>altdata</code> <code>health</code> <code>capex</code></td><td>否</td><td>部分</td><td>行情 / 宏观 / 新闻 / 财报落盘；缺失如实标记、不补数</td></tr>
+  <tr><td>③ 计算层</td><td><code>engine</code> <code>rates</code> <code>compare</code> <code>technical</code> <code>stats</code> <code>analog</code> <code>regime</code> <code>events</code> <code>crowding</code> <code>ta</code>（离线：<code>episodes</code> <code>audit</code> <code>replay</code>）</td><td>否</td><td>✅</td><td>从数字到判断，逐行可复核；每步输入输出都是落盘数据</td></tr>
+  <tr><td>④ 智能层</td><td><code>agent</code>（取证）　<code>writer</code>（撰写）</td><td><b>是</b></td><td>部分（trace 可重放）</td><td>找料、措辞 —— 全系统仅这两步调模型</td></tr>
+  <tr><td>⑤ 校验层</td><td><code>verify</code></td><td>否</td><td>✅</td><td>报告里每个数字必须有出处、归属正确；只读 report + pack，不改报告</td></tr>
+  <tr><td>⑥ 记忆层</td><td><code>memory</code></td><td>否</td><td>✅</td><td>事实快照 / 判断账本 / T+20·T+60 结算，三层分开存</td></tr>
+  <tr><td>⑦ 产物层</td><td><code>report</code> <code>html_report</code> <code>plain</code> <code>delivery</code> <code>pack</code></td><td>否</td><td>✅</td><td>Markdown / HTML / 推送 / 数据包</td></tr>
+</table>
+
+<p>依赖是单向的：<b>配置被各层读；取数只写数据；计算只读数据、写 signals 与 pack；智能只读 pack 与只读工具；校验只读产物；记忆只按约定读写自己的 JSONL</b>（快照与判断追加，结算回填 outcome）。没有任何一层反过来调用上一层，也没有哪一层把状态留在进程内存里等下一步来取。</p>
+
+<p><b>2. 层间接口：每个边界都是一份落盘文件</b></p>
+<table>
+  <tr><th style="width:150px">接口</th><th style="width:230px">载体</th><th>说明</th></tr>
+  <tr><td>配置 → 代码</td><td><code>build/factors.runtime.json</code></td><td>含可求值表达式，<code>engine</code> 逐因子按它求值，不硬编码阈值</td></tr>
+  <tr><td>配置 → 取证 Agent</td><td><code>build/tool_schema.json</code></td><td>工具描述与字段来自同一份 yaml，附 <code>evidence_hint</code></td></tr>
+  <tr><td>配置 → writer</td><td><code>build/prompt_dict.md</code></td><td>由配置生成，且<b>不含任何阈值数字</b>——模型无从按旧口径讲故事</td></tr>
+  <tr><td>计算 → 智能 / 校验</td><td><code>runs/daily/&lt;日&gt;/pack.json</code></td><td>全系统最关键的契约：420 个数值 + 每个数值的归属索引（哪个因子、哪个窗口）；只搬不改</td></tr>
+  <tr><td>智能 → 校验</td><td><code>evidence.json</code>　<code>analysis.json</code>　<code>tool_trace.jsonl</code></td><td>取证只写 <code>claim + factor_id + polarity</code>；每次工具调用留痕，用于复盘「那天结论为什么变」</td></tr>
+  <tr><td>记忆 ↔ 撰写</td><td><code>data/memory/decisions.jsonl</code>（读回 prior）</td><td>append-only；上次判断注入 writer，强制说明「与上次比变了什么」</td></tr>
+  <tr><td>产物 → 外部</td><td><code>report.md</code> <code>report.html</code> + <code>delivery</code></td><td>6 个推送通道各自独立，任一失败不影响报告</td></tr>
+</table>
+
+<p><b>为什么强调「磁盘即接口」：</b>正因为每一步的结果都是一个独立文件，才能单步重跑、按 <code>--as-of</code> 重放任意历史日、在流水线之外单独跑 <code>verify</code>，以及事后拿 <code>run.json</code> + <code>tool_trace.jsonl</code> 复盘。代价是每步多一次序列化，而且文件之间没有类型检查，只能靠 172 条测试和 verify 兜。</p>
+
+<p><b>3. 编排：一张写死的步骤表，不引入调度框架</b></p>
+<p><code>daily/run.py</code> 按顺序调用 22 步，每步结束往 <code>run.json</code> 写一条 <code>{ok, sec}</code>，失败留 FAILED 标记；支持 <code>--as-of</code> 指定历史日重跑、<code>--offline</code> 不联网、<code>--no-llm</code> 只出规则版、<code>--force</code> 跳过 delta gate 强制出完整报告。没有用 LangGraph 一类的图执行引擎：步骤顺序固定、依赖是线性的，一个顺序数组最直白，出问题看 <code>run.json</code> 就知道停在哪一步。</p>
+
+<p><b>4. 失败路径是设计出来的，不是撞上的</b></p>
+<table>
+  <tr><th style="width:190px">出错点</th><th>架构上的处理</th><th style="width:190px">对外结果</th></tr>
+  <tr><td>宏观序列缺失 / 陈旧</td><td><code>quality_gate</code> 分级：仅放大器陈旧只提示，根因序列不可用则本次不调档</td><td>报告标 degraded，不补数</td></tr>
+  <tr><td>取证 Agent 超预算或跑崩</td><td>固定调 4 个工具做确定性取证</td><td>报告照常产出，取证来源可辨</td></tr>
+  <tr><td>撰写两轮评审不过</td><td>退回规则版（<code>_rule_only: true</code>）</td><td>报告照常产出，版本可识别</td></tr>
+  <tr><td>任一推送通道失败</td><td>通道相互独立，不抛异常中断流水线</td><td>报告不受影响</td></tr>
+  <tr><td><code>verify</code> 拿到的包缺 <code>_owners</code></td><td>显式报错 <code>owner_index_missing</code>，不静默当作通过</td><td>校验失败可见</td></tr>
+</table>
+<p>原则是<b>「失败必须降级可交付」</b>：任何单点失败都不该让当天没有报告；但校验这条相反，宁可显式报错也不放过。</p>
+
+<p><b>5. 关键设计决策与代价</b></p>
+<table>
+  <tr><th style="width:140px">决策</th><th style="width:120px">替代做法</th><th>为什么这么定</th><th style="width:130px">代价</th></tr>
+  <tr><td>固定流水线，不让模型规划</td><td>ReAct 自主规划</td><td>同一规则在任意历史日重算结论一致；确定性 20 步约 1 秒</td><td>新增分析维度要改 <code>run.py</code></td></tr>
+  <tr><td>能写成函数的绝不交给 LLM</td><td>全流程 Agent</td><td>模型一进核心计算就失去可回放；确定性部分零随机</td><td>只能回答预设好的问题</td></tr>
+  <tr><td>配置单一出处，编译三份产物</td><td>配置与 prompt 各写各的</td><td>改一次阈值，代码、工具描述、撰写口径同步变化</td><td>多一层编译与校验</td></tr>
+  <tr><td>工具全只读、白名单手写</td><td>通用工具 + 沙箱 + 权限</td><td>只读就不需要沙箱 / 权限 / 越权防护，注入面最小</td><td>接新数据源要改代码并重编译 schema</td></tr>
+  <tr><td>结构化检索，不用向量库</td><td>向量 RAG 语义召回</td><td>召回可精确复现，能说清「为什么找到这一段」</td><td>语义类提问召不回</td></tr>
+  <tr><td>生成与校验分离，<code>verify</code> 不进流水线</td><td>生成后同轮自查</td><td>避免自我审批；校验只认 <code>pack.json</code>，不受 writer 影响</td><td>要单独跑、单独看</td></tr>
+  <tr><td>记忆三层分开存</td><td>一个库一张表</td><td>事实、判断、结果不混，判断才会被结算</td><td>读回逻辑自己维护</td></tr>
+  <tr><td>单作者撰写 + 确定性评审</td><td>多 Agent 轮流写 / 互评</td><td>避免风格与口径漂移</td><td>没有判断层反思，只能靠事后结算</td></tr>
+  <tr><td>串行、无重试与并发</td><td>并行 + 退避 + 熔断</td><td>单用户日频，130 秒跑完，加复杂度不值</td><td>一次超时等满，失败整体降级</td></tr>
+</table>
+
+<p><b>6. 成立前提与扩展点</b></p>
+<p>这套架构成立的前提是四个约束：<b>单用户、日频、问题固定、结论要可复现</b>。离开它们有些取舍要反过来——问题变开放、要交互式问答，就得上 TradingAgents 那种多 Agent 委派（见两个项目的对照）。</p>
+<table>
+  <tr><th style="width:250px">要改什么</th><th>动哪里</th></tr>
+  <tr><td>调触发 / 消退阈值、权重、档位系数</td><td>只改 <code>config/factors.yaml</code>，改完跑 <code>replay</code> 对比档位序列</td></tr>
+  <tr><td>加一个因子</td><td><code>factors.yaml</code> 新增一项 → <code>compile</code> 校验 → 回放</td></tr>
+  <tr><td>接一个新数据源</td><td><code>sources.py</code> 加函数，在 <code>factors.yaml</code> 的 <code>inputs</code> 引用</td></tr>
+  <tr><td>加一个分析维度</td><td><code>run.py</code> 加一步（这是固定流水线的成本）</td></tr>
+  <tr><td>换模型 / 改预算</td><td><code>agent.AGENT_MODEL</code>、<code>writer.WRITE_MODEL</code>、<code>max_calls</code></td></tr>
+  <tr><td>改报告风格</td><td><code>style_spec.yaml</code> 的 16 条规则；writer 提示词模板</td></tr>
+</table>
+<p>标准 Agent 工程的逐项差异与取舍见第六节。</p>
+
+<h2>二、整体链路</h2>
+
+<div class="flow">
+  <div class="row">
+    <div class="card"><span class="tag">第 0 层 · 唯一出处</span><h4>factors.yaml 编译</h4><p>12 个因子（11 就绪 / 1 待接）的触发、消退、权重、档位系数全写在一处；编译成三份产物：<b>给代码</b>的表达式、<b>给取证 Agent</b> 的工具 Schema、<b>给撰写模型</b>的提示词（不含一个阈值数字）。</p></div>
+    <div class="card"><span class="tag">① 取数（无 LLM）</span><h4>行情 · 宏观 · 新闻 · 财报</h4><p>长桥增量拉 QQQ/RSP/SMH，失败退东财；9 条宏观序列（FRED 失败走替代源）；见闻 7×24 新闻；超大厂 capex。缺失如实标记，不补数。</p></div>
+  </div>
+  <div class="arrow">↓</div>
+  <div class="row">
+    <div class="card"><span class="tag">② 计算（无 LLM，可回放）</span><h4>13 个模块</h4><p>引擎签名 → 档位与仓位 → 利率因果 → 拥挤度 → 归因 → 事件族 → 历史结局统计 → 宏观近邻 → 技术面 → 宏观×微观交叉。每一步都落盘，可单步重跑。</p></div>
+    <div class="card"><span class="tag">③ 数据包</span><h4>pack：只搬不改</h4><p>把全部读数汇成一个数据包：420 个数值，外加每个数值的<b>归属索引</b>（哪个因子、哪个窗口）。后面校验就靠它。</p></div>
+  </div>
+  <div class="arrow">↓</div>
+  <div class="row">
+    <div class="card llm"><span class="tag">④ 智能环节 1 · LLM</span><h4>取证 Agent</h4><p>8 个只读工具 + finish：宏观面板、宏观序列、近期新闻、新闻健康、技术状态、价格状态、条件分布、案例检索。只产出「结论 + 因子 + 方向」，映射不到因子的信息写不进来。限 10 次调用 / 150 秒，超限或失败退回固定 4 工具的确定性取证。</p></div>
+    <div class="card llm"><span class="tag">⑤ 智能环节 2 · LLM</span><h4>撰写 writer</h4><p>单个作者写，避免多 Agent 轮流写导致口径漂移；配 16 条可判定的评审规则（数字有无出处、小样本有没有声明等），两轮不过自动降级为规则版报告，保证永远有产出。</p></div>
+  </div>
+  <div class="arrow">↓</div>
+  <div class="row">
+    <div class="card gate"><span class="tag">⑥ 校验（独立运行，无 LLM）</span><h4>verify 数字溯源</h4><p>第一层查存在性：报告里每个数字能否在数据包里找到；第二层查归属：这个数是不是该因子的读数、有没有换窗口。注入 7 类错误全部检出，正常报告误报 0。</p></div>
+    <div class="card"><span class="tag">⑦ 产物</span><h4>报告与推送</h4><p>Markdown / HTML 报告、终端摘要、飞书 / 钉钉 / 企业微信 / Telegram / 邮件 6 个推送通道，任一通道失败不影响报告。</p></div>
+    <div class="card mem"><span class="tag">⑧ 记忆（双向）</span><h4>快照 · 判断账本 · 结算</h4><p>事实快照、判断账本（档位、仓位、理由、证伪条件）、T+20 / T+60 实际收益结算三层分开存；上次判断回注撰写环节，强制说明「这次与上次比变了什么」。</p></div>
+  </div>
+</div>
+
+<h2>三、22 步流水线明细</h2>
+<table>
+  <tr><th style="width:34px">#</th><th style="width:110px">步骤</th><th>做什么</th><th style="width:70px">耗时</th></tr>
+  <tr class="sep"><td colspan="4">阶段一 · 取数与配置</td></tr>
+  <tr><td class="n">1</td><td>compile</td><td>校验 factors.yaml 并派生 3 份产物 + sha256</td><td>0.0s</td></tr>
+  <tr><td class="n">2</td><td>prices</td><td>长桥增量拉 QQQ / RSP / SMH，失败退东财</td><td>2.4s</td></tr>
+  <tr><td class="n">3</td><td>fred</td><td>9 条宏观序列，直连失败走官方替代源</td><td>0.1~17s</td></tr>
+  <tr><td class="n">4</td><td>news</td><td>见闻 7×24 落盘，允许缺失</td><td>0~3s</td></tr>
+  <tr class="sep"><td colspan="4">阶段二 · 确定性计算（13 个模块）</td></tr>
+  <tr><td class="n">5</td><td>signature</td><td>视图 → 触发 → 强度 → 定价完成度 D/S → 因果分层</td><td>0.1s</td></tr>
+  <tr><td class="n">6</td><td>decide</td><td>档位迁移（驻留 3 日、限速 1 档）+ 仓位系数</td><td>0.0s</td></tr>
+  <tr><td class="n">7</td><td>rates</td><td>利率是「因」还是「果」，含暂歇第三态</td><td>0.0s</td></tr>
+  <tr><td class="n">8</td><td>crowding</td><td>杠杆存量、宽度、活跃度（三层分开，只描述不定档）</td><td>0.0s</td></tr>
+  <tr><td class="n">9</td><td>regime</td><td>事件型 / 趋势型判定，以归因为主、价格只作旁证</td><td>0.0s</td></tr>
+  <tr><td class="n">10</td><td>events</td><td>新闻 → 事件族标签</td><td>0.0s</td></tr>
+  <tr><td class="n">11</td><td>outcome</td><td>同第 N 天、回撤相近的历史段后续分布</td><td>0.1s</td></tr>
+  <tr><td class="n">12</td><td>news_side</td><td>回撤期内两条主线的新闻密度</td><td>0.0s</td></tr>
+  <tr><td class="n">13</td><td>by_nature</td><td>按下跌性质分组统计（排除本轮整轮）</td><td>0.0s</td></tr>
+  <tr><td class="n">14</td><td>analog</td><td>宏观近邻检索 + 反差组</td><td>0.1s</td></tr>
+  <tr><td class="n">15</td><td>ta</td><td>时点分档（观察期，不接入档位）</td><td>0.0s</td></tr>
+  <tr><td class="n">16</td><td>capex</td><td>超大厂 capex 同比 vs 营收同比缺口</td><td>0~10s</td></tr>
+  <tr><td class="n">17</td><td>technical</td><td>技术面四层 + 形态回测（两级去重）+ 价位回测</td><td>0.1s</td></tr>
+  <tr><td class="n">18</td><td>macro_ta</td><td>宏观 × 微观交叉：张力判定 + 四象限历史分布</td><td>0.1s</td></tr>
+  <tr><td class="n">19</td><td>pack</td><td>汇成数据包（只搬不改）+ 数值归属索引</td><td>0.0s</td></tr>
+  <tr><td class="n">20</td><td>compare</td><td>按「距高点交易日」对齐 + 3 情景 + 深度分层</td><td>0.3s</td></tr>
+  <tr class="sep"><td colspan="4">阶段三 · 智能环节（仅这两步调 LLM）</td></tr>
+  <tr><td class="n">21</td><td>evidence ★</td><td>取证 Agent：8 个只读工具，预算 10 次 / 150 秒</td><td>19.6s</td></tr>
+  <tr><td class="n">22</td><td>write ★</td><td>单作者撰写 + 16 条评审（不过则降级规则版）</td><td>110.3s</td></tr>
+  <tr class="sep"><td colspan="4">阶段四 · 流水线之外（单独运行）</td></tr>
+  <tr><td class="n">—</td><td>verify</td><td>数字溯源校验：存在性 + 归属；独立于流水线，避免自我审批</td><td>—</td></tr>
+</table>
+
+<h2>四、两个 LLM 环节具体做什么</h2>
+<table>
+  <tr><th style="width:110px">环节</th><th>职责边界</th><th style="width:190px">失败怎么办</th></tr>
+  <tr><td><b>取证 Agent</b></td><td>只回答「今天发生了什么、是否属实」，不做判断。输出结构固定为结论 + 因子编号 + 方向，对应不到因子的信息不允许写入。每次工具调用连同返回写入 tool_trace.jsonl，是事后回答「为什么今天结论变了」的唯一依据。</td><td>超过 10 次调用或 150 秒强制收工；模型没正常收尾则退回固定 4 个工具的确定性取证，报告照常产出。</td></tr>
+  <tr><td><b>撰写 writer</b></td><td>唯一需要「像人写的」环节。单作者，提示词里不含任何阈值数字（都来自编译产物）；回注上一次的判断，强制说明与上次相比变了什么。16 条评审查的是「说得对不对」：数字有没有出处、归属对不对、空话、小样本有没有声明。</td><td>两轮评审不过 → 输出规则版报告（标记 _rule_only），保证有产出。</td></tr>
+</table>
+
+<h2>五、三个最值得说的机制</h2>
+<ul>
+  <li><b>配置单一出处：</b>改一次阈值，代码、Agent 工具描述、撰写提示词同步变化，不会出现「配置改了、模型还按旧数字写」。</li>
+  <li><b>数字溯源校验：</b>把「模型会不会编数字」变成「这个数在不在包里、归属对不对」这类可判定问题。取舍是宁可漏报也不误报——误报会让人把校验整个关掉。</li>
+  <li><b>判断结算：</b>规则只能查「说得对不对」，查不了「判断对不对」；所以判断全部入账，按 T+20 / T+60 实际收益和最大回撤结算，再回注下次撰写。</li>
+</ul>
+
+<h2>六、与标准 Agent 工程的差异（面试常被问）</h2>
+<table>
+  <tr><th style="width:150px">标准做法</th><th>这套系统</th><th style="width:130px">性质</th></tr>
+  <tr><td>LLM 做规划，动态选工具</td><td>22 步顺序写死，不做动态规划</td><td>取舍：换可回放、可审计</td></tr>
+  <tr><td>MCP / 插件生态</td><td>8 个只读工具手写、白名单</td><td>取舍：全部只读 → 省掉沙箱与权限</td></tr>
+  <tr><td>向量库 + 语义召回</td><td>结构化检索（因子 / 性质 / 日期）</td><td>取舍：可复现，但语义问题召不回</td></tr>
+  <tr><td>模型审模型 / 反思循环</td><td>16 条确定性规则，仅可选加一次 LLM 风格评审</td><td>取舍 + 缺口：没人查「判断对不对」</td></tr>
+  <tr><td>并行调用、重试、token 熔断</td><td>串行，只有次数与时长两道限制</td><td>取舍：单用户日频，不值得加复杂度</td></tr>
+  <tr><td>配置与提示词各写各的</td><td>阈值只在 factors.yaml，提示词零数字</td><td><b>优势</b></td></tr>
+</table>
+
+<h2>七、已知缺口（要诚实，别说过头）</h2>
+<table>
+  <tr><th style="width:210px">缺口</th><th>影响</th></tr>
+  <tr><td>判断账本 5 条，<b>结算 0 条</b>（最近一次运行 2026-11-27，最早结算日 2026-12-17）</td><td>系统还没有被自身的历史判断检验过；所有「胜率」类统计来自历史行情，不是这个系统的成绩</td></tr>
+  <tr><td>新闻窗口只过滤下界，没有上界</td><td>历史回放会混入该日之后的新闻，存在前视偏差</td></tr>
+  <tr><td>波动率因子压档位，与「症状不能定档」矛盾</td><td>报告声明 VIX 不算原因，档位却被它锁住</td></tr>
+  <tr><td>同性质样本少于 5 段时仍输出强标签</td><td>小样本下深度参照已失效，结论却显得确定</td></tr>
+  <tr><td>触发条件不落地</td><td>加仓条件满足时不改档位也改不了仓位</td></tr>
+  <tr><td>宏观解读是模型自由写</td><td>读者最想看的因果解释恰好没有校验</td></tr>
+</table>
+<div class="note"><b>另一个事实：</b>最近一次运行停在 2026-11-27，之后的运行没有跑，因此上面「结算 0 条」是截至那次运行的快照。</div>
+
+<h2>八、如果写进简历 / 面试讲，怎么说</h2>
+<div class="spoken"><span>30 秒版</span>我自己写了个每天出 QQQ 投研报告的 Agent 系统，约 1.26 万行、172 个测试。核心取舍是能写成函数的不交给模型：22 步里 20 步是确定性计算、可回放，只把取证和撰写两步给 LLM；报告出来前有一道数字溯源校验，注入 7 类错误都能抓出来、正常报告误报 0。</div>
+<div class="spoken"><span>被追问「为什么不让 Agent 自己规划」</span>任务是日频固定报告，要求任意历史日重算结论一致；模型进核心计算就做不到可复现。代价是新增分析维度要改流水线，不能加个工具就行——这个任务值得换。</div>
+<div class="spoken"><span>被追问「这系统赚钱吗 / 准不准」</span>它不是交易策略，是研究系统；判断都入账、按 T+20 / T+60 实际收益结算，目前结算数据还没攒出来，所以我不会说它有效——能说的是它可回放、不编数字、判断可复核。</div>
+<div class="spoken"><span>被追问「哪些是你最不确定的」</span>判断本身的质量没有机制保证，规则只能查「说得对不对」；另外新闻回放有前视偏差没修。这两条我在文档里就写着，不藏着。</div>
+
+<footer>事实来源：qqq_drivers/docs/ARCHITECTURE.md、docs/DAILY.md、docs/MEMORY_SYSTEM.md 与仓库当前代码；11-27 运行产物与 data/memory 账本核对。</footer>
+
+</div>
+</body>
+</html>
