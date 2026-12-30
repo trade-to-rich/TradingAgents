@@ -15,7 +15,7 @@ header{display:flex;justify-content:space-between;align-items:flex-end;border-bo
 h1{font-size:20pt;color:#1f3a5f;letter-spacing:2px;line-height:1.2}
 .role{font-size:11pt;color:#1f3a5f;font-weight:600;margin-top:2px}
 .contact{text-align:right;color:#555;font-size:9.5pt;line-height:1.6}
-h2{font-size:11pt;color:#1f3a5f;border-bottom:1px solid #c9d3df;margin:4px 0 2px;padding-bottom:1px}
+h2{font-size:11pt;color:#1f3a5f;border-bottom:1px solid #c9d3df;margin:3px 0 1px;padding-bottom:1px}
 ul{padding-left:14px}
 li{margin:0}
 .row{display:flex;justify-content:space-between;font-weight:600;margin-top:3px}
@@ -33,10 +33,10 @@ body.short .full{display:none}
 @media screen and (max-width:820px){.sheet{width:auto;min-height:0;padding:16px}.bar{max-width:none}header{display:block}.contact{text-align:left;margin-top:4px}}
 @media print{
  @page{size:A4;margin:0}
- body{background:#fff;line-height:1.24}
+ body{background:#fff;line-height:1.16;font-size:9.7pt}
  .bar,.hr{display:none!important}
  body.short .full{display:block!important}
- .sheet{box-shadow:none;margin:0;width:210mm;min-height:0;padding:4mm 12mm}
+ .sheet{box-shadow:none;margin:0;width:210mm;min-height:0;padding:2mm 12mm}
 }
 </style>
 </head>
@@ -61,8 +61,8 @@ body.short .full{display:none}
 <div class="hr">
  <ul>
   <li><b>是谁：</b>6.5 年后端（华为 3 年余 + 腾讯 FiT 3 年余），转 Agent 开发，哈工大硕士</li>
-  <li><b>代表成果：</b>投研多 Agent 系统二次开发，补齐可观测调用链、历史事件参照与契约测试</li>
-  <li><b>擅长：</b>系统根因分析与方案取舍；Agent 工程可靠性（工具契约、调用链 trace、数字溯源校验、预算与降级兜底）</li>
+  <li><b>代表成果：</b>投研多 Agent 系统二次开发：三级调用树与可回放 HTML、61 条回撤事件台账、用户事件记忆与画像提议确认、候选 skill 挖掘与人工审批，引用校验与预算契约测试入 CI</li>
+  <li><b>擅长：</b>系统根因分析与方案取舍；Agent 工程可靠性（工具契约、调用链 trace、引用溯源、预算与降级兜底）、记忆体系与人工确认、技能沉淀</li>
   <li><b>想找：</b>AI Agent 开发 / 大模型应用开发，深圳；到岗时间 <span class="todo">【待定】</span></li>
   <li><b>联系：</b>13682305913 · 13682305913@163.com</li>
  </ul>
@@ -74,13 +74,13 @@ body.short .full{display:none}
  <li><b>经验丰富：</b>6.5 年后端研发经验，华为、腾讯 FiT 核心业务背景，多次参与存量系统重构与专项建设</li>
  <li><b>系统分析与优化：</b>能快速熟悉复杂系统，识别其不足并定位根因，给出针对性优化方案</li>
  <li><b>抗压能力：</b>能承担多任务并行与线上压力，先稳优先级、保交付</li>
- <li><b>Agent 方向经验：</b>自学并落地完整 Agent 项目，能系统梳理整体设计流程、关键难点与评测方法，对新技术方向自学上手快</li>
+ <li><b>Agent 方向经验：</b>自学并落地完整 Agent 项目，能从场景边界推约束、按缺口选扩展点；熟悉工具契约、上下文预算、引用溯源、用户记忆与技能沉淀、评测回归门禁，能讲清设计取舍与边界</li>
 </ul>
 
 <h2>专业技能</h2>
 <ul class="skills">
  <li><b>Agent 设计：</b>边界与场景取舍、ReAct 与规划范式、多 Agent 编排、工具调用与 MCP 设计</li>
- <li><b>知识与上下文：</b>RAG 与引用溯源、上下文工程与压缩、记忆体系、Skill 按需加载</li>
+ <li><b>知识与上下文：</b>RAG 与引用溯源、上下文工程与压缩、用户事件记忆与画像提议确认、Skill 按需加载与候选挖掘审批</li>
  <li><b>可靠性与安全：</b>生产级可靠性（预算、降级、恢复、可观测）、安全与权限（最小权限、工具白名单、人工确认）、评测与回归（评测集、判定器、回归门禁）</li>
  <li><b>编程语言：</b>Go、Java（工作常用）；Python、C++（有使用经验）</li>
  <li><b>系统设计：</b>分布式系统、高可用与容错、可观测性、系统分析与优化</li>
@@ -88,13 +88,15 @@ body.short .full{display:none}
 </ul>
 
 <h2>AI 项目经历</h2>
-<div class="row"><span>投研多 Agent 系统（基于开源框架二次开发）</span><span class="t">2026.09 – 至今</span></div>
-<div class="sub">面向美股 / ETF 的只读投研助手。先界定场景边界，再从分层结构、内建约束与扩展点评估选用开源多 Agent 投研框架，沿用其主从委派、证据编号与引用校验、上下文预算、研判复盘等骨架，补齐场景短板：</div>
+<div class="row"><span>投研多 Agent 系统 · 基于开源框架二次开发</span><span class="t">2026.09 – 至今</span></div>
+<div class="sub">面向美股 / ETF 的只读投研助手，只做分析不做交易。按场景边界与可靠性约束核对开源多 Agent 框架的分层、内建约束与扩展点，确认五处缺口后围绕四条主线补齐，沿用其主从委派、证据编号与引用校验、上下文预算与 append-only 会话骨架：</div>
 <ul>
- <li><b>可观测性</b>（原仅扁平事件流，出错难定位）：纯读侧把事件流建模为轮次 / 子 Agent / 步骤三级调用树，不侵入执行流程，生成可回放的自包含 HTML 调用链；借轨迹定位并修复 4 个缺陷</li>
- <li><b>历史事件参照</b>（原只看当下数据）：构建 QQQ 回撤事件因素标签数据集，按相似因素而非日期检索，新增检索工具与配套 Skill，让研判可对照历史相似情形</li>
- <li><b>数据与工具扩展</b>（原偏个股、工具容错弱）：接入长桥行情、宏观与情绪数据，按 ETF 特性裁剪子 Agent；工具参数校验失败附修正提示</li>
- <li><b>评测与质量保障</b>（原核心约束无测试）：为引用校验与上下文预算补契约测试并接入 CI</li>
+ <li><b>可观测性：</b>把原本扁平的事件流在纯读侧聚合成轮次 / 子 Agent / 步骤三级调用树，每轮生成可回放的自包含 HTML；不改执行流程、不进模型上下文，靠真实轨迹定位并修复 4 个缺陷</li>
+ <li><b>历史参照：</b>把 QQQ 回撤拆成 61 条带因素软标签的结构化台账，按因素精确过滤再组内统计，新增检索工具与配套 Skill；<b>刻意不用向量 RAG</b>——要的是同因素全体的可复算分布，不是最相似的几段文字</li>
+ <li><b>数据与工具契约：</b>接入长桥行情、宏观与情绪数据，按 ETF 特性裁剪子 Agent；报错附正确写法示例、字符串化参数先解析再校验</li>
+ <li><b>用户个人记忆：</b>日记存用户原话、带标的与场景标签的事件索引供检索、USER.md / MEMORY.md 只作派生视图；写入强制引用原话并程序校验、按轮提交、只认截至今天、可撤回，类似场景按标的和标签精确召回最近 3 条且只提醒不改结论；<b>画像模型只能提议，命令行确认才生效</b></li>
+ <li><b>技能沉淀：</b>内置 21 个 skill 只能人手写，我从会话轨迹挖重复工具组合，按集合统计支持度 ≥3 的最大频繁项集生成候选；只抽工具名和参数键、不抽返回原文，语义留 TODO 由人补，审批拦截同名 / 外链 / 忽略指令，人审后才进技能库并有账本；真实会话副本挖出 5 个候选</li>
+ <li><b>评测与质量保障：</b>把引用校验与上下文预算两块硬约束写成离线断言：引用 id 解析与重编号、无效 id 丢弃、编号对到 source，请求字符计数、保守估算与腾挪规则；测试随工具补齐并接入 CI 拦回归。回归评测集与门禁尚未落地</li>
 </ul>
 
 <h2>工作经历</h2>
