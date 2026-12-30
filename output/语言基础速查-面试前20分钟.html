@@ -38,7 +38,7 @@ footer{margin-top:34px;border-top:1px solid var(--line);padding-top:10px;color:v
 <tr><th>时机</th><th>做什么</th></tr>
 <tr><td>今晚 90 分钟</td><td>20 分：第 1 节第一档 + 第 2 节 Go vs Java；30 分：第 3 节五段口述，<b>合上页面复述</b>；25 分：第 4 节 Java 四段，每张卡 30 秒开口；15 分：把【】占位换成真实场景，删掉没用过的 pprof / errgroup / singleflight 措辞</td></tr>
 <tr><td>面试前 20 分钟</td><td>只看第 2 节四问 + 第 3/4 节的<b>结论句</b> + 第 5 节五个考点 + 兜底话术</td></tr>
-<tr><td>每周</td><td>手写一遍第 5 节最小循环（约 150 行），保编码手感；这比背语言细节值钱</td></tr>
+<tr><td>每周</td><td>闭卷默一遍第 5 节的 22 行白板骨架（核心 loop 只有 15 行），保编码手感；这比背语言细节值钱</td></tr>
 </table>
 <div class="warn"><b>答题骨架（每段通用）</b>：一句话结论 → 两三句机制 → 落回自己项目 → 不会就兜底「机制层面我了解大概，没读过源码」，把话题拉回写过的用法。<b>说不出口通常卡在第一句</b>，有结论句后面自然能接。被追到底层别硬编，也绝不把没用过的工具说成做过。</div>
 
@@ -89,200 +89,42 @@ footer{margin-top:34px;border-top:1px solid var(--line);padding-top:10px;color:v
 <p class="warn"><b>兜底与红线</b>：Java 侧被追到 HotSpot 源码级、G1 细节，同样一句「机制层面了解，没读过源码」；<b>没做过的调优、没用过的工具一律不认</b>。这四段是「能开口三句」的最低配，不是重学 Java。</p>
 
 <h2>5. 手写最小循环（考点 16 的真正补齐项）</h2>
-<p>脱离框架手写一版 <b>ReAct + 流式 tool call 解析 + 并发超时 + 预算收束 + 错误回写</b>，只依赖标准库，约 150 行有效代码。完整可跑文件：<code>最小循环.go</code>（<code>go run 最小循环.go</code>）。写成 Go 是一石二鸟：同时补编码基本盘和 Go 手感，正好用到第 3 节的 goroutine / context / channel / WaitGroup。</p>
+<div class="warn"><b>面试手写只默 20–30 行骨架</b>：白板上写「类型 + loop」，五个部件靠嘴讲，不是默写能跑的工程代码。下面白板版 22 行；<code>最小循环.go</code> 多出的 main 只是让它能跑（39 行），面试不写；原 180 行完整版另存 <code>最小循环-完整版.go</code>，只作课后练手，<b>不进 20 分钟清单</b>。</div>
 <table>
-<tr><th>考点</th><th>代码里在哪</th><th>面试怎么说</th></tr>
-<tr><td>ReAct 主循环</td><td><code>loop()</code>：组装 messages → Stream → 有 tool_calls 就执行并把结果追加回上下文 → 再问</td><td>模型只决定「下一步调什么」，循环与收束在程序手里</td></tr>
-<tr><td>流式 tool call 解析</td><td><code>collect()</code>：arguments 是分片 JSON，按 id 累积到 buffer，通道关闭时统一 <code>json.Unmarshal</code></td><td>分片不能边收边解析；解析失败要变成能回给模型的错误文本</td></tr>
-<tr><td>并发与超时</td><td><code>runTools()</code>：每 call 一个 goroutine，各写自己下标不加锁；<code>context.WithTimeout</code> 包住整批</td><td>呼应第 3 节①：WaitGroup 等收尾 + ctx 统一取消，避免孤儿协程</td></tr>
-<tr><td>错误回写</td><td>工具不存在 / 失败都转成 <code>role: tool</code> 文本，永不抛出</td><td>和项目 <code>execute()</code> 永不抛异常同一套；模型下一步能自己改对</td></tr>
-<tr><td>预算收束</td><td><code>final := step == maxSteps</code>，触顶强制进入最终模式不再给工具</td><td>预算触顶 ≠ 空返回，必须有收尾答案</td></tr>
+<tr><th>五个考点</th><th>白板上写不写</th><th>口述怎么说</th></tr>
+<tr><td>ReAct 主循环</td><td><b>写</b>：for 里 ask → 有 calls 就执行 → 结果追加回 msgs → 再问</td><td>模型只决定下一步调什么，循环与收束在程序手里</td></tr>
+<tr><td>预算收束</td><td><b>写</b>：<code>i == max</code> 进最终模式（final），不再给工具</td><td>预算触顶 ≠ 空返回，必须有收尾答案</td></tr>
+<tr><td>错误回写</td><td><b>写</b>：工具报错转成 <code>role: tool</code> 文本，不抛</td><td>和项目 <code>execute()</code> 永不抛异常同一套，模型下一步能自己改对</td></tr>
+<tr><td>流式 tool call 解析</td><td>不写</td><td>arguments 是分片 JSON，按 id 累积到 buffer，通道关闭时统一 Unmarshal；分片不能边收边解析</td></tr>
+<tr><td>并发与超时</td><td>不写</td><td>每个 call 一个 goroutine 各写自己下标不加锁，WaitGroup 等收尾，<code>context.WithTimeout</code> 包住整批</td></tr>
 </table>
 <details open>
-<summary style="cursor:pointer;font-weight:600;margin:10px 0">完整代码（点击折叠）</summary>
-<pre><code>// 手写最小 Agent 循环：ReAct + 流式 tool call 解析 + 并发超时 + 预算收束 + 错误回写。
-// 只依赖标准库，go run 最小循环.go 即可看到完整轨迹。
-package main
-
-import (
-	"context"
-	"encoding/json"
-	"fmt"
-	"strings"
-	"sync"
-	"time"
-)
-
-// ---- 契约层 ----
-type ToolCall struct {
-	ID   string
-	Name string
-	Args map[string]any
+<summary style="cursor:pointer;font-weight:600;margin:10px 0">白板版 22 行（点击折叠）</summary>
+<pre><code>type Msg struct{ Role, Content string }
+type Call struct {
+    Name string
+    Args map[string]any
 }
+type LLM func(msgs []Msg, final bool) (string, []Call)
+type Tool func(map[string]any) (string, error)
 
-type Message struct {
-	Role      string // system | user | assistant | tool
-	Content   string
-	ToolCalls []ToolCall
-	CallID    string
-	Name      string
-}
-
-type Chunk struct {
-	Kind      string // text | call_start | args_delta
-	Text      string
-	ID        string
-	Name      string
-	ArgsDelta string
-}
-
-type Model interface {
-	Stream(ctx context.Context, msgs []Message, tools []string, final bool) &lt;-chan Chunk
-}
-type Tool func(ctx context.Context, args map[string]any) (string, error)
-
-// ---- 流式解析：arguments 是分片 JSON，按 id 累积，通道关闭时统一解析 ----
-type callBuffer struct {
-	id, name string
-	args     strings.Builder
-}
-
-type streamed struct {
-	text  strings.Builder
-	calls []ToolCall
-}
-
-func collect(ctx context.Context, chunks &lt;-chan Chunk) (streamed, error) {
-	var out streamed
-	buffers := map[string]*callBuffer{}
-	order := []string{}
-	for {
-		select {
-		case &lt;-ctx.Done():
-			return out, ctx.Err()
-		case c, ok := &lt;-chunks:
-			if !ok {
-				for _, id := range order {
-					b := buffers[id]
-					args := map[string]any{}
-					if s := strings.TrimSpace(b.args.String()); s != "" {
-						if err := json.Unmarshal([]byte(s), &amp;args); err != nil {
-							return out, fmt.Errorf("tool %s bad args: %w", b.name, err)
-						}
-					}
-					out.calls = append(out.calls, ToolCall{ID: b.id, Name: b.name, Args: args})
-				}
-				return out, nil
-			}
-			switch c.Kind {
-			case "text":
-				out.text.WriteString(c.Text)
-			case "call_start":
-				buffers[c.ID] = &amp;callBuffer{id: c.ID, name: c.Name}
-				order = append(order, c.ID)
-			case "args_delta":
-				if b := buffers[c.ID]; b != nil {
-					b.args.WriteString(c.ArgsDelta)
-				}
-			}
-		}
-	}
-}
-
-// ---- 并发执行：各写自己下标不加锁；错误转成文本回写，永不抛出 ----
-func runTools(ctx context.Context, calls []ToolCall, tools map[string]Tool) []Message {
-	out := make([]Message, len(calls))
-	var wg sync.WaitGroup
-	for i, call := range calls {
-		wg.Add(1)
-		go func(i int, call ToolCall) {
-			defer wg.Done()
-			tool, ok := tools[call.Name]
-			if !ok {
-				out[i] = Message{Role: "tool", CallID: call.ID, Name: call.Name,
-					Content: "no tool named " + call.Name}
-				return
-			}
-			answer, err := tool(ctx, call.Args)
-			if err != nil {
-				out[i] = Message{Role: "tool", CallID: call.ID, Name: call.Name,
-					Content: "tool failed: " + err.Error()}
-				return
-			}
-			out[i] = Message{Role: "tool", CallID: call.ID, Name: call.Name, Content: answer}
-		}(i, call)
-	}
-	wg.Wait()
-	return out
-}
-
-// ---- ReAct 主循环 ----
-func loop(ctx context.Context, model Model, tools map[string]Tool, question string, maxSteps int) (string, error) {
-	names := make([]string, 0, len(tools))
-	for n := range tools {
-		names = append(names, n)
-	}
-	msgs := []Message{{Role: "user", Content: question}}
-	for step := 1; step &lt;= maxSteps; step++ {
-		final := step == maxSteps // 触顶强制收束：不再给工具
-		got, err := collect(ctx, model.Stream(ctx, msgs, names, final))
-		if err != nil {
-			return "", err
-		}
-		if len(got.calls) == 0 || final {
-			return got.text.String(), nil
-		}
-		msgs = append(msgs, Message{Role: "assistant", Content: got.text.String(), ToolCalls: got.calls})
-		callCtx, cancel := context.WithTimeout(ctx, 3*time.Second)
-		results := runTools(callCtx, got.calls, tools)
-		cancel()
-		msgs = append(msgs, results...)
-	}
-	return "", fmt.Errorf("budget exhausted")
-}
-
-// ---- 脚本模型，只为跑通链路 ----
-type scriptModel struct{ step int }
-
-func (m *scriptModel) Stream(ctx context.Context, _ []Message, _ []string, final bool) &lt;-chan Chunk {
-	ch := make(chan Chunk, 16)
-	go func() {
-		defer close(ch)
-		m.step++
-		if m.step == 1 &amp;&amp; !final {
-			ch &lt;- Chunk{Kind: "text", Text: "先查历史价格与报价。\n"}
-			ch &lt;- Chunk{Kind: "call_start", ID: "c1", Name: "price_history"}
-			for _, d := range []string{`{"symbol":"QQQ"`, `,"period":"1y"}`} {
-				ch &lt;- Chunk{Kind: "args_delta", ID: "c1", ArgsDelta: d}
-			}
-			ch &lt;- Chunk{Kind: "call_start", ID: "c2", Name: "quote"}
-			ch &lt;- Chunk{Kind: "args_delta", ID: "c2", ArgsDelta: `{"symbol":"QQQ"}`}
-			return
-		}
-		ch &lt;- Chunk{Kind: "text", Text: "结论：QQQ 近一年最大回撤 12%，当前 620.10（[e1][e2]）"}
-	}()
-	return ch
-}
-
-func main() {
-	tools := map[string]Tool{
-		"price_history": func(_ context.Context, a map[string]any) (string, error) {
-			return fmt.Sprintf("[e1] %v 近一年日线，最大回撤 12%%", a["symbol"]), nil
-		},
-		"quote": func(_ context.Context, a map[string]any) (string, error) {
-			return fmt.Sprintf("[e2] %v 最新价 620.10", a["symbol"]), nil
-		},
-	}
-	answer, err := loop(context.Background(), &amp;scriptModel{}, tools, "QQQ 现在什么情况？", 8)
-	if err != nil {
-		panic(err)
-	}
-	fmt.Println("=== 最终答案 ===")
-	fmt.Println(answer)
+func loop(ask LLM, tools map[string]Tool, q string, max int) string {
+    msgs := []Msg{{"user", q}}
+    for i := 1; i &lt;= max; i++ {
+        text, calls := ask(msgs, i == max) // 触顶进最终模式
+        if len(calls) == 0 || i == max { return text }
+        msgs = append(msgs, Msg{"assistant", text})
+        for _, c := range calls {
+            out, err := tools[c.Name](c.Args)
+            if err != nil { out = "tool failed: " + err.Error() } // 错误转文本，不抛
+            msgs = append(msgs, Msg{"tool", out})
+        }
+    }
+    return "budget exhausted"
 }
 </code></pre>
 </details>
-<div class="note"><b>验证</b>：<code>gofmt -l</code> / <code>go vet</code> 无输出，<code>go run 最小循环.go</code> 输出「结论：QQQ 近一年最大回撤 12%，当前 620.10（[e1][e2]）」。手写时不必逐字背，能默出五个部件的顺序与各自为什么存在即可。</div>
+<div class="note"><b>验证</b>：上面这 22 行就是白板要默的全部；<code>最小循环.go</code> 是它加上 package / import / main 脚手架的可跑版（39 行），<code>go vet</code> / <code>go run 最小循环.go</code> 通过，输出「结论：QQQ 620.10（[e1]）」。手写不必逐字背，能默出 loop 的 14 行，并讲清三个「为什么」（为什么触顶要收束、为什么错误转文本而不是抛、为什么循环与收束必须在程序手里）即可。</div>
 
 <h2>6. 已移出主复习路径（想查再翻，不进面试前清单）</h2>
 <table>
@@ -296,6 +138,6 @@ func main() {
 </table>
 <div class="warn"><b>说明</b>：以上是「从主复习路径移出」，<b>没有删除原始资料</b> —— 《过往项目回忆与高频问答.html》第 10、11 节仍在，随时可回查。若你确认要物理删掉这些大部头，再单独说，我会先备份再动。</div>
 
-<footer>配套文件：最小循环.go（可运行）｜ 原始资料：过往项目回忆与高频问答.html 第 10、11 节 ｜ 考点定位：脑图考点 16 编码与后端基本盘</footer>
+<footer>配套文件：最小循环.go（39 行可跑版）· 最小循环-完整版.go（180 行课后练手，不进清单）｜ 原始资料：过往项目回忆与高频问答.html 第 10、11 节 ｜ 考点定位：脑图考点 16 编码与后端基本盘</footer>
 </body>
 </html>
