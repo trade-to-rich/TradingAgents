@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>语言基础速查 · 面试前 20 分钟</title>
+<style>
+:root{--fg:#22303f;--mut:#6b7a8c;--line:#dfe6ee;--bg:#f7f9fb;--card:#fff;--blue:#2b6cb0;--amber:#a05a12}
+*{box-sizing:border-box}
+body{margin:0;padding:26px 30px 60px;background:var(--bg);color:var(--fg);font:14px/1.75 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif}
+h1{font-size:22px;font-weight:600;margin:0 0 6px}
+h2{font-size:17px;font-weight:600;margin:30px 0 10px;padding-bottom:6px;border-bottom:1px solid var(--line)}
+h3{font-size:15px;font-weight:600;margin:20px 0 8px}
+p{margin:8px 0}
+table{border-collapse:collapse;width:100%;background:var(--card);font-size:13px;margin:10px 0}
+th,td{border:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}
+th{background:#eef3f8;font-weight:600}
+code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12.5px;background:#eef3f8;padding:1px 4px;border-radius:3px}
+pre{background:#1e2733;color:#e6edf3;padding:14px 16px;border-radius:8px;overflow-x:auto;font-size:12px;line-height:1.6}
+pre code{background:none;color:inherit;padding:0;font-size:12px}
+.note{background:#eef3f8;border-left:3px solid var(--blue);padding:9px 12px;margin:10px 0;font-size:13px}
+.warn{background:#fdf4e7;border-left:3px solid var(--amber);padding:9px 12px;margin:10px 0;font-size:13px}
+.sub{color:var(--mut);font-size:13px}
+ol,ul{margin:8px 0;padding-left:22px}
+li{margin:4px 0}
+.tag{display:inline-block;background:#eef3f8;color:var(--blue);border-radius:3px;padding:0 5px;font-size:11.5px;margin-right:4px}
+footer{margin-top:34px;border-top:1px solid var(--line);padding-top:10px;color:var(--mut);font-size:12px}
+</style>
+</head>
+<body>
+<h1>语言基础速查 · 面试前 20 分钟</h1>
+<p class="sub">只留能开口的东西：必答结论句 + Go/Java 口述 + 手写最小循环。大部头已移出主复习路径，原始资料仍在《过往项目回忆与高频问答.html》第 10、11 节，想查细节再翻。</p>
+
+<div class="note"><b>岗位权重</b>：Agent 岗的语言基础属于脑图考点 16「编码与后端基本盘」，考的是简历核验 + 编码手感，能接住 2–3 个追问就够，不会深挖 HotSpot 源码。别把一周花在背 JVM 上，主战场还是 Agent 架构与项目叙事。</div>
+
+<h2>0. 怎么用这页</h2>
+<table>
+<tr><th>时机</th><th>做什么</th></tr>
+<tr><td>今晚 90 分钟</td><td>20 分：第 1 节第一档 + 第 2 节 Go vs Java；30 分：第 3 节五段口述，<b>合上页面复述</b>；25 分：第 4 节 Java 四段，每张卡 30 秒开口；15 分：把【】占位换成真实场景，删掉没用过的 pprof / errgroup / singleflight 措辞</td></tr>
+<tr><td>面试前 20 分钟</td><td>只看第 2 节四问 + 第 3/4 节的<b>结论句</b> + 第 5 节五个考点 + 兜底话术</td></tr>
+<tr><td>每周</td><td>手写一遍第 5 节最小循环（约 150 行），保编码手感；这比背语言细节值钱</td></tr>
+</table>
+<div class="warn"><b>答题骨架（每段通用）</b>：一句话结论 → 两三句机制 → 落回自己项目 → 不会就兜底「机制层面我了解大概，没读过源码」，把话题拉回写过的用法。<b>说不出口通常卡在第一句</b>，有结论句后面自然能接。被追到底层别硬编，也绝不把没用过的工具说成做过。</div>
+
+<h2>1. 第一档必答：结论句（遮住第二列自测）</h2>
+<table>
+<tr><th>题</th><th>说出这几句就算过</th><th>项目里怎么接</th></tr>
+<tr><td>GMP 调度</td><td>G 协程（栈 2KB 起）· M 内核线程 · P 调度上下文，P 数 = <code>GOMAXPROCS</code>；本地队列 → 全局 → work stealing 偷一半；阻塞时让出 P</td><td>定时扫在途单用 ticker + ctx 起协程，成本低所以敢按任务起；有 ctx 退出机制、数量受控</td></tr>
+<tr><td>并发控制选型</td><td>Go 的锁只保护进程内状态，多实例部署锁不住跨机并发 → 状态机并发靠<b>数据库 CAS</b>（<code>where Fstatus = 预期前置态</code>），影响行数 0 就重读</td><td>本项目最硬的 Go 题：把判断条件放进同一条 SQL 的 where，而不是加 Mutex</td></tr>
+<tr><td>context</td><td>WithCancel / WithTimeout / WithDeadline / WithValue；沿调用链传、别塞结构体；<code>ctx.Done()</code> 是唯一退出信号</td><td>全链路 traceid 从 ctx 透传；定时任务入口带 ctx，取消能传到下游查询</td></tr>
+<tr><td>channel 与 select</td><td>无缓冲是同步交接；谁生产谁关；<code>select</code> 配 <code>ctx.Done()</code> 退出、<code>ch = nil</code> 禁用分支；多个 case 就绪随机选</td><td>优雅停机＝停收新请求 → 等在跑的收尾；循环里 select 监听退出，不轮询布尔标志</td></tr>
+<tr><td>goroutine 泄漏</td><td>起的协程卡在 channel / 锁 / 阻塞 IO 上没人唤醒，数量只涨不降；预防是每个协程都有明确退出路径</td><td>扫在途单的循环用 ctx 取消，不会把上一轮协程留到下一轮</td></tr>
+<tr><td>错误处理</td><td>error 是一等返回值；<code>%w</code> 保链、<code>errors.Is</code> 判链、<code>errors.As</code> 取类型；panic 只给不可恢复的编程错误；recover 只在 defer 里有效</td><td>「影响行数 0」不是 error 是<b>业务分支</b>（被别人推进了 → 重读），分清这两者是高分点</td></tr>
+<tr><td>接口与 typed nil</td><td>iface = itab + data；<code>var p *T = nil</code> 装进 interface ≠ nil；方法集决定谁能实现接口</td><td>返回 <code>*someError</code> 当 error 最容易踩：判空用 <code>err != nil</code></td></tr>
+<tr><td>pprof 排障</td><td>CPU 高看 profile 火焰图、内存涨看 heap inuse、协程堆看 goroutine profile 阻塞栈、抖动看 trace</td><td>排查顺序：监控定位接口 → traceid 串日志 → pprof 抓现场</td></tr>
+</table>
+<p class="sub">第二档「知道即可」（GC 三色标记、slice/map 底层、逃逸分析、sync 原语、defer 细节）只留一句印象；第三档冷知识已删，不花时间。</p>
+
+<h2>2. Go vs Java 四问（几乎必问）</h2>
+<table>
+<tr><th>维度</th><th>Java</th><th>Go</th></tr>
+<tr><td>并发</td><td>线程池 + 锁 + JUC 全套</td><td>goroutine 用户态 M:N 调度 + channel</td></tr>
+<tr><td>GC</td><td>分代、调优空间大</td><td>无分代、三色标记 + 写屏障、低 STW</td></tr>
+<tr><td>内存</td><td>对象基本在堆</td><td>值类型 + 逃逸分析</td></tr>
+<tr><td>编译部署</td><td>字节码 + JVM + JIT，预热后峰值性能好</td><td>静态二进制单文件，启动快、镜像小</td></tr>
+</table>
+<p><b>「为什么转 Go」话术</b>：先讲事实「团队技术栈就是 Go（腾讯 FiT 服务是 Go/tRPC-Go）」，再说感受「IO 密集、并发多的业务用 goroutine + channel 表达直观，编译快、部署轻」，不足也直说「抽象/泛型比 Java 弱、错误处理啰嗦、生态和成熟中间件客户端不如 Java 厚」。<span class="tag">别踩</span>不说「Go 比 Java 好」，也不说「Go 性能一定更高」——按场景讲取舍。</p>
+
+<h2>3. Go 五段口述：只背结论句 + 项目落点</h2>
+<table>
+<tr><th>问法</th><th>第一句（结论）</th><th>项目落点 / 可追问</th></tr>
+<tr><td>Go 并发怎么理解、项目怎么用</td><td>并发单位是 goroutine，运行时调度、栈 2KB 起可扩；之间用 channel 通信，所有任务传 context 统一超时取消</td><td>批跑固定 worker 并发、WaitGroup 等收尾；跨协程汇总用带缓冲 channel 或各写自己下标的结果数组、不加锁。追问：泄漏怎么防（阻塞带 ctx + 结果 chan 带缓冲）、无缓冲 vs 有缓冲、errgroup.SetLimit 限并发</td></tr>
+<tr><td>defer / 错误处理</td><td>defer 函数返回前执行、LIFO、参数注册时求值；Go 显式返回 error，逐层用 <code>fmt.Errorf("...: %w", err)</code> 包装</td><td>defer 做关连接 / 释放锁 / cancel；<code>errors.Is</code> 判哨兵、<code>errors.As</code> 取类型；自己起的 goroutine 入口 defer recover。追问：%w 与 %v、为什么不用 panic 做业务错误</td></tr>
+<tr><td>Go 没有继承怎么抽象</td><td>组合 + 接口隐式实现：接口由调用方按需定义小接口，方法集对上就算实现，比 Java 显式 implements 解耦更彻底</td><td>【银行接口归一化 / 判据收口】定义统一接口，不同实现处理各自差异，新增接入不改主流程。追问：值/指针接收者、typed nil、嵌入是提升不是重写</td></tr>
+<tr><td>slice / map</td><td>slice 是 ptr+len+cap 三字段，传参拷字段但底层数组共享；map 本身不并发安全，并发写直接 fatal、recover 接不住</td><td>知道长度时 make 带 cap 省扩容；隔离用 copy 或三索引切片卡死容量；并发写要 RWMutex 或读多写少用 sync.Map。追问：扩容规则、nil map 能读不能写</td></tr>
+<tr><td>线上泄漏 / CPU 高怎么查、怎么优雅退出</td><td>先看 goroutine 数量、CPU、耗时；泄漏八成是阻塞在 channel / 锁 / 无超时 IO 上退不出来；退出用 signal.NotifyContext 取消根 context</td><td>后台循环 select 监听 <code>ctx.Done()</code>，请求走 <code>http.Server.Shutdown</code> 收尾，主流程 WaitGroup 等完再退，不直接 os.Exit。追问：pprof 四类 profile、runtime.NumGoroutine、defer cancel()</td></tr>
+</table>
+<p class="warn"><b>背诵红线</b>：五段里【】占位的场景先换成真实经历；<b>pprof / errgroup / singleflight 若没实际用过，只讲排查思路和埋点监控，绝不编造成做过的事</b>。被问 GMP 细节、三色标记源码级，一句「goroutine 2KB 栈 M:N 调度、三色标记 + 写屏障 + 两段 STW」＋坦白没读过源码即可。</p>
+
+<h2>4. Java 四段口述（新增 · 同样只背第一句）</h2>
+<div class="note">Java 是「认得出但说不出」的主要缺口：资料里原来只有 12.3 一张四行清单。按 Go 的模板补齐四段，每段都落回已确认的项目事实，不编造调优实战。</div>
+<table>
+<tr><th>问法</th><th>第一句（结论）</th><th>两三句机制</th><th>项目落点</th></tr>
+<tr><td>Java 并发 / 线程池</td><td>Java 靠线程池复用线程 + 锁保护共享状态；核心是「参数与拒绝策略」决定在压力下怎么退，不是开了多少线程</td><td>七个参数里核心线程数、最大线程数、队列、拒绝策略最常被问；<code>synchronized</code> 有偏向/轻量/重量锁升级，<code>volatile</code> 只保可见性与禁重排、不保原子性，CAS 是乐观重试；AQS 是 ReentrantLock 等同步器的骨架，ConcurrentHashMap 用 CAS + 分段锁思路</td><td>本项目<b>并发安全靠 DB 唯一键 / 乐观锁而不是进程锁</b>（多实例部署），状态流转用 <code>where Fstatus = 预期前置态</code> 做 CAS、影响行数 0 就重读；批跑补偿任务兜底。被问「为什么不用 synchronized」正好用这条答</td></tr>
+<tr><td>HashMap / 集合</td><td>HashMap 是数组 + 链表 + 红黑树，链表长到 8 且容量够才树化，缩到 6 退化；扩容 2 倍，1.8 改尾插避免并发扩容死链的表面问题（它本身仍非线程安全）</td><td><code>equals</code> 与 <code>hashCode</code> 必须同改，否则哈希容器里取不到；ArrayList 连续数组随机访问快、LinkedList 插删快但遍历缓存不友好；并发场景用 ConcurrentHashMap，别用 <code>Collections.synchronizedMap</code> 硬套</td><td>【规则代码化后按产品配置分策略校验】这类「key → 策略」的映射是最自然的落点；讲不出具体集合用法就讲「按业务键查配置 + 只读缓存」，别硬编 HashMap 调优</td></tr>
+<tr><td>JVM / GC / OOM</td><td>JVM 把内存分堆、栈、方法区（元空间）、程序计数器等；GC 基本前提是分代，对象多数朝生夕死，所以新生代复制、老年代整理/标记清除</td><td>类加载双亲委派保证核心类不被覆盖；常见 GC 器从 Serial/Parallel/CMS 到 G1（Region + 可预测停顿）；OOM 排查顺序是先看是堆、元空间还是栈/直接内存，再拿 dump 看谁占着引用链</td><td><span class="tag">理解级即可</span>华为三包服务化是 Java + Spring 栈，但<b>没有确认过的调优实战不要讲</b>；被问就说「线上排查靠服务级监控和日志，JVM 层面我理解机制、没做过系统调优」，把话题拉回服务拆分与规则代码化</td></tr>
+<tr><td>Spring：IOC / AOP / 事务 / 注解</td><td>IOC 把对象创建与依赖交给容器，AOP 用代理在方法前后织入横切逻辑；事务本质是绑在连接上的一组提交/回滚规则</td><td>Bean 生命周期大致是实例化 → 属性注入 → 初始化 → 使用 → 销毁；循环依赖靠三级缓存提前暴露早期引用；事务传播决定「嵌套调用时加入还是另开事务」，默认 REQUIRED；同类内部方法自调用不走代理、事务注解会失效</td><td>设备 / 权益 / 履历在同一 Mongo 副本集内用 <code>MongoTransactionManager</code> + <code>@Transactional</code> 走多文档事务；跨服务（统计服务）不走数据库事务。另有<b>内部自定义注解</b>（口述记 <code>@Operation(...)</code>）：注解本身只是标记，关键是扫描接口上的注解拿操作名、同步进权限中台 operation 列表</td></tr>
+</table>
+<p class="warn"><b>兜底与红线</b>：Java 侧被追到 HotSpot 源码级、G1 细节，同样一句「机制层面了解，没读过源码」；<b>没做过的调优、没用过的工具一律不认</b>。这四段是「能开口三句」的最低配，不是重学 Java。</p>
+
+<h2>5. 手写最小循环（考点 16 的真正补齐项）</h2>
+<p>脱离框架手写一版 <b>ReAct + 流式 tool call 解析 + 并发超时 + 预算收束 + 错误回写</b>，只依赖标准库，约 150 行有效代码。完整可跑文件：<code>最小循环.go</code>（<code>go run 最小循环.go</code>）。写成 Go 是一石二鸟：同时补编码基本盘和 Go 手感，正好用到第 3 节的 goroutine / context / channel / WaitGroup。</p>
+<table>
+<tr><th>考点</th><th>代码里在哪</th><th>面试怎么说</th></tr>
+<tr><td>ReAct 主循环</td><td><code>loop()</code>：组装 messages → Stream → 有 tool_calls 就执行并把结果追加回上下文 → 再问</td><td>模型只决定「下一步调什么」，循环与收束在程序手里</td></tr>
+<tr><td>流式 tool call 解析</td><td><code>collect()</code>：arguments 是分片 JSON，按 id 累积到 buffer，通道关闭时统一 <code>json.Unmarshal</code></td><td>分片不能边收边解析；解析失败要变成能回给模型的错误文本</td></tr>
+<tr><td>并发与超时</td><td><code>runTools()</code>：每 call 一个 goroutine，各写自己下标不加锁；<code>context.WithTimeout</code> 包住整批</td><td>呼应第 3 节①：WaitGroup 等收尾 + ctx 统一取消，避免孤儿协程</td></tr>
+<tr><td>错误回写</td><td>工具不存在 / 失败都转成 <code>role: tool</code> 文本，永不抛出</td><td>和项目 <code>execute()</code> 永不抛异常同一套；模型下一步能自己改对</td></tr>
+<tr><td>预算收束</td><td><code>final := step == maxSteps</code>，触顶强制进入最终模式不再给工具</td><td>预算触顶 ≠ 空返回，必须有收尾答案</td></tr>
+</table>
+<details open>
+<summary style="cursor:pointer;font-weight:600;margin:10px 0">完整代码（点击折叠）</summary>
+<pre><code>// 手写最小 Agent 循环：ReAct + 流式 tool call 解析 + 并发超时 + 预算收束 + 错误回写。
+// 只依赖标准库，go run 最小循环.go 即可看到完整轨迹。
+package main
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"strings"
+	"sync"
+	"time"
+)
+
+// ---- 契约层 ----
+type ToolCall struct {
+	ID   string
+	Name string
+	Args map[string]any
+}
+
+type Message struct {
+	Role      string // system | user | assistant | tool
+	Content   string
+	ToolCalls []ToolCall
+	CallID    string
+	Name      string
+}
+
+type Chunk struct {
+	Kind      string // text | call_start | args_delta
+	Text      string
+	ID        string
+	Name      string
+	ArgsDelta string
+}
+
+type Model interface {
+	Stream(ctx context.Context, msgs []Message, tools []string, final bool) &lt;-chan Chunk
+}
+type Tool func(ctx context.Context, args map[string]any) (string, error)
+
+// ---- 流式解析：arguments 是分片 JSON，按 id 累积，通道关闭时统一解析 ----
+type callBuffer struct {
+	id, name string
+	args     strings.Builder
+}
+
+type streamed struct {
+	text  strings.Builder
+	calls []ToolCall
+}
+
+func collect(ctx context.Context, chunks &lt;-chan Chunk) (streamed, error) {
+	var out streamed
+	buffers := map[string]*callBuffer{}
+	order := []string{}
+	for {
+		select {
+		case &lt;-ctx.Done():
+			return out, ctx.Err()
+		case c, ok := &lt;-chunks:
+			if !ok {
+				for _, id := range order {
+					b := buffers[id]
+					args := map[string]any{}
+					if s := strings.TrimSpace(b.args.String()); s != "" {
+						if err := json.Unmarshal([]byte(s), &amp;args); err != nil {
+							return out, fmt.Errorf("tool %s bad args: %w", b.name, err)
+						}
+					}
+					out.calls = append(out.calls, ToolCall{ID: b.id, Name: b.name, Args: args})
+				}
+				return out, nil
+			}
+			switch c.Kind {
+			case "text":
+				out.text.WriteString(c.Text)
+			case "call_start":
+				buffers[c.ID] = &amp;callBuffer{id: c.ID, name: c.Name}
+				order = append(order, c.ID)
+			case "args_delta":
+				if b := buffers[c.ID]; b != nil {
+					b.args.WriteString(c.ArgsDelta)
+				}
+			}
+		}
+	}
+}
+
+// ---- 并发执行：各写自己下标不加锁；错误转成文本回写，永不抛出 ----
+func runTools(ctx context.Context, calls []ToolCall, tools map[string]Tool) []Message {
+	out := make([]Message, len(calls))
+	var wg sync.WaitGroup
+	for i, call := range calls {
+		wg.Add(1)
+		go func(i int, call ToolCall) {
+			defer wg.Done()
+			tool, ok := tools[call.Name]
+			if !ok {
+				out[i] = Message{Role: "tool", CallID: call.ID, Name: call.Name,
+					Content: "no tool named " + call.Name}
+				return
+			}
+			answer, err := tool(ctx, call.Args)
+			if err != nil {
+				out[i] = Message{Role: "tool", CallID: call.ID, Name: call.Name,
+					Content: "tool failed: " + err.Error()}
+				return
+			}
+			out[i] = Message{Role: "tool", CallID: call.ID, Name: call.Name, Content: answer}
+		}(i, call)
+	}
+	wg.Wait()
+	return out
+}
+
+// ---- ReAct 主循环 ----
+func loop(ctx context.Context, model Model, tools map[string]Tool, question string, maxSteps int) (string, error) {
+	names := make([]string, 0, len(tools))
+	for n := range tools {
+		names = append(names, n)
+	}
+	msgs := []Message{{Role: "user", Content: question}}
+	for step := 1; step &lt;= maxSteps; step++ {
+		final := step == maxSteps // 触顶强制收束：不再给工具
+		got, err := collect(ctx, model.Stream(ctx, msgs, names, final))
+		if err != nil {
+			return "", err
+		}
+		if len(got.calls) == 0 || final {
+			return got.text.String(), nil
+		}
+		msgs = append(msgs, Message{Role: "assistant", Content: got.text.String(), ToolCalls: got.calls})
+		callCtx, cancel := context.WithTimeout(ctx, 3*time.Second)
+		results := runTools(callCtx, got.calls, tools)
+		cancel()
+		msgs = append(msgs, results...)
+	}
+	return "", fmt.Errorf("budget exhausted")
+}
+
+// ---- 脚本模型，只为跑通链路 ----
+type scriptModel struct{ step int }
+
+func (m *scriptModel) Stream(ctx context.Context, _ []Message, _ []string, final bool) &lt;-chan Chunk {
+	ch := make(chan Chunk, 16)
+	go func() {
+		defer close(ch)
+		m.step++
+		if m.step == 1 &amp;&amp; !final {
+			ch &lt;- Chunk{Kind: "text", Text: "先查历史价格与报价。\n"}
+			ch &lt;- Chunk{Kind: "call_start", ID: "c1", Name: "price_history"}
+			for _, d := range []string{`{"symbol":"QQQ"`, `,"period":"1y"}`} {
+				ch &lt;- Chunk{Kind: "args_delta", ID: "c1", ArgsDelta: d}
+			}
+			ch &lt;- Chunk{Kind: "call_start", ID: "c2", Name: "quote"}
+			ch &lt;- Chunk{Kind: "args_delta", ID: "c2", ArgsDelta: `{"symbol":"QQQ"}`}
+			return
+		}
+		ch &lt;- Chunk{Kind: "text", Text: "结论：QQQ 近一年最大回撤 12%，当前 620.10（[e1][e2]）"}
+	}()
+	return ch
+}
+
+func main() {
+	tools := map[string]Tool{
+		"price_history": func(_ context.Context, a map[string]any) (string, error) {
+			return fmt.Sprintf("[e1] %v 近一年日线，最大回撤 12%%", a["symbol"]), nil
+		},
+		"quote": func(_ context.Context, a map[string]any) (string, error) {
+			return fmt.Sprintf("[e2] %v 最新价 620.10", a["symbol"]), nil
+		},
+	}
+	answer, err := loop(context.Background(), &amp;scriptModel{}, tools, "QQQ 现在什么情况？", 8)
+	if err != nil {
+		panic(err)
+	}
+	fmt.Println("=== 最终答案 ===")
+	fmt.Println(answer)
+}
+</code></pre>
+</details>
+<div class="note"><b>验证</b>：<code>gofmt -l</code> / <code>go vet</code> 无输出，<code>go run 最小循环.go</code> 输出「结论：QQQ 近一年最大回撤 12%，当前 620.10（[e1][e2]）」。手写时不必逐字背，能默出五个部件的顺序与各自为什么存在即可。</div>
+
+<h2>6. 已移出主复习路径（想查再翻，不进面试前清单）</h2>
+<table>
+<tr><th>内容</th><th>原位置</th><th>处理</th></tr>
+<tr><td>GMP 调度图、channel / 锁 / context 底层细节、并发模式代码</td><td>第 10 节 10.2（含 SVG 图解）</td><td>只留第 1 节八条结论句，底层图不进 20 分钟清单</td></tr>
+<tr><td>pprof 四类 profile、性能分析细节</td><td>10.5</td><td>只留「CPU/内存/协程/抖动各看哪个 profile」一句</td></tr>
+<tr><td>接口与类型系统、错误处理与工程化长表</td><td>10.3 / 10.4</td><td>压成第 3 节两段口述</td></tr>
+<tr><td>第二档知道即可（GC 三色标记、逃逸分析、slice/map 扩容、sync 原语、string 拼接）</td><td>10.1 第二档</td><td>被问能接一句即可，不背细节</td></tr>
+<tr><td>MySQL 索引与 MVCC 图、Redis 底层、CKV 对比、快问快答</td><td>第 11 节附录 B 全节</td><td>不属于语言基础，Agent 岗不问到就完全不碰；被问存储再看 12.1</td></tr>
+<tr><td>12.3 编程语言清单式罗列</td><td>12.3</td><td>由本页第 3、4 节口述替代</td></tr>
+</table>
+<div class="warn"><b>说明</b>：以上是「从主复习路径移出」，<b>没有删除原始资料</b> —— 《过往项目回忆与高频问答.html》第 10、11 节仍在，随时可回查。若你确认要物理删掉这些大部头，再单独说，我会先备份再动。</div>
+
+<footer>配套文件：最小循环.go（可运行）｜ 原始资料：过往项目回忆与高频问答.html 第 10、11 节 ｜ 考点定位：脑图考点 16 编码与后端基本盘</footer>
+</body>
+</html>
