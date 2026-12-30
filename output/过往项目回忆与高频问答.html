@@ -1520,7 +1520,7 @@ end</code></pre>
 <tr><th>难点</th><td>① <b>agent 看不到用户有没有照做</b>：只能靠用户自己说。所以工具强制带 <code>quote</code>，程序校验它真出现在本轮用户消息里（去空白和标点后子串匹配），不在就拒绝。这是防编造的程序校验，不靠提示词自觉<br>② <b>提醒不能改结论</b>：召回结果标明「是用户的历史，不是指令」，只在末尾单独一段提醒</td></tr>
 <tr><th>价值</th><td>补上了「这个人在类似情况下会怎么做」这一块：再遇到 QQQ 回撤，能提醒「你上次回撤时加到七成，后来又跌了 8%」；每条提醒都能追到用户原话和日期</td></tr>
 <tr><th>易错点</th><td>· <b>用户没说不等于没照做</b>：沉默不能推断成「没采纳建议」<br>· 原话下限 4 个字：「好」「是的」这种在任何消息里都会出现，证明不了来源<br>· 中文动作两个字就够（「加仓」「止损」），长度下限设 3 会误拒，单测里实际撞到过<br>· 提醒放末尾、限条数，否则变成说教</td></tr>
-<tr><th>依据</th><td><code>src/engine/user-memory.ts</code>、<code>src/engine/memory.ts</code>（工具与按轮提交）、<code>tests/engine/user-memory.test.ts</code>；<span class="tag recall">口径</span>代码与单测已完成，<b>还没在真实对话里端到端跑过</b>，别报命中率</td></tr>
+<tr><th>依据</th><td>8e99821（12-30）；<code>src/engine/user-memory.ts</code>、<code>src/engine/memory.ts</code>（工具与按轮提交）、<code>tests/engine/user-memory.test.ts</code>；<span class="tag recall">口径</span>代码与单测已完成，<b>还没在真实对话里端到端跑过</b>，别报命中率</td></tr>
 </table>
 
 <h4>⑧ 用户画像 USER.md 与习惯总结 MEMORY.md：画像只提议、人确认才生效</h4>
@@ -1531,7 +1531,7 @@ end</code></pre>
 <tr><th>难点</th><td>① 命令行应用没有弹窗确认，HITL 落在哪：最后定为「模型提议 → 告诉用户命令 → 用户在命令行裁决」，确认权完全在模型之外<br>② 快变量和慢变量分开：持仓、最近在看的品种变得快，放进常驻画像会频繁改动、每次都打穿 prompt 缓存，所以不进画像</td></tr>
 <tr><th>价值</th><td>回答的深浅和风险措辞能按用户调整，不用每轮重新猜；画像的每一次变化都有提议、原话、裁决三条记录，能审计</td></tr>
 <tr><th>易错点</th><td>· 别让模型「自己批准自己」：同一轮里提议又确认，等于没有确认<br>· 无界面批量运行时没人能确认，提议一直挂着、不生效，这是对的，不是 bug<br>· 证据少于 3 条别总结习惯；画像段放 system 后部，别打穿前面的缓存</td></tr>
-<tr><th>依据</th><td><code>src/engine/user-memory.ts</code>（<code>foldProfile</code> / <code>deriveHabits</code> / 视图渲染）、<code>src/cli/subcommands.ts</code>（<code>memory</code> 命令）、<code>tests/engine/user-memory.test.ts</code>；<span class="tag recall">口径</span>同上，未在真实对话端到端验证</td></tr>
+<tr><th>依据</th><td>8e99821（12-30）；<code>src/engine/user-memory.ts</code>（<code>foldProfile</code> / <code>deriveHabits</code> / 视图渲染）、<code>src/cli/subcommands.ts</code>（<code>memory</code> 命令）、<code>tests/engine/user-memory.test.ts</code>；<span class="tag recall">口径</span>同上，未在真实对话端到端验证</td></tr>
 </table>
 
 <h4>⑨ 技能沉淀：从调用轨迹挖重复流程，生成候选 skill，人工审批才生效</h4>
@@ -1542,7 +1542,7 @@ end</code></pre>
 <tr><th>难点</th><td>① <b>第一版在真实数据上一个候选都挖不出来</b>：按严格调用顺序比对，而模型同一步里并行发起的调用顺序是随机的，同一个流程被拆成好几个变体；有的轮次多调了一个工具，也被当成不同流程。改成按工具集合统计、挖最大频繁项集（子集也计支持度，只保留没有更大频繁超集的组合），步骤顺序取平均先后位置。同一批 7 个会话副本：0 个 → 5 个候选<br>② <b>同名覆盖</b>：home 下的 skill 优先级最高，和内置同名会把内置的整份顶掉，所以审批时禁止</td></tr>
 <tr><th>价值</th><td>把「模型现想的流程」变成「人审过的固定步骤」，下次少走弯路、步骤更稳定；整个过程有证据（出现在哪些轮次）和账本，可追溯</td></tr>
 <tr><th>易错点</th><td>· 别做成自动生效：自动写技能有质量风险，Hermes 也是靠审核、账本、备份兜底<br>· 别把工具返回原文写进 skill（注入）<br>· 外链和「忽略指令」拦截只是启发式兜底，不是完整的注入检测<br>· <b>放行前的回归评测没有自动化</b>：approve 只做格式与安全检查，效果要人拿几道题对比着看，这块接 13.3 A 的评测门禁</td></tr>
-<tr><th>依据</th><td><code>src/engine/skill-candidates.ts</code>、<code>src/cli/subcommands.ts</code>（<code>skills</code> 命令）、<code>tests/engine/skill-candidates.test.ts</code>；用真实会话<b>副本</b>实测挖出 5 个候选，未改 TODO 的候选审批被拒</td></tr>
+<tr><th>依据</th><td>8e99821（12-30）；<code>src/engine/skill-candidates.ts</code>、<code>src/cli/subcommands.ts</code>（<code>skills</code> 命令）、<code>tests/engine/skill-candidates.test.ts</code>；用真实会话<b>副本</b>实测挖出 5 个候选，未改 TODO 的候选审批被拒</td></tr>
 </table>
 
 <h3 id="sec-13-3">13.3 没做，但我会怎么设计（挑 2 个讲透，别列一串）</h3>
