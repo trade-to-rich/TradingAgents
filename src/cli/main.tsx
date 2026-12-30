@@ -60,7 +60,9 @@ import {
   deleteCommand,
   loginChatGPT,
   logoutChatGPT,
+  memoryCommand,
   sessions,
+  skillsCommand,
   storeKey,
   sync,
   trace,
@@ -102,6 +104,8 @@ async function main(argv: string[]): Promise<number> {
   if (command === "sync") return sync(rest[0], paths);
   if (command === "trace") return trace(rest[0], rest[1], paths);
   if (command === "update") return update(paths);
+  if (command === "memory") return memoryCommand(rest[0], rest[1], paths);
+  if (command === "skills") return skillsCommand(rest[0], rest[1], paths);
   if (command === "login") return loginChatGPT(rest[1], paths);
   if (command === "logout") return logoutChatGPT(paths);
 

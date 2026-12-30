@@ -249,7 +249,10 @@ const eventSchemas = [
   }),
   // memory
   z.object({ type: z.literal("memory.recalled"), entries: z.number().int().nonnegative() }),
-  z.object({ type: z.literal("memory.written"), kind: z.enum(["note", "decision", "lesson"]) }),
+  z.object({
+    type: z.literal("memory.written"),
+    kind: z.enum(["note", "decision", "lesson", "event", "profile"]),
+  }),
   // user-facing notices and running totals
   z.object({
     type: z.literal("notice"),

@@ -192,7 +192,14 @@ type Retrying = { attempt?: number; of?: number };
 /** Tools that keep the main agent's own books (its plan, a skill read, its questions): not shown as rows. */
 const BOOKKEEPING = new Set(["update_plan", "use_skill", ASK_TOOL]);
 /** The main agent's memory: read and written, not fetched. */
-const MEMORY = new Set(["recall_memory", "save_note", "record_decision"]);
+const MEMORY = new Set([
+  "recall_memory",
+  "save_note",
+  "record_decision",
+  "record_user_event",
+  "recall_user_events",
+  "propose_profile_update",
+]);
 /** A call that researches (data, compute, an agent), as against keeping the books: what an answer follows. */
 const researches = (name: string) => !BOOKKEEPING.has(name) && !MEMORY.has(name) && name !== "evidence";
 /** Steps' text joined as the engine joins an answer's: the ones with text, a blank line between. */

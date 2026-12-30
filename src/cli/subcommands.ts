@@ -4,20 +4,38 @@
  * The commands besides a question: login, logout, sync, sessions (and deleting one), key and update.
  * Each returns its exit code.
  */
+import { join } from "node:path";
 import { createInterface } from "node:readline";
+import { BUILTIN_SKILLS } from "../agents/builtin.generated.js";
 import {
   CREDENTIAL_NAMES,
   type CredentialName,
   ENV,
   KEY_VARS,
   loadSettings,
+  MEMORY_DIR,
   type Paths,
+  SESSIONS_DIR,
   saveCredential,
   saveModel,
   saveSync,
 } from "../config/index.js";
-import { APP_NAME, errorText, type HostedProvider, message, VERSION } from "../contracts/index.js";
+import { APP_NAME, dayOf, errorText, type HostedProvider, message, VERSION } from "../contracts/index.js";
 import { allSessions, chatgptAuth, deleteSession, SessionError, tauricSessions } from "../engine/index.js";
+import {
+  approveSkill,
+  CANDIDATES_DIR,
+  listCandidates,
+  rejectSkill,
+  suggestSkills,
+} from "../engine/skill-candidates.js";
+import {
+  deriveHabits,
+  eventLine,
+  habitLine,
+  PROFILE_FIELD_NAMES,
+  UserMemoryStore,
+} from "../engine/user-memory.js";
 import { EXIT } from "../headless/run.js";
 import { buildTrace, readSource, renderHtml, renderTree } from "../observe/trace.js";
 import { EXIT_USAGE, USAGE } from "./args.js";
@@ -237,4 +255,125 @@ export async function update(paths: Paths): Promise<number> {
   if (!report.failed) return print(report.text);
   toErr(`${report.text}\n`);
   return 1;
+}
+
+/**
+ * `memory`：看、确认、撤回关于用户本人的记忆。画像只有在这里 accept 才会改——
+ * 模型手里没有改画像的工具，这是「画像写入必须人确认」的落点。
+ */
+export async function memoryCommand(
+  action: string | undefined,
+  id: string | undefined,
+  paths: Paths,
+): Promise<number> {
+  const store = new UserMemoryStore(join(paths.home, MEMORY_DIR));
+  const today = dayOf(new Date());
+  if (action === undefined) {
+    const [{ profile, pending }, events] = await Promise.all([store.profile(today), store.events(today)]);
+    const habits = deriveHabits(events);
+    const lines = ["Profile (confirmed by you):"];
+    for (const field of PROFILE_FIELD_NAMES)
+      lines.push(
+        `  ${field}: ${profile[field] ? `${profile[field]?.value} (since ${profile[field]?.since})` : "not set"}`,
+      );
+    lines.push("", pending.length ? "Proposals waiting for you:" : "No proposals waiting.");
+    for (const p of pending)
+      lines.push(`  ${p.id}  ${p.field} → ${p.value}  (${p.reason}; you said: "${p.quote}")`);
+    lines.push(
+      "",
+      habits.length
+        ? "Habits (counted from your recorded events):"
+        : "No habits yet (a situation needs 3 events).",
+    );
+    for (const h of habits) lines.push(`  ${habitLine(h).slice(2)}`);
+    lines.push("", events.length ? "Recent events:" : "No events recorded.");
+    for (const e of events.slice(-10).reverse()) lines.push(eventLine(e));
+    lines.push("", `Files: ${homePath(join(paths.home, MEMORY_DIR))} (USER.md, MEMORY.md, journal/)`);
+    return print(lines.join("\n"));
+  }
+  if ((action === "accept" || action === "reject") && id) {
+    const proposal = await store.decide(id, action === "accept", today);
+    if (!proposal) {
+      toErr(`No pending proposal ${id}. Run \`${APP_NAME} memory\` to see them.\n`);
+      return 1;
+    }
+    return print(
+      action === "accept"
+        ? `Accepted: ${proposal.field} is now "${proposal.value}".`
+        : `Rejected: ${proposal.field} stays as it was.`,
+    );
+  }
+  if (action === "forget" && id) {
+    const event = await store.retract(id, today);
+    if (!event) {
+      toErr(`No recorded event ${id}.\n`);
+      return 1;
+    }
+    return print(`Retracted ${id}: it is no longer recalled or counted.`);
+  }
+  toErr(`Usage: ${APP_NAME} memory [accept|reject <proposal id> | forget <event id>]\n`);
+  return EXIT_USAGE;
+}
+
+/**
+ * `skills`：从答完的会话里挖候选流程，审批后才进 skills/。自动生成、人工放行，
+ * 不让模型挖出来的东西直接改变之后每次回答的做法。
+ */
+export async function skillsCommand(
+  action: string | undefined,
+  name: string | undefined,
+  paths: Paths,
+): Promise<number> {
+  const builtin = BUILTIN_SKILLS.map((skill) => skill.name);
+  const now = new Date();
+  if (action === "suggest") {
+    const { written, seen, skipped } = await suggestSkills({
+      home: paths.home,
+      sessionsDir: join(paths.home, SESSIONS_DIR),
+      skillsDir: paths.skills,
+      builtin,
+      app: APP_NAME,
+      now,
+    });
+    const lines = [
+      `Repeated flows found: ${seen} (${skipped} already suggested, approved or rejected before).`,
+    ];
+    if (!written.length) lines.push("No new candidates.");
+    for (const { name: candidate, pattern } of written)
+      lines.push(`  ${candidate}  ${pattern.support} turns  ${pattern.tools.join(" → ")}`);
+    if (written.length)
+      lines.push(
+        "",
+        `Edit each SKILL.md under ${homePath(join(paths.home, CANDIDATES_DIR))}, rewriting the TODO(review) lines, then run \`${APP_NAME} skills approve <name>\`.`,
+      );
+    return print(lines.join("\n"));
+  }
+  if (action === "approve" && name) {
+    const result = await approveSkill({ home: paths.home, skillsDir: paths.skills, name, builtin, now });
+    if (!result.ok) {
+      toErr(`Not approved:\n${result.problems.map((p) => `  - ${p}`).join("\n")}\n`);
+      return 1;
+    }
+    return print(`Approved: ${homePath(result.path)}. It is offered from the next session.`);
+  }
+  if (action === "reject" && name) {
+    if (!(await rejectSkill(paths.home, name, now))) {
+      toErr(`No candidate named ${name}.\n`);
+      return 1;
+    }
+    return print(`Rejected ${name}; the same flow is not suggested again.`);
+  }
+  if (action === undefined) {
+    const candidates = await listCandidates(paths.home);
+    if (!candidates.length)
+      return print(`No candidates. Run \`${APP_NAME} skills suggest\` to mine finished sessions.`);
+    return print(
+      [
+        "Candidates waiting for review:",
+        ...candidates.map((c) => `  ${c.name}${c.support ? `  ${c.support} turns  ${c.flow}` : ""}`),
+      ].join("\n"),
+    );
+  }
+  toErr(`Usage: ${APP_NAME} skills [suggest | approve <name> | reject <name>]\n`);
+  return EXIT_USAGE;
 }

@@ -428,6 +428,8 @@ export class Engine {
       session: this.session,
       turn,
       emit: emitAside,
+      // 用户原话交给记忆工具做来源校验：记录用户经历、提议画像都必须引用这里出现过的话。
+      question,
     });
     const tools = [...runtime.tools(), ...(memory?.tools ?? [])];
     const data = new Set(registry.list().map((tool) => tool.name));

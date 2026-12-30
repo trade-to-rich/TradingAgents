@@ -769,6 +769,9 @@ event odds from Polymarket; the rest is not available.
     `decision ${rating} ${instrument}`,
   // A call's result in a few words, beside its label (which names what was asked): only what came back.
   "tool.recalled": ({ entries }: { entries: number }) => `${entries} past entries`,
+  "tool.userEvent": ({ tags }: { tags: string }) => `user event noted (${tags})`,
+  "tool.userEvents": ({ entries }: { entries: number }) => `${entries} past actions of the user`,
+  "tool.profileProposed": ({ field }: { field: string }) => `profile change proposed: ${field}`,
   "tool.notRun": () => "not run (too many calls in one step)",
   "tool.notRunAtLimit": () => "not run (limit reached)",
   "tool.quoteClose": ({ date }: { date: string }) => `(close ${date})`,
@@ -906,6 +909,11 @@ function usage(app: string): string {
     ["login chatgpt", "use your ChatGPT plan's models (prints an address to open)"],
     ["logout chatgpt", "sign out of ChatGPT"],
     ["update", "update to the newest release"],
+    ["memory", "show what is remembered about you: profile, habits, recent events, pending proposals"],
+    ["memory accept|reject <id>", "accept or reject a proposed profile change"],
+    ["memory forget <id>", "retract a recorded event of yours"],
+    ["skills suggest", "mine finished sessions for repeated flows and write candidate skills"],
+    ["skills approve|reject <name>", "approve a reviewed candidate into your skills, or drop it"],
   ];
   const width = Math.max(...commands.map(([command]) => `${app} ${command}`.trimEnd().length)) + 2;
   const lines = commands.map(([command, what]) => `  ${`${app} ${command}`.trimEnd().padEnd(width)}${what}`);
