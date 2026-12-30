@@ -63,7 +63,7 @@ pre code{background:none;padding:0}
 <li><a href="#sec-10">10. 附录 A：Go 语言高频面试题（6.5 年视角，只留必答）</a><span class="sub"> <a href="#sec-10-1">10.1 复习顺序：必答 / 知道即可 / 已删</a> · <a href="#sec-10-3">10.2 并发编程（必答主战场）</a> · <a href="#sec-10-5">10.3 接口与类型系统</a> · <a href="#sec-10-6">10.4 错误处理与工程化</a> · <a href="#sec-10-7">10.5 性能分析与线上排障（pprof）</a> · <a href="#sec-10-8">10.6 Go vs Java（4 年 Java + 3 年 Go）</a> · <a href="#sec-10-9">10.7 结合我的项目怎么说</a> · <a href="#sec-10-13">10.8 Go 关键特性 5 段口述</a></span></li>
 <li><a href="#sec-11">11. 附录 B：MySQL · Redis · CKV 高频面试题</a><span class="sub"> <a href="#sec-11-1">11.1 复习地图：按面试频率排</a> · <a href="#sec-11-2">11.2 MySQL：索引与执行计划</a> · <a href="#sec-11-3">11.3 MySQL：事务、MVCC 与锁</a> · <a href="#sec-11-4">11.4 MySQL：日志、复制与高可用</a> · <a href="#sec-11-5">11.5 MySQL：分库分表与分布式事务</a> · <a href="#sec-11-6">11.6 MySQL：优化与线上排障</a> · <a href="#sec-11-7">11.7 Redis：数据结构与底层</a> · <a href="#sec-11-8">11.8 Redis：持久化、过期与淘汰</a> · <a href="#sec-11-9">11.9 Redis：缓存三大问题与一致性</a> · <a href="#sec-11-10">11.10 Redis：分布式锁、事务与集群</a> · <a href="#sec-11-11">11.11 CKV（腾讯）：怎么和 Redis 对比着讲</a> · <a href="#sec-11-12">11.12 快问快答</a> · <a href="#sec-11-13">11.13 面试前自检</a></span></li>
 <li><a href="#sec-12">12. 简历逐词追问清单（写了就要能接住）</a><span class="sub"> <a href="#sec-12-1">12.1 数据存储：MySQL、MongoDB、CKV；分库分表</a> · <a href="#sec-12-2">12.2 系统设计：分布式系统、高可用与容错、可观测性、系统分析与优化</a> · <a href="#sec-12-3">12.3 编程语言：Java、Go（主力）；C++、Python（有使用经验）</a> · <a href="#sec-12-4">12.4 Agent 技能三行 + AI 项目五条（逐词追问）</a> · <a href="#sec-12-5">12.5 投递前自检（每一条都要能「接住」）</a></span></li>
-<li><a href="#sec-13">13. 投研 Agent：主线、九个增量详解与追问</a><span class="sub"> <a href="#sec-13-1">13.1 主线与口述（先背这一段）</a> · <a href="#sec-13-2">13.2 九个增量详解（每一项：问题 → 改了什么 → 设计逻辑 → 价值 → 依据）</a> · <a href="#sec-13-3">13.3 没做，但我会怎么设计（挑 2 个讲透，别列一串）</a> · <a href="#sec-13-4">13.4 原系统的不足（我的判断）</a> · <a href="#sec-13-5">13.5 避坑与口径自检</a></span></li>
+<li><a href="#sec-13">13. 投研 Agent：主线、九个增量详解与追问</a><span class="sub"> <a href="#sec-13-1">13.1 主线与口述（先背这一段）</a> · <a href="#sec-13-1-quick">面试速查</a> · <a href="#sec-13-2">13.2 九个增量详解（每一项：问题 → 改了什么 → 设计逻辑 → 价值 → 依据）</a> · <a href="#sec-13-3">13.3 没做，但我会怎么设计（挑 2 个讲透，别列一串）</a> · <a href="#sec-13-4">13.4 原系统的不足（我的判断）</a> · <a href="#sec-13-5">13.5 避坑与口径自检</a></span></li>
 </ol></div>
 
 <h2 id="sec-0">0. 基础速查：RBAC 到底几张表</h2>
@@ -1390,6 +1390,36 @@ end</code></pre>
 <p><b>增量</b>：我做的增量就按这几个缺口来：一是可观测，把扁平事件流建成轮次 / 子 Agent / 步骤三级调用树、每轮出可回放 HTML，还借轨迹修了 4 个缺陷；二是历史参照，建了 QQQ 回撤事件的因素标签台账，按因素精确过滤再组内统计，不是向量 RAG；三是工具契约，报错附正确写法示例、字符串化参数先解析再校验；四是记忆和技能：原来只记 agent 自己的评级，我补了用户事件记忆，记用户自己做过什么，必须引用用户原话，遇到类似场景按标签召回提醒；用户画像只能由模型提议、用户在命令行确认才生效；还能从调用轨迹里挖重复流程生成候选 skill，人改完审批才进技能库。这块代码和单测都有，还没在真实对话里长期跑过。</p>
 <p><b>最大缺口</b>：没做端到端评测，目前只针对数字准确性做了校验，即引用校验和上下文预算的契约测试。如果做成企业级应用，还要从安全红线、忠实度、结果质量、轨迹质量、链路质量、成本延迟这几个角度做综合评测；手段可以是程序化断言和程序指标、LLM as judge、人工标注，以及真实世界的反馈。这块我清楚该怎么做，只是还没落地。（细节见 13.3 A）</p>
 </div>
+
+<h4 id="sec-13-1-quick">面试速查：架构怎么画、三个工具、技能挖掘</h4>
+<p class="note">口径：这一页是<b>被要求画架构 / 追问实现细节</b>时的速查，不进 60 秒口述稿。代码与单测已完成，<b>未在真实对话端到端验证</b>。</p>
+<table>
+<tr><th colspan="3">① 架构怎么画：一轮请求的纵向数据流 + 一条横切护栏（别画模块清单，别画固定流水线）</th></tr>
+<tr><th>层</th><th>画什么</th><th>被问「为什么」时答什么</th></tr>
+<tr><td>① 上下文组装</td><td>请求 → system 七段拼接（基础提示 / 能否提问 / 子 Agent 清单 / skill 清单 / 用户笔记 / 日期 / 模式说明）｜ messages ｜ tools 独立字段</td><td>不变的段在前、变动的笔记与日期在后，为命中 prompt 缓存；tools 不进 system</td></tr>
+<tr><td>② 决策与编排</td><td>主 Agent ReAct 循环（busy 锁）→ 按需委派子 Agent（tools 白名单），<b>无固定拓扑</b></td><td>开放咨询不能写死流程；全跑专家既烧预算又塞无关信息；白名单是最小权限</td></tr>
+<tr><td>③ 能力层</td><td>data 取数 / compute 计算 / control 记忆；<code>use_skill</code> 按需加载正文（system 只放清单）</td><td>按 Agent 隔离上下文与工具；skill 按需省上下文</td></tr>
+<tr><td>④ 按轮提交与落地</td><td><code>sessions/*.jsonl</code>（append-only）｜ <code>memory/</code> 事件·画像·日记 ｜ <code>skill-candidates/</code>；<code>completed</code>/<code>capped</code> 才写</td><td>失败 / 取消什么都不留，半截对话不喂模型；派生视图（HTML trace、USER.md / MEMORY.md、候选账本）不是第二份真相</td></tr>
+<tr><td><b>横切护栏</b></td><td colspan="2">证据编号 + 引用校验 · schema 校验 + 错误回写 · 四把尺子预算 / 最终模式 · HITL 人工确认。<b>这条带子是「在开源上改了几行」和「能讲架构」的分界线</b></td></tr>
+</table>
+<p class="note"><b>追问补三张子图</b>：记忆分层（哪个是真相源）｜工具契约闭环（<code>defineTool</code> → 白名单 → <code>safeParse</code> → 错误文本 + <code>inputHint</code> 回模型）｜按轮提交与恢复（暂存 → commit → 失败 <code>added=[]</code>，压缩只改下一轮起点、磁盘仍完整）。<span class="tag pit">易错</span>画成四专家固定流水线（是对照项）、把 skill 正文画进 system、把 tools 画成所有 Agent 共享。</p>
+<table>
+<tr><th colspan="4">② 三个新工具：分工与「什么时候要人确认」</th></tr>
+<tr><th>工具</th><th>做什么</th><th>要人确认吗</th><th>什么时候生效</th></tr>
+<tr><td><code>record_user_event</code></td><td>用户<b>明说自己做过什么</b>时记下来，必须带用户原话（程序校验）、标 1–4 个场景标签</td><td><b>不要</b></td><td>这轮答完，程序自动落盘</td></tr>
+<tr><td><code>recall_user_events</code></td><td>按「标的 + 标签」<b>精确过滤</b>召回最近 3 条（不是 RAG，没有向量 / embedding），答案末尾加一两句提醒</td><td><b>不要</b></td><td>模型主动调工具时立刻返回</td></tr>
+<tr><td><code>propose_profile_update</code></td><td>用户说到自己偏好时，提一条<b>画像字段变更提议</b>（不带标签、不进事件库）</td><td><b>要</b>，命令行 <code>memory accept &lt;id&gt;</code></td><td>人点头后才进画像、才影响之后每轮措辞；模型没有确认工具</td></tr>
+</table>
+<p class="note">两个最容易混：「一轮答完才落盘」是<b>程序条件</b>，不是人工确认；<code>memory forget</code> 是<b>事后撤回</b>，不是事前审批。<b>写入路径</b>：模型只调工具 → 内存暂存 → 引擎 <code>commit()</code>（<code>engine.ts</code>）→ <code>UserMemoryStore</code> 的 <code>recordEvents</code> / <code>propose</code> / <code>writeViews</code> 写文件；<b>模型手里没有任何直接写 md 的工具</b>。画像 → <code>USER.md</code>，习惯统计 → <code>MEMORY.md</code>，事件真相 → <code>user_events.jsonl</code> + 当天日记。</p>
+<table>
+<tr><th colspan="3">③ 技能沉淀：怎么挖、怎么审批、有什么意义</th></tr>
+<tr><th>环节</th><th>做法</th><th>为什么 / 边界</th></tr>
+<tr><td>划分流程</td><td><b>离线程序统计</b>（<code>skills suggest</code>，不是模型自己总结）：读会话里的 <code>tool.called</code>，按 <code>run</code> id 聚成一次子流程；只看答完的轮次，<b>加载过 skill 的轮次整轮跳过</b></td><td>边界来自调度记录，不靠语义切分；跳过已有 skill 覆盖的轮次，所以找的是<b>盲区</b>不是重复造</td></tr>
+<tr><td>识别重复</td><td>取 <code>data</code>/<code>compute</code> 工具的<b>集合</b>枚举子集（3–6 步），按「agent + 工具组合」统计出现在多少个不同轮次，支持度 ≥3，只留<b>最大频繁项集</b>，步骤顺序取平均位置；一次最多 5 个候选</td><td>不管顺序、多一个工具也算——第一版按严格顺序在真实会话上挖出 0 个，改成集合 + 最大频繁项集后 7 个会话副本挖出 5 个</td></tr>
+<tr><td>生成候选</td><td><code>skill-candidates/&lt;name&gt;/SKILL.md</code> + <code>evidence.json</code>；Steps 挖出来，「什么时候用」「答之前核对什么」留 <code>TODO(review)</code>；<b>只抽工具名和参数键</b></td><td>工具返回里有新闻 / 财报原文，写进 skill 等于把外部文字变成长期生效指令；「自动挖结构，人补语义」</td></tr>
+<tr><td>人工放行</td><td><code>skills approve &lt;name&gt;</code>：TODO 没改完、与内置同名（会顶掉内置）、外链或「忽略之前指令」、strict 解析不过一律拒绝；通过才写进 home 下 <code>skills/</code>，状态改 approved，下次会话生效；账本 <code>skill-ledger.jsonl</code> 防重复提出</td><td>模型没有 approve 工具，只能命令行；<b>不是自动生效</b>。意义是把可观测从「只能看问题」变成「能产出改进」，把反复现想的流程变成人审过的固定步骤</td></tr>
+</table>
+<p class="note"><span class="tag pit">口径</span>半自动、冷启动没用（支持度 ≥3）、放行前回归评测未自动化；候选是在真实会话<b>副本</b>上挖出 5 个，未改 TODO 的审批被拒；别讲成「自动生成技能提升效率 X%」。<b>一句话</b>：不是给内置 21 个 skill 加数量，是给「没人写过、但跑了很多遍」的流程一个被发现和被人审过的机会。</p>
 
 <h4>追问块 A：原架构读到什么程度（四层）</h4>
 <table>
