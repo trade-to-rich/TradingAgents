@@ -38,7 +38,7 @@ footer{margin-top:34px;border-top:1px solid var(--line);padding-top:10px;color:v
 <tr><th>时机</th><th>做什么</th></tr>
 <tr><td>今晚 90 分钟</td><td>20 分：第 1 节第一档 + 第 2 节 Go vs Java；30 分：第 3 节五段口述，<b>合上页面复述</b>；25 分：第 4 节 Java 四段，每张卡 30 秒开口；15 分：把【】占位换成真实场景，删掉没用过的 pprof / errgroup / singleflight 措辞</td></tr>
 <tr><td>面试前 20 分钟</td><td>只看第 2 节四问 + 第 3/4 节的<b>结论句</b> + 第 5 节五个考点 + 兜底话术</td></tr>
-<tr><td>每周</td><td>闭卷默一遍第 5 节的 22 行白板骨架（核心 loop 只有 14 行），保编码手感；这比背语言细节值钱</td></tr>
+<tr><td>每周</td><td>闭卷默一遍第 5 节的 15 行 Python 白板骨架，并逐个讲清九个部件为什么存在，保编码手感；这比背语言细节值钱</td></tr>
 </table>
 <div class="warn"><b>答题骨架（每段通用）</b>：一句话结论 → 两三句机制 → 落回自己项目 → 不会就兜底「机制层面我了解大概，没读过源码」，把话题拉回写过的用法。<b>说不出口通常卡在第一句</b>，有结论句后面自然能接。被追到底层别硬编，也绝不把没用过的工具说成做过。</div>
 
@@ -88,43 +88,38 @@ footer{margin-top:34px;border-top:1px solid var(--line);padding-top:10px;color:v
 </table>
 <p class="warn"><b>兜底与红线</b>：Java 侧被追到 HotSpot 源码级、G1 细节，同样一句「机制层面了解，没读过源码」；<b>没做过的调优、没用过的工具一律不认</b>。这四段是「能开口三句」的最低配，不是重学 Java。</p>
 
-<h2>5. 手写最小循环（考点 16 的真正补齐项）</h2>
-<div class="warn"><b>面试手写只默 20–30 行骨架</b>：白板上写「类型 + loop」，五个部件靠嘴讲，不是默写能跑的工程代码。下面白板版 22 行；<code>最小循环.go</code> 多出的 main 只是让它能跑（39 行），面试不写；原 180 行完整版另存 <code>最小循环-完整版.go</code>，只作课后练手，<b>不进 20 分钟清单</b>。</div>
+<h2>5. 手写最小循环（考点 16 的真正补齐项 · Python）</h2>
+<div class="warn"><b>白板只默 15 行骨架，九个部件靠嘴讲</b>：把每个机制压成一次函数调用，面试官追问哪个就展开哪个。完整可跑实现见 <code>minimal_agent_loop.py</code>（155 行，只依赖标准库），是「架构说明书」不是生产代码；之前的 Go 版已移出本节。</div>
 <table>
-<tr><th>五个考点</th><th>白板上写不写</th><th>口述怎么说</th></tr>
-<tr><td>ReAct 主循环</td><td><b>写</b>：for 里 ask → 有 calls 就执行 → 结果追加回 msgs → 再问</td><td>模型只决定下一步调什么，循环与收束在程序手里</td></tr>
-<tr><td>预算收束</td><td><b>写</b>：<code>i == max</code> 进最终模式（final），不再给工具</td><td>预算触顶 ≠ 空返回，必须有收尾答案</td></tr>
-<tr><td>错误回写</td><td><b>写</b>：工具报错转成 <code>role: tool</code> 文本，不抛</td><td>和项目 <code>execute()</code> 永不抛异常同一套，模型下一步能自己改对</td></tr>
-<tr><td>流式 tool call 解析</td><td>不写</td><td>arguments 是分片 JSON，按 id 累积到 buffer，通道关闭时统一 Unmarshal；分片不能边收边解析</td></tr>
-<tr><td>并发与超时</td><td>不写</td><td>每个 call 一个 goroutine 各写自己下标不加锁，WaitGroup 等收尾，<code>context.WithTimeout</code> 包住整批</td></tr>
+<tr><th>部件</th><th>白板代码里</th><th>口述怎么说（含项目真实口径）</th></tr>
+<tr><td><b>① 上下文组装</b></td><td><code>assembly()</code></td><td>system 七段拼接，稳定段在前、变动的笔记与日期在后命中前缀缓存；<b>tools 独立字段，不进 system</b></td></tr>
+<tr><td><b>② 上下文裁剪 / 预算腾挪</b></td><td><code>fit_budget()</code></td><td><b>只裁不压</b>，字符估算按「新增 2 字符/token、腾出 4 字符/token」保守算；<code>elideOldest</code> 从最老的工具结果裁，<b>保留首行与 id、不腾模型还没看过的结果、不动子 Agent 报告</b>；旧结果只留证据 id + 指针（<code>[cut: ...]</code>）。不做会怎样：几十次调用后上下文爆掉，或把模型还没读的关键读数挤没</td></tr>
+<tr><td><b>③ 证据编号与引用校验</b></td><td><code>check_citations()</code></td><td>每次工具结果登记成 <code>[eN]</code>，答案里的编号程序核对存在性，缺了就把 missing 列表回写让模型重写；这是<b>运行时护栏不是评测</b></td></tr>
+<tr><td><b>④ 工具契约</b></td><td><code>run_tools()</code> 内的 schema 分支</td><td>入参 schema 校验失败附 <code>inputHint</code> 正确示例；<code>execute()</code> <b>永不抛异常</b>，一律转成模型能读的文本，绝不把「服务挂了」说成「没有数据」</td></tr>
+<tr><td><b>⑤ 工具白名单</b></td><td><code>whitelist</code> 参数</td><td>每个 Agent 文件声明自己的工具白名单，调度时不发别的工具 —— 最小权限，也省工具声明的上下文占用</td></tr>
+<tr><td><b>⑥ 并发与超时 / 取消</b></td><td><code>run_tools()</code> 的 gather + timeout</td><td>并行执行工具调用、统一超时；取消信号能立刻返回而不是等网络超时（项目里用 race 一个永不自行完成的 Promise）</td></tr>
+<tr><td><b>⑦ 按轮提交</b></td><td><code>commit()</code></td><td>只在 <code>completed</code> / <code>capped</code> 且答案非空时写 append-only 会话；失败 / 取消什么都不留，半截对话不喂模型</td></tr>
+<tr><td><b>⑧ 预算触顶最终模式</b></td><td><code>final = step == max_steps</code></td><td>触顶不给工具、强制出结论：<b>预算触顶 ≠ 空返回</b></td></tr>
+<tr><td><b>⑨ 可观测 trace</b></td><td>完整实现里的 <code>turn.trace</code></td><td>按「会话 → 轮 → 步 → 模型/工具调用」分层埋点，是调用树与回放 HTML 的原料，也喂给评测的轨迹指标</td></tr>
 </table>
 <details open>
-<summary style="cursor:pointer;font-weight:600;margin:10px 0">白板版 22 行（点击折叠）</summary>
-<pre><code>type Msg struct{ Role, Content string }
-type Call struct {
-    Name string
-    Args map[string]any
-}
-type LLM func(msgs []Msg, final bool) (string, []Call)
-type Tool func(map[string]any) (string, error)
-
-func loop(ask LLM, tools map[string]Tool, q string, max int) string {
-    msgs := []Msg{{"user", q}}
-    for i := 1; i &lt;= max; i++ {
-        text, calls := ask(msgs, i == max) // 触顶进最终模式
-        if len(calls) == 0 || i == max { return text }
-        msgs = append(msgs, Msg{"assistant", text})
-        for _, c := range calls {
-            out, err := tools[c.Name](c.Args)
-            if err != nil { out = "tool failed: " + err.Error() } // 错误转文本，不抛
-            msgs = append(msgs, Msg{"tool", out})
-        }
-    }
-    return "budget exhausted"
-}
+<summary style="cursor:pointer;font-weight:600;margin:10px 0">白板版 15 行（点击折叠）</summary>
+<pre><code>def loop(ask, tools, whitelist, question, max_steps=30):
+    msgs, evidence, turn = [{"role": "user", "content": question}], {}, new_turn()
+    for step in range(1, max_steps + 1):
+        final = step == max_steps                       # ⑧ 触顶收束，不是空返回
+        req = fit_budget(assembly(msgs, tools, final))  # ①② 七段 system + tools 独立字段 + 上下文裁剪
+        text, calls = ask(req)
+        if not calls or final:
+            if missing := check_citations(text, evidence):  # ③ 引用校验
+                msgs.append(user(f"Missing citations {missing}")); continue
+            return commit(turn, "completed" if not final else "capped", text)  # ⑦ 按轮提交
+        results = run_tools(calls, tools, whitelist)     # ④⑤⑥ 白名单 + schema + 错误回写 + 并发超时
+        evidence.update(register(results))               # ③ 每个结果登记成 [eN]
+        msgs.append(assistant(text)); msgs.extend(results)
 </code></pre>
 </details>
-<div class="note"><b>验证</b>：上面这 22 行就是白板要默的全部；<code>最小循环.go</code> 是它加上 package / import / main 脚手架的可跑版（39 行），<code>go vet</code> / <code>go run 最小循环.go</code> 通过，输出「结论：QQQ 620.10（[e1]）」。手写不必逐字背，能默出 loop 的 14 行，并讲清三个「为什么」（为什么触顶要收束、为什么错误转文本而不是抛、为什么循环与收束必须在程序手里）即可。</div>
+<div class="note"><b>验证</b>：<code>python3 minimal_agent_loop.py</code> 跑通，演示了「两个工具调用 → 证据 e1/e2 → 答案故意引用 <code>[e99]</code> 被校验拦下 → 回写重写 → <code>completed</code> 提交」，并打印证据与分层 trace。手写不必逐字背，能默出这个 loop 并讲清三个「为什么」（为什么只裁不压、为什么错误转文本而不是抛、为什么循环与收束必须在程序手里）即可。</div>
 
 <h2>6. 已移出主复习路径（想查再翻，不进面试前清单）</h2>
 <table>
@@ -138,6 +133,6 @@ func loop(ask LLM, tools map[string]Tool, q string, max int) string {
 </table>
 <div class="warn"><b>说明</b>：以上是「从主复习路径移出」，<b>没有删除原始资料</b> —— 《过往项目回忆与高频问答.html》第 10、11 节仍在，随时可回查。若你确认要物理删掉这些大部头，再单独说，我会先备份再动。</div>
 
-<footer>配套文件：最小循环.go（39 行可跑版）· 最小循环-完整版.go（180 行课后练手，不进清单）｜ 原始资料：过往项目回忆与高频问答.html 第 10、11 节 ｜ 考点定位：脑图考点 16 编码与后端基本盘</footer>
+<footer>配套文件：minimal_agent_loop.py（155 行可跑实现）· Go 版两个 .go 文件（已移出主清单，留作练手）｜ 原始资料：过往项目回忆与高频问答.html 第 10、11 节 ｜ 考点定位：脑图考点 16 编码与后端基本盘</footer>
 </body>
 </html>
