@@ -1499,7 +1499,7 @@ end</code></pre>
 <tr><td>① 上下文组装</td><td>请求 → system 七段拼接（基础提示 / 能否提问 / 子 Agent 清单 / skill 清单 / 用户笔记 / 日期 / 模式说明）｜ messages ｜ tools 独立字段</td><td>不变的段在前、变动的笔记与日期在后，为命中 prompt 缓存；tools 不进 system</td></tr>
 <tr><td>② 决策与编排</td><td>主 Agent ReAct 循环（busy 锁）→ 按需委派子 Agent（tools 白名单），<b>无固定拓扑</b></td><td>开放咨询不能写死流程；全跑专家既烧预算又塞无关信息；白名单是最小权限</td></tr>
 <tr><td>③ 能力层</td><td>data 取数 / compute 计算 / control 记忆；<code>use_skill</code> 按需加载正文（system 只放清单）</td><td>按 Agent 隔离上下文与工具；skill 按需省上下文</td></tr>
-<tr><td>④ 按轮提交与落地</td><td><code>sessions/*.jsonl</code>（append-only）｜ <code>memory/</code> 事件·画像·日记 ｜ <code>skill-candidates/</code>；<code>completed</code>/<code>capped</code> 才写</td><td>失败 / 取消什么都不留，半截对话不喂模型；派生视图（HTML trace、USER.md / MEMORY.md、候选账本）不是第二份真相</td></tr>
+<tr><td>④ 按轮提交与落盘</td><td><b>什么时候写</b>：一轮正常结束（<code>completed</code>）或触顶收束（<code>capped</code>）才写，失败 / 取消这轮什么都不写<br><b>主数据三处</b>：<code>sessions/*.jsonl</code> 会话只追加不改写；<code>memory/</code> 存事件、画像、日记；<code>skill-candidates/</code> 存候选技能<br><b>派生视图</b>：HTML trace、<code>USER.md</code> / <code>MEMORY.md</code>、候选账本，都能从主数据重建</td><td><b>为什么按轮</b>：半截对话不入库，下一轮不会把失败轮当上下文<br><b>为什么有派生视图</b>：它们是展示不是第二份真相，要改只改主数据</td></tr>
 <tr><td><b>横切护栏</b></td><td colspan="2">证据编号 + 引用校验 · schema 校验 + 错误回写 · 四把尺子预算 / 最终模式 · HITL 人工确认。<b>这条带子是「在开源上改了几行」和「能讲架构」的分界线</b></td></tr>
 </table>
 <p class="note"><b>追问补三张子图</b>：记忆分层（哪个是真相源）｜工具契约闭环（<code>defineTool</code> → 白名单 → <code>safeParse</code> → 错误文本 + <code>inputHint</code> 回模型）｜按轮提交与恢复（暂存 → commit → 失败 <code>added=[]</code>，压缩只改下一轮起点、磁盘仍完整）。<span class="tag pit">易错</span>画成四专家固定流水线（是对照项）、把 skill 正文画进 system、把 tools 画成所有 Agent 共享。</p>
