@@ -1587,6 +1587,27 @@ byTurn.get(envelope.turn).push(envelope);
 // 按 call 配对：开始时放进 Map，结束时用同一个编号取出来改状态
 if (event.type === "tool.called") calls.set(event.call, { name, status: "open" });
 else calls.get(event.call).status = event.type === "tool.failed" ? "failed" : "ok";</code></pre>
+<p><b>归类有什么用？</b>两个作用：先分清每条记录是什么，再把属于同一件事的几条对上。</p>
+<p><b>作用一：分清是什么。</b>先看 <code>kind</code>，分出数据和过程；过程里再看 <code>type</code>，分出是哪种事件。</p>
+<table>
+<tr><th style="width:190px">这条是什么</th><th>日志里的标记</th><th>给哪项检查用</th></tr>
+<tr><td>证据（工具返回的数据）</td><td><code>kind: "evidence"</code></td><td>数值忠实度、输出格式、查假引用</td></tr>
+<tr><td>工具请求</td><td><code>type: "tool.called"</code></td><td>链路质量</td></tr>
+<tr><td>工具成功 / 失败</td><td><code>type: "tool.completed"</code> / <code>"tool.failed"</code></td><td>链路质量</td></tr>
+<tr><td>模型给的结论</td><td><code>type: "turn.completed"</code></td><td>红线、数值、格式</td></tr>
+<tr><td>用户的问题</td><td><code>type: "turn.started"</code></td><td>输出格式；数值检查用它跳过用户自己说的数</td></tr>
+</table>
+<p><b>作用二：把相关的记录对上。</b>日志按时间混着写，同时发 3 个请求，记录可能是这样：</p>
+<pre><code>请求 A → 请求 B → 请求 C → B 成功 → A 失败 → C 成功</code></pre>
+<p>只分类型，只知道「3 个请求、2 个成功、1 个失败」，不知道失败的是谁，所以要靠编号配对：</p>
+<table>
+<tr><th style="width:190px">编号</th><th>对上什么</th></tr>
+<tr><td><code>turn</code>（第几轮）</td><td>同一轮的问题和答案，避免拿第 2 轮的答案配第 1 轮的问题</td></tr>
+<tr><td><code>run</code>（哪个 Agent）</td><td>分清是主 Agent 还是宏观子 Agent 调的</td></tr>
+<tr><td><code>call</code>（哪次调用）</td><td>请求和它的结果，才知道失败的是 A</td></tr>
+<tr><td><code>e1</code>（哪条证据）</td><td>答案里的 <code>[e1]</code> 和原始数据，才能核对数值</td></tr>
+</table>
+<p><b>不归类会怎样：</b>不知道哪段是答案，红线没处查；不知道 e1 是哪份数据，数值没处比；请求和结果对不上，说不清是哪个工具失败。</p>
 <p>例子的结果：1 轮、1 次调用（quote，成功）、1 条证据 e1。</p>
 
 <p><b>③ 安全红线：两个正则接力</b>（<code>redlines</code>）</p>
@@ -1685,6 +1706,7 @@ same.set(key, (same.get(key) ?? 0) + 1);                                 // 数�
 <table>
 <tr><th style="width:220px">问题</th><th>回答</th></tr>
 <tr><td>哪些用正则，哪些用大模型？</td><td>都没用大模型。日志有固定字段，按字段取；答案是大白话，用正则取关键词、数字和引用编号；数值比对用二分查找；链路指标用计数</td></tr>
+<tr><td>日志归类的作用是什么？</td><td>做两件事：先按类型分清是问题、答案、工具调用还是证据，再按编号把同一轮、同一次调用的记录对上。后面的检查都建立在这个基础上</td></tr>
 <tr><td>为什么不用大模型判？</td><td>编号在不在、数对不对、失败几次，程序判更稳、不花钱、可复现。需要理解语义的才该用模型，那是下一步</td></tr>
 <tr><td>数对上了就没有幻觉吗？</td><td>不能这么说。把 A 的价格写到 B 头上、日期写错，数碰巧存在就查不出来</td></tr>
 <tr><td>5%、20% 怎么定的？</td><td>起步经验值，没用标注数据校准。一开始有一个数对不上就提醒，几乎每轮都响，等于没响，才加了 5% 的门槛</td></tr>
