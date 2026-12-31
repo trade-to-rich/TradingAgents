@@ -1561,6 +1561,20 @@ end</code></pre>
 <tr><td>链路质量</td><td>在调用树上数失败、重复和触顶</td><td>提醒</td><td><code>chainFindings</code></td></tr>
 </table>
 
+<p><b>日志怎么读、怎么拆</b>（纯程序，不用大模型）：日志是程序自己写的，每行一个 JSON，字段固定，读的时候按字段取就行，不需要理解语义。简化后长这样：</p>
+<pre><code>{"kind":"event","envelope":{"seq":1,"turn":"t1","event":{"type":"turn.started","question":"qqq当前的走势如何"}}}
+{"kind":"event","envelope":{"seq":99,"turn":"t1","run":"t1.main","event":{"type":"tool.called","call":"call_00","name":"quote","args":{"symbols":["QQQ"]}}}}
+{"kind":"evidence","id":"e1","turn":"t1","tool":"quote","preview":"... price 677.26 ..."}
+{"kind":"event","envelope":{"seq":102,"turn":"t1","run":"t1.main","event":{"type":"tool.completed","call":"call_00","evidence":"e1"}}}
+{"kind":"event","envelope":{"seq":61668,"turn":"t1","event":{"type":"turn.completed","answer":"... 收 677.26 [e1] ..."}}}</code></pre>
+<ol>
+ <li><b>按行读</b>（<code>readLog</code>）：按换行切开，每行 <code>JSON.parse</code>。最后一行没写完（比如中途崩溃）就跳过；中间有坏行直接报错，不猜</li>
+ <li><b>按 kind 分两堆</b>：<code>event</code> 是过程，<code>evidence</code> 是工具返回的数据。事件再用 zod 校验字段，不认识的类型跳过</li>
+ <li><b>按 turn 分轮</b>：t1、t2 各算各的，轮内按 <code>seq</code> 排序</li>
+ <li><b>按编号配对</b>（<code>buildTrace</code>）：<code>run</code> 区分是哪个 Agent；<code>call</code> 把一次调用的开始和完成 / 失败对上；<code>e1</code> 把答案里的引用和原始数据对上</li>
+</ol>
+<p>整段日志里，只有问题和答案是自由文本。这部分按行切开，用正则取引用编号、数字和关键词。</p>
+
 <p><b>A. 安全红线</b></p>
 <ol>
  <li><b>找违规说法</b>，拿到它在答案里的位置（简化版）：
