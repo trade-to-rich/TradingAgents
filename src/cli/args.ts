@@ -43,6 +43,7 @@ const ARGUMENTS: Record<string, number> = {
   logout: 1,
   update: 0,
   trace: 2,
+  quality: 1,
   memory: 2,
   skills: 2,
 };

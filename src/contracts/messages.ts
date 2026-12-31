@@ -912,6 +912,10 @@ function usage(app: string): string {
     ["memory", "show what is remembered about you: profile, habits, recent events, pending proposals"],
     ["memory accept|reject <id>", "accept or reject a proposed profile change"],
     ["memory forget <id>", "retract a recorded event of yours"],
+    [
+      "quality [<id>]",
+      "check answers for red lines, untraced figures, format and tool failures (all sessions without an id)",
+    ],
     ["skills suggest", "mine finished sessions for repeated flows and write candidate skills"],
     ["skills approve|reject <name>", "approve a reviewed candidate into your skills, or drop it"],
   ];

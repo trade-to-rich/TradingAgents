@@ -44,6 +44,7 @@ import {
   tauricSessions,
 } from "../engine/index.js";
 import { EXIT, runHeadless } from "../headless/run.js";
+import { assessSession, qualityLine } from "../observe/quality.js";
 import { openHtml, writeStandaloneHtml } from "../observe/trace-html.js";
 import { type Args, EXIT_USAGE, misuseOf, parse, USAGE } from "./args.js";
 import type { ChatControls } from "./ChatApp.js";
@@ -61,6 +62,7 @@ import {
   loginChatGPT,
   logoutChatGPT,
   memoryCommand,
+  quality,
   sessions,
   skillsCommand,
   storeKey,
@@ -103,6 +105,7 @@ async function main(argv: string[]): Promise<number> {
       : sessions(rest[0], paths);
   if (command === "sync") return sync(rest[0], paths);
   if (command === "trace") return trace(rest[0], rest[1], paths);
+  if (command === "quality") return quality(rest[0], paths);
   if (command === "update") return update(paths);
   if (command === "memory") return memoryCommand(rest[0], rest[1], paths);
   if (command === "skills") return skillsCommand(rest[0], rest[1], paths);
@@ -390,6 +393,15 @@ async function main(argv: string[]): Promise<number> {
             if (process.env.TRADINGAGENTS_TRACE_OPEN !== "0") openHtml(target);
           } catch (problem) {
             toErr(`调用链 HTML 生成失败（不影响回答）：${errorText(problem)}\n`);
+          }
+        }
+        // 答完即质检：只看不拦，结果走 stderr，不影响回答与退出码。
+        if (process.env.TRADINGAGENTS_QUALITY !== "0") {
+          try {
+            const line = qualityLine(await assessSession(session.id, paths.home));
+            if (line) toErr(`${line}（详情：${APP_NAME} quality ${session.id}）\n`);
+          } catch (problem) {
+            toErr(`质检没跑成（不影响回答）：${errorText(problem)}\n`);
           }
         }
         return code;

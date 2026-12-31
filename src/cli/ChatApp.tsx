@@ -22,6 +22,7 @@ import { Text, useApp, useInput, usePaste, useStdout, useWindowSize } from "ink"
 import { useCallback, useEffect, useReducer, useRef, useState } from "react";
 import { homeDir, withQuestion } from "../config/index.js";
 import {
+  APP_NAME,
   type EventEnvelope,
   errorText,
   MODES,
@@ -31,6 +32,7 @@ import {
 } from "../contracts/index.js";
 import { APP } from "../contracts/limits.js";
 import type { AskOptions, Deleted, SessionSummary, Turn } from "../engine/index.js";
+import { assessSession, qualityLine } from "../observe/quality.js";
 import { openHtml, writeStandaloneHtml } from "../observe/trace-html.js";
 import { CommandMenu, menuHeight } from "./CommandMenu.js";
 import { Composer, composerHeight } from "./Composer.js";
@@ -546,6 +548,20 @@ export function ChatApp({
               // 不打断终端交互
             }
           })();
+        }
+        // 答完即质检：只看不拦。算的时候可能已切到别的会话，那就不显示。
+        if (sid && process.env.TRADINGAGENTS_QUALITY !== "0") {
+          void assessSession(sid, homeDir())
+            .then((turns) => {
+              const line = qualityLine(turns);
+              if (line && sessionId.current === sid)
+                dispatch({
+                  type: "local.notice",
+                  level: "warn",
+                  text: `${line}（详情：${APP_NAME} quality ${sid}）`,
+                });
+            })
+            .catch(() => undefined);
         }
         // Questions are answered next, unless a question queued while the turn ran goes first.
         if (questions && outcome?.status === "completed" && !queue.current.length && !closing.current)

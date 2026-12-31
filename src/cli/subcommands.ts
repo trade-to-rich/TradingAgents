@@ -4,6 +4,7 @@
  * The commands besides a question: login, logout, sync, sessions (and deleting one), key and update.
  * Each returns its exit code.
  */
+import { readdir } from "node:fs/promises";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
 import { BUILTIN_SKILLS } from "../agents/builtin.generated.js";
@@ -37,6 +38,7 @@ import {
   UserMemoryStore,
 } from "../engine/user-memory.js";
 import { EXIT } from "../headless/run.js";
+import { assessSession, renderQuality } from "../observe/quality.js";
 import { buildTrace, readSource, renderHtml, renderTree } from "../observe/trace.js";
 import { EXIT_USAGE, USAGE } from "./args.js";
 import { homePath, print, toErr, toOut } from "./output.js";
@@ -205,6 +207,24 @@ export async function trace(
           ? renderHtml(trees)
           : renderTree(trees);
     return print(out);
+  } catch (error) {
+    toErr(`${message("cli.failed", { reason: errorText(error) })}\n`);
+    return 1;
+  }
+}
+
+export async function quality(id: string | undefined, paths: Paths): Promise<number> {
+  try {
+    if (id !== undefined) return print(renderQuality(await assessSession(id, paths.home)));
+    const names = (await readdir(join(paths.home, SESSIONS_DIR)).catch(() => [] as string[])).filter((name) =>
+      name.endsWith(".jsonl"),
+    );
+    if (!names.length) return print("(no sessions)");
+    for (const name of names.sort()) {
+      const session = name.slice(0, -".jsonl".length);
+      print(`== ${session}\n${renderQuality(await assessSession(session, paths.home))}\n`);
+    }
+    return 0;
   } catch (error) {
     toErr(`${message("cli.failed", { reason: errorText(error) })}\n`);
     return 1;
