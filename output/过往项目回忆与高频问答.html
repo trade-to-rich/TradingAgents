@@ -1607,6 +1607,19 @@ else calls.get(event.call).status = event.type === "tool.failed" ? "failed" : "o
 <tr><td><code>call</code>（哪次调用）</td><td>请求和它的结果，才知道失败的是 A</td></tr>
 <tr><td><code>e1</code>（哪条证据）</td><td>答案里的 <code>[e1]</code> 和原始数据，才能核对数值</td></tr>
 </table>
+<p><b>编号从哪来、怎么对上？</b>编号在<b>写日志的时候</b>就写进每条记录了，读的时候只是比对编号是否相同，不靠内容猜。</p>
+<table>
+<tr><th style="width:190px">编号</th><th>谁生成</th><th>例子</th></tr>
+<tr><td><code>turn</code></td><td>程序，每提问一次加 1</td><td><code>t1</code>、<code>t2</code></td></tr>
+<tr><td><code>run</code></td><td>程序，用轮次加 Agent 名拼成</td><td><code>t1.main</code>、<code>t1.macro.1</code></td></tr>
+<tr><td><code>call</code></td><td>模型接口，发起工具调用时自带；程序在请求、结果、证据里都写同一个</td><td><code>call_00_3Yil…</code></td></tr>
+<tr><td>证据编号</td><td>程序，每存一条证据加 1；随工具结果给模型看，模型写答案时照着引用</td><td><code>e1</code>、<code>e2</code></td></tr>
+</table>
+<p>真实日志里一次行情查询的三条记录，<code>call</code> 完全相同（简化）：</p>
+<pre><code>{ seq:99,  type:"tool.called",    turn:"t1", run:"t1.main", call:"call_00_3Yil…", name:"quote" }
+{          kind:"evidence",       turn:"t1", run:"t1.main", call:"call_00_3Yil…", id:"e1" }
+{ seq:102, type:"tool.completed", turn:"t1", run:"t1.main", call:"call_00_3Yil…", evidence:"e1" }</code></pre>
+<p>读的时候用 <code>Map</code>：遇到请求，以 <code>call</code> 为 key 存进去；遇到结果，用同一个 key 取出来改状态。中间隔了多少条、谁先返回都不影响。请求没有结果，状态就一直是 <code>open</code>，会记为数据不完整。</p>
 <p><b>不归类会怎样：</b>不知道哪段是答案，红线没处查；不知道 e1 是哪份数据，数值没处比；请求和结果对不上，说不清是哪个工具失败。</p>
 <p>例子的结果：1 轮、1 次调用（quote，成功）、1 条证据 e1。</p>
 
