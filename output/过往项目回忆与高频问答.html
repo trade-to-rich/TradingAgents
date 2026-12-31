@@ -1620,6 +1620,41 @@ else calls.get(event.call).status = event.type === "tool.failed" ? "failed" : "o
 {          kind:"evidence",       turn:"t1", run:"t1.main", call:"call_00_3Yil…", id:"e1" }
 { seq:102, type:"tool.completed", turn:"t1", run:"t1.main", call:"call_00_3Yil…", evidence:"e1" }</code></pre>
 <p>读的时候用 <code>Map</code>：遇到请求，以 <code>call</code> 为 key 存进去；遇到结果，用同一个 key 取出来改状态。中间隔了多少条、谁先返回都不影响。请求没有结果，状态就一直是 <code>open</code>，会记为数据不完整。</p>
+<p><b>怎么一层层串成树？</b>（<code>buildTrace</code>）最后得到「轮次 → Agent → 步骤 → 工具调用」的树。关键是每一层都要找到自己的<b>上级</b>，四层的找法不同：</p>
+<table>
+<tr><th style="width:150px">谁挂到谁</th><th>靠什么找上级</th></tr>
+<tr><td>主 Agent → 轮次</td><td><code>turn</code> 相同；主 Agent 没有 <code>parent</code>，直接挂在轮次下</td></tr>
+<tr><td>步骤 → Agent</td><td>模型每输出完一次，就有一条 <code>model.step.completed</code>；按 <code>run</code> 分开数，依次是 step 0、1、2</td></tr>
+<tr><td>工具调用 → 步骤</td><td><b>靠先后顺序</b>：日志没写步骤号，同一个 <code>run</code> 里，跟在哪次步骤完成之后，就算哪一步发起的</td></tr>
+<tr><td>子 Agent → 步骤</td><td>子 Agent 启动时记了 <code>call</code>，等于派它的那次 <code>run_agent</code> 调用的编号；找到那次调用在哪一步，就挂到哪一步</td></tr>
+</table>
+<p>真实日志里主 Agent 派宏观子 Agent 的几条（简化）：</p>
+<pre><code>{ seq:1523, run:"t1.main",    type:"model.step.completed" }                        // 主 Agent 的 step 2
+{ seq:1527, run:"t1.main",    type:"tool.called",   call:"call_02", name:"run_agent" }  // 跟在后面，属于 step 2
+{ seq:1530, run:"t1.macro.1", type:"agent.started", call:"call_02", parent:"t1.main" }  // call 相同，挂到 step 2 下</code></pre>
+<p>串出来的树：</p>
+<pre><code>t1  qqq当前的走势如何，跌到位了吗
+└─ t1.main
+   ├─ step 0：quote、price_history、recall_memory
+   ├─ step 1：use_skill、calc（失败）、indicators
+   └─ step 2：calc（失败）、news、run_agent × 3
+      ├─ t1.macro.1 → 自己的 step 0、1、2……
+      ├─ t1.quant.2
+      └─ t1.risk.3</code></pre>
+<p>代码就是循环加 <code>Map</code>，把下级放进上级的列表里：</p>
+<pre><code>const current = new Map();                       // 每个 Agent 现在走到哪一步
+for (const { run, event } of events) {           // 已按 seq 排好序
+  if (event.type === "model.step.completed") {
+    const step = 新建步骤节点;
+    runs.get(run).children.push(step);           // 步骤挂到 Agent
+    current.set(run, step);                      // 记住当前步骤
+  }
+  if (event.type === "tool.called")
+    current.get(run).calls.push(calls.get(event.call));   // 调用挂到当前步骤
+}
+// 子 Agent：用 call 找到派它的那次调用所在的步骤，挂过去
+ownerOf.get(started.call).children.push(runs.get(子 Agent 的 run));</code></pre>
+<p><b>为什么并行也不乱：</b>三个子 Agent 同时跑，日志交错在一起，但每条都带 <code>run</code>，「当前步骤」也按 <code>run</code> 分开记，互不影响。</p>
 <p><b>不归类会怎样：</b>不知道哪段是答案，红线没处查；不知道 e1 是哪份数据，数值没处比；请求和结果对不上，说不清是哪个工具失败。</p>
 <p>例子的结果：1 轮、1 次调用（quote，成功）、1 条证据 e1。</p>
 
@@ -1720,6 +1755,7 @@ same.set(key, (same.get(key) ?? 0) + 1);                                 // 数�
 <tr><th style="width:220px">问题</th><th>回答</th></tr>
 <tr><td>哪些用正则，哪些用大模型？</td><td>都没用大模型。日志有固定字段，按字段取；答案是大白话，用正则取关键词、数字和引用编号；数值比对用二分查找；链路指标用计数</td></tr>
 <tr><td>日志归类的作用是什么？</td><td>做两件事：先按类型分清是问题、答案、工具调用还是证据，再按编号把同一轮、同一次调用的记录对上。后面的检查都建立在这个基础上</td></tr>
+<tr><td>调用树怎么串起来的？</td><td>核心是每一层找到自己的上级：Agent 靠轮次号和父级编号，步骤靠模型输出完成事件划分，工具调用靠先后顺序归到当前步骤，子 Agent 靠派它的那次调用编号挂回去。一次循环加几个 Map 就能完成</td></tr>
 <tr><td>为什么不用大模型判？</td><td>编号在不在、数对不对、失败几次，程序判更稳、不花钱、可复现。需要理解语义的才该用模型，那是下一步</td></tr>
 <tr><td>数对上了就没有幻觉吗？</td><td>不能这么说。把 A 的价格写到 B 头上、日期写错，数碰巧存在就查不出来</td></tr>
 <tr><td>5%、20% 怎么定的？</td><td>起步经验值，没用标注数据校准。一开始有一个数对不上就提醒，几乎每轮都响，等于没响，才加了 5% 的门槛</td></tr>
