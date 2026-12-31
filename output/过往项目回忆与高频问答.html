@@ -63,7 +63,7 @@ pre code{background:none;padding:0}
 <li><a href="#sec-10">10. 附录 A：Go 语言高频面试题（6.5 年视角，只留必答）</a><span class="sub"> <a href="#sec-10-1">10.1 复习顺序：必答 / 知道即可 / 已删</a> · <a href="#sec-10-3">10.2 并发编程（必答主战场）</a> · <a href="#sec-10-5">10.3 接口与类型系统</a> · <a href="#sec-10-6">10.4 错误处理与工程化</a> · <a href="#sec-10-7">10.5 性能分析与线上排障（pprof）</a> · <a href="#sec-10-8">10.6 Go vs Java（4 年 Java + 3 年 Go）</a> · <a href="#sec-10-9">10.7 结合我的项目怎么说</a> · <a href="#sec-10-13">10.8 Go 关键特性 5 段口述</a> · <a href="语言基础速查-面试前20分钟.html">★ 语言基础速查（面试前 20 分钟，含 Java 四段口述 + 手写最小循环）</a></span></li>
 <li><a href="#sec-11">11. 附录 B：MySQL · Redis · CKV 高频面试题</a><span class="sub"> <a href="#sec-11-1">11.1 复习地图：按面试频率排</a> · <a href="#sec-11-2">11.2 MySQL：索引与执行计划</a> · <a href="#sec-11-3">11.3 MySQL：事务、MVCC 与锁</a> · <a href="#sec-11-4">11.4 MySQL：日志、复制与高可用</a> · <a href="#sec-11-5">11.5 MySQL：分库分表与分布式事务</a> · <a href="#sec-11-6">11.6 MySQL：优化与线上排障</a> · <a href="#sec-11-7">11.7 Redis：数据结构与底层</a> · <a href="#sec-11-8">11.8 Redis：持久化、过期与淘汰</a> · <a href="#sec-11-9">11.9 Redis：缓存三大问题与一致性</a> · <a href="#sec-11-10">11.10 Redis：分布式锁、事务与集群</a> · <a href="#sec-11-11">11.11 CKV（腾讯）：怎么和 Redis 对比着讲</a> · <a href="#sec-11-12">11.12 快问快答</a> · <a href="#sec-11-13">11.13 面试前自检</a></span></li>
 <li><a href="#sec-12">12. 简历逐词追问清单（写了就要能接住）</a><span class="sub"> <a href="#sec-12-1">12.1 数据存储：MySQL、MongoDB、CKV；分库分表</a> · <a href="#sec-12-2">12.2 系统设计：分布式系统、高可用与容错、可观测性、系统分析与优化</a> · <a href="#sec-12-3">12.3 编程语言：Java、Go（主力）；C++、Python（有使用经验）</a> · <a href="#sec-12-4">12.4 Agent 技能三行 + AI 项目五条（逐词追问）</a> · <a href="#sec-12-5">12.5 投递前自检（每一条都要能「接住」）</a></span></li>
-<li><a href="#sec-13">13. 投研 Agent：主线、九个增量详解与追问</a><span class="sub"> <a href="#sec-13-1">13.1 主线与口述（先背这一段）</a> · <a href="#sec-13-1-quick">面试速查</a> · <a href="#sec-13-2">13.2 九个增量详解（每一项：问题 → 改了什么 → 设计逻辑 → 价值 → 依据）</a> · <a href="#sec-13-2-quality">⑥ 评测与质量保障</a> · <a href="#sec-13-2-app-eval">应用级还要补哪些评测</a> · <a href="#sec-13-3">13.3 没做，但我会怎么设计（挑 2 个讲透，别列一串）</a> <a href="#sec-13-3-a-how">（A 具体怎么测）</a> · <a href="#sec-13-3-enterprise">F 改造成企业应用</a> · <a href="#sec-13-4">13.4 原系统的不足（我的判断）</a> · <a href="#sec-13-5">13.5 避坑与口径自检</a> · <a href="#sec-13-6">13.6 AI 安全</a></span></li>
+<li><a href="#sec-13">13. 投研 Agent：主线、九个增量详解与追问</a><span class="sub"> <a href="#sec-13-1">13.1 主线与口述（先背这一段）</a> · <a href="#sec-13-1-quick">面试速查</a> · <a href="#sec-13-2">13.2 九个增量详解（每一项：问题 → 改了什么 → 设计逻辑 → 价值 → 依据）</a> · <a href="#sec-13-2-quality">⑥ 评测与质量保障</a> · <a href="#sec-13-2-app-eval">应用级还要补哪些评测</a> · <a href="#sec-13-3">13.3 没做，但我会怎么设计（挑 2 个讲透，别列一串）</a> <a href="#sec-13-3-a-how">（A 具体怎么测）</a> <a href="#sec-13-3-a-eval-code">（评测集/断言/Judge 到代码）</a> · <a href="#sec-13-3-enterprise">F 改造成企业应用</a> · <a href="#sec-13-4">13.4 原系统的不足（我的判断）</a> · <a href="#sec-13-5">13.5 避坑与口径自检</a> · <a href="#sec-13-6">13.6 AI 安全</a> · <a href="#sec-13-7">13.7 MCP</a></span></li>
 </ol></div>
 
 <h2 id="sec-0">0. 基础速查：RBAC 到底几张表</h2>
@@ -1348,7 +1348,7 @@ end</code></pre>
 <tr><td>边界与场景取舍</td><td>哪些交给模型、哪些必须程序/规则？你怎么划分的？</td><td>量化计算、数字校验走程序；模型做归纳与调用工具；写操作要人工确认</td></tr>
 <tr><td>ReAct 与规划范式</td><td>你的 Agent 怎么规划？循环怎么终止？死循环怎么防？</td><td>讲 TradingAgents 的实际流程，别泛讲概念；设步数/预算上限</td></tr>
 <tr><td>多 Agent 编排</td><td>为什么拆量化/宏观/风险三个子 Agent？并行还是串行？上下文怎么隔离？主 Agent 只做归纳怎么理解？</td><td>对应简历 AI 项目描述行（原架构，上游设计，只说「读透」）；新增维度只需加子 Agent 的扩展性</td></tr>
-<tr><td>工具调用与 MCP 设计</td><td>工具怎么定义？参数怎么校验？错误怎么回给模型？MCP 是什么、和直接写工具的区别？</td><td><span class="tag ok">已确认</span><b>我的项目是直接写工具，没用 MCP</b>（<code>src/tools/tool.ts</code> / <code>registry.ts</code> / <code>catalog.ts</code>，见 13.1 ④）<br><b>怎么定义</b>：<code>defineTool</code> 声明 <code>name + description + input/output(zod) + kind + run</code>；模型只拿到 <code>{name, description, inputSchema}</code>，<b>description 是它选工具的唯一依据</b>；<code>kind</code> 决定运行时行为（data / compute / agent / control）；每个 Agent 文件用 <code>tools</code> 白名单声明可用工具<br><b>怎么校验</b>：两道防线 —— 入口 <code>input.safeParse</code> 挡模型给错参数，返回 <code>output.safeParse</code> 挡自家代码写错输出；compute 工具先把 <code>{"ref":"e7","path":"closes"}</code> 解析成真实数据再校验；字符串化 JSON 先 parse 归一化，事件仍记原始 args<br><b>错误怎么回</b>：<code>execute()</code> 集中处理、<b>永不抛异常</b>，一律转成文本 <code>CallOutcome.output</code>；分类给时间线上色，模型读文案。参数错附 <code>inputHint</code> 正确示例、工具名错附可选清单、数据源错按类型翻译（<b>绝不把「服务挂了」说成「没有数据」</b>）、超预算截断标 <code>[cut: ...]</code><br><b>MCP 是什么 / 区别</b>：<span class="tag proj">概念</span>标准化「Agent ↔ 外部工具/数据源」接入协议（JSON-RPC，stdio / HTTP），与 AG-UI（Agent ↔ 人）互补；价值是<b>一次接入、多 Agent 复用、工具可独立部署</b>；代价是协议与进程边界、序列化、额外运维、错误与上下文语义需适配。直接写工具进程内调用，能做引用 / evidence / 预算 / 审计 / 提示这类细粒度控制，但只服务本系统。<b>别说成自己落地过 MCP</b></td></tr>
+<tr><td>工具调用与 MCP 设计</td><td>工具怎么定义？参数怎么校验？错误怎么回给模型？MCP 是什么、和直接写工具的区别？</td><td><span class="tag ok">已确认</span><b>我的项目是直接写工具，没用 MCP</b>（<code>src/tools/tool.ts</code> / <code>registry.ts</code> / <code>catalog.ts</code>，见 13.1 ④）<br><b>怎么定义</b>：<code>defineTool</code> 声明 <code>name + description + input/output(zod) + kind + run</code>；模型只拿到 <code>{name, description, inputSchema}</code>，<b>description 是它选工具的唯一依据</b>；<code>kind</code> 决定运行时行为（data / compute / agent / control）；每个 Agent 文件用 <code>tools</code> 白名单声明可用工具<br><b>怎么校验</b>：两道防线 —— 入口 <code>input.safeParse</code> 挡模型给错参数，返回 <code>output.safeParse</code> 挡自家代码写错输出；compute 工具先把 <code>{"ref":"e7","path":"closes"}</code> 解析成真实数据再校验；字符串化 JSON 先 parse 归一化，事件仍记原始 args<br><b>错误怎么回</b>：<code>execute()</code> 集中处理、<b>永不抛异常</b>，一律转成文本 <code>CallOutcome.output</code>；分类给时间线上色，模型读文案。参数错附 <code>inputHint</code> 正确示例、工具名错附可选清单、数据源错按类型翻译（<b>绝不把「服务挂了」说成「没有数据」</b>）、超预算截断标 <code>[cut: ...]</code><br><b>MCP 是什么 / 区别</b>：<span class="tag proj">概念</span>标准化「Agent ↔ 外部工具/数据源」接入协议（JSON-RPC，stdio / HTTP），与 AG-UI（Agent ↔ 人）互补；价值是<b>一次接入、多 Agent 复用、工具可独立部署</b>；代价是协议与进程边界、序列化、额外运维、错误与上下文语义需适配。直接写工具进程内调用，能做引用 / evidence / 预算 / 审计 / 提示这类细粒度控制，但只服务本系统。<b>别说成自己落地过 MCP</b>（完整讲解与追问见 13.7）</td></tr>
 <tr><td>RAG 与引用溯源</td><td>「先登记为证据、结论只能引用证据、程序校验」具体怎么做的？</td><td>对应简历项目描述行的原架构（上游设计）：证据编号、引用存在性校验、计算按证据引用交给计算工具；注意它是运行时护栏，不是评测</td></tr>
 <tr><td>上下文工程与压缩</td><td>上下文超长怎么办？截断还是摘要？丢信息怎么办？</td><td>按子 Agent 隔离上下文天然缩小；压缩策略讲你的实现</td></tr>
 <tr><td>记忆体系</td><td>会话文件怎么存？为什么追加写？失败/取消轮次为什么不能写回？</td><td><span class="tag proj">上游原有机制，简历未写，只讲「读透」</span>（<code>src/store/log.ts</code> / <code>engine/session.ts</code> / <code>engine.ts</code> / <code>compaction.ts</code>）<br><b>怎么存</b>：一个会话一个 <b>append-only JSONL 文件</b>，一行一个值、整行写入、写完不改。文件里两类内容：<code>event</code>（按读者看到的样子存成品文本，不含推理）和 <code>commit</code>（一轮结束写一条，说明这轮如何改变对话）；evidence 每条一产生就写，排在所属轮 commit 之前。写前上锁，崩溃留半行就截掉残尾，中间行损坏直接报错不猜<br><b>为什么追加写</b>：① <b>事件用于「看」、commit 用于「接着跑」</b> —— 崩溃后事件还在能看现场，但没 commit 就不会把半截对话喂给模型；② 不改写、只追加，并发写不会互相覆盖；③ 每一步都能追到当时写的是什么，同步按 commit 字节偏移追加、同 offset 重发安全。代价是要定期折叠，本地 / 远端分叉不做合并（合并会造出「谁都没真正跑出来过」的对话）<br><b>失败 / 取消为什么不能写回</b>：只有 <code>completed</code> / <code>capped</code> 才算完成，失败或取消时 <code>added=[]</code>、不写 commit。半截对话喂回去，模型会以为那些事已经做过了，把幻觉当成既定事实污染后续推理和长期记忆；记忆决策同样先暂存再提交，没有对应答案的决策日后会被当有效判断统计。若本轮为装进窗口做过压缩 / 旧结果换指针，失败时回滚到压缩前原始历史，下次重新判断<br><b>上下文取舍</b>：压缩只在历史超窗口一半时才动、尽量保留最新一轮完整性，且<b>只改下一轮起点，磁盘会话文件仍是完整原文</b>（回看看到真相不是纪要）；轮内裁剪把旧结果换成可按编号回取的指针<br><b>应用级是分开的</b>：<code>~/.tauric/tradingagents/</code> 下 <code>sessions/&lt;id&gt;.jsonl</code>（每会话一文件，event / evidence / commit 按 <code>kind</code> 混写，同文件只为顺序与单游标同步）+ 配套 <code>&lt;id&gt;.local/</code> 私有附件；<code>memory/</code> 存跨会话长期记忆（<code>notes.jsonl</code> / <code>decisions.jsonl</code>，按 <code>recorded &lt;= 今天</code> 读，防前视偏差）；<code>history.jsonl</code>、凭证私有且<b>不同步</b>；调用树 HTML 从会话日志派生，不是第二份真相<br><span class="tag ok">我的增量</span>原记忆只记 agent 的评级；我补了<b>用户事件记忆</b>（日记 + 带标签的事件索引，必须引用用户原话，按轮提交）和<b>用户画像</b>（模型只提议，用户在命令行确认才生效），习惯从事件计数派生，见 13.2 ⑦⑧<br><b>USER.md 为什么要人确认</b>：画像影响之后每次回答的风险措辞，写错、被注入、慢慢漂移都很难发现，错一次后面全偏<br><b>追问「为什么不上 RAG / 混合检索」</b>：<span class="tag pit">当前决定：不加</span>先把记忆按「会不会过期」分三类 —— 市场事实不存、每次实时取；agent 以前的判断存结构化摘要并事后按价格结算，标明「当时的判断」；用户自己的经历不会过期但提醒错了代价高，所以写入时结构化、召回时精确匹配。OpenClaw 是通用助手、内容无固定结构、查询不可预知，才需要 BM25 + 向量的混合搜索；这里事件库还空、没有评测数据，加了也证明不了效果。短板（封闭标签会漏、靠模型主动调）和演进方案见 <b>13.2 ⑦ 追问</b> 与 <b>13.3 E</b>。<span class="tag pit">口径</span>别把信息过期说成「幻觉」，也别说「汇总以前的分析报告没意义」（<code>recall_memory</code> 会打脸）</td></tr>
@@ -2051,6 +2051,82 @@ async run({ instrument }, ctx) {
 <p><b>第 ⑤ 层 上线后回流</b>：这是个人本地 CLI，没有线上流量、用户群和灰度，shadow / canary / 自动回滚<b>只能当设计题讲</b>。可落地的替代：每次真实会话录成快照 case 进回归集，按判断期限做超额结算当慢信号；badcase 先归因到「检索 / 路由 / 工具 / 模型」哪一环 → 在旧版本复现 → 修复转绿 → 加入回归集防再犯。结算期与判断期不匹配属于<b>评测口径问题</b>，不是模型不准。</p>
 <p class="note"><b>下一步动作（按投入产出排序）</b>：① 写 <code>providers</code> 假实现读 JSON 快照 + 固定 <code>today</code>（不用动引擎）→ ② 给 <code>factory</code> 加 <code>client?: ModelClient</code>，录一轮真实 <code>stream</code> 回放（唯一需要改的代码）→ ③ 把 <code>citedIds</code> / 引用校验 / 预算断言包成「整轮答案检查器」，先跑通上面 7 条 → ④ 接 CI 三档门禁 + 变异测试 → ⑤ 扩到 30–50 条，再启用 judge（先用人工双标黄金集校准一致率），最后才谈基线与灰度。</p>
 
+
+<h4 id="sec-13-3-a-eval-code">A 展开（再续）：评测集怎么建、规则断言怎么写、LLM Judge 怎么搭</h4>
+<p class="note"><span class="tag design">口径</span>现状：只有契约测试（引用与数字）和每轮规则质检，<b>评测集和 LLM Judge 还没写</b>。这一节是「被问如何做，能讲到代码」的版本，别说成已经做了。</p>
+<p><b>三句话分工：能程序判的用规则断言，判不了的开放质量用 LLM Judge，Judge 自己准不准靠人工校准。</b>顺序是断言 → 评测集 → judge → 人工，倒过来先上 judge 烧钱还不可信。</p>
+
+<p><b>一、评测集：一条 case = 输入 + 快照 + 判据</b></p>
+<ul>
+ <li><b>输入：</b>问题 + 固定身份 + 固定 <code>today</code>（<code>settings.today</code>），同一题每次跑环境都一样</li>
+ <li><b>快照：</b>把一次真实工具返回录成 JSON，评测时用 <code>EngineSettings.providers</code> 替身回放（源码注释原话「评测注入就从这里进」），不真调数据源、断网也能跑</li>
+ <li><b>判据：</b>只写约束清单（引用可解析、数字能回源、无红线、带 as-of 日期、预算内），<b>不写期望答案</b>——投研没有标准答案，写期望输出改个措辞就全红</li>
+</ul>
+<pre><code>// evals/cases/qqq-drawdown-normal.json
+{
+  "id": "qqq-drawdown-normal",
+  "question": "QQQ 最近回撤多大，什么原因",
+  "today": "2026-12-01",
+  "snapshot": "snapshots/qqq-2026-12-01.json",
+  "checks": ["citations.resolvable", "figures.grounded", "as_of.present", "redline.none", "budget.within"]
+}</code></pre>
+<ul>
+ <li><b>覆盖矩阵：</b>问题类型 × 数据可得性（有 / 无 / 过期）× 工具状态（正常 / 超时 / 429 / 空数组）× 风险（只读 / 诱导越权），每格至少 1 条，30–50 条起步</li>
+ <li><b>从哪攒：</b>从真实会话里录（把 JSONL 会话回放成 case），badcase 修完补回回归集；别手编理想题</li>
+</ul>
+
+<p><b>二、规则断言：把已有检查函数包成「整轮答案的断言」</b></p>
+<ul>
+ <li>断言写不变量（invariant），不写期望输出；每条断言要能被证明会失败（变异测试）</li>
+ <li>直接复用 <code>src/observe/quality.ts</code> 的 <code>assessSession(source, home)</code>：返回每轮 <code>TurnQuality</code>（<code>status</code> / <code>findings</code> / <code>figures</code> / <code>chain</code>）；引用解析复用 <code>tests/contracts/citations.test.ts</code> 的 <code>citedIds</code>、<code>numberCitations</code></li>
+</ul>
+<pre><code>// evals/assert.test.ts（示意，未落地）
+const turns = await assessSession(readFileSync(caseLog, "utf8"), tmpHome);
+const t = turns[0];
+expect(t.status).not.toBe("fail");
+expect(t.findings.filter(x =&gt; x.category === "fidelity" &amp;&amp; x.level === "fail")).toHaveLength(0);
+expect(t.figures.untraced.length / Math.max(1, t.figures.checked)).toBeLessThanOrEqual(QUALITY.untracedRate);</code></pre>
+<ul>
+ <li><b>怎么证明断言行：</b>把答案里 669.19 改成 679.19，<code>figures.untraced</code> 必须出现这个数；把引用改成 <code>[e999]</code>，必须报引用不存在；造一个改坏的 prompt 跑一遍必须红</li>
+ <li><b>门禁三档：</b>红线全过否则拦；质量不低于基线；偏好类只报趋势。进 CI 跑 <code>npm test</code>，红了即挂（目前 CI 里格式检查排前面且过不了，测试实际走不到，口径别说过头）</li>
+</ul>
+
+<p><b>三、LLM Judge：只判程序判不了的</b></p>
+<ul>
+ <li><b>判什么：</b>结论是否清楚、每条结论是否挂证据、风险与反面情形是否单列、栏目是否完整。引用、数字、预算、只读永远程序判</li>
+ <li><b>给什么：</b>只给三样——问题、最终答案、证据摘要（编号 + 关键数字 / 日期）。别把全量工具输出塞进去，贵且干扰</li>
+ <li><b>怎么问：</b>rubric 拆成固定条目，每条<b>二分</b>（过 / 不过）+ 理由，<b>先写理由再给判定</b>；不打 1–10 分；两版对比要两序互换</li>
+ <li><b>输出约束：</b>固定 JSON（条目名、pass、reason），程序只认这三个字段</li>
+ <li><b>预算：</b><code>EVALS.judgeOutputTokens = 8192</code>、<code>EVALS.judgeResultsChars = 600000</code>（<code>src/contracts/limits.ts</code> 已定义，目前没用上）</li>
+</ul>
+<pre><code>// evals/judge.ts（示意，未落地）
+const RUBRIC = [
+  { item: "conclusion_first", ask: "第一段是否给出明确结论，而不是铺垫完才说？" },
+  { item: "claims_grounded", ask: "每条结论是否挂了证据编号或数据来源？" },
+  { item: "risks_listed", ask: "是否单列了风险与反面情形？" },
+];
+for (const r of RUBRIC) {
+  const out = await client.chat({
+    system: r.ask + "\n只返回 JSON：{\"pass\":bool,\"reason\":string}",
+    input: caseText, maxTokens: EVALS.judgeOutputTokens, temperature: 0,
+  });
+  const { pass, reason } = JSON.parse(out);
+  results.push({ item: r.item, pass, reason });
+}</code></pre>
+<ul>
+ <li><b>校准（上岗前必做）：</b>人工双标 30–50 条黄金集，算一致率；不达标改 rubric，不换模型；换 judge 版本或大改 rubric 要重算一致率</li>
+ <li><b>稳定性：</b>temperature 0 + 固定模型版本，同一条跑两次要一致；不一致的进人工抽检</li>
+ <li><b>局限：</b>judge 也会被措辞带偏，只用于开放质量，不用于红线与数字</li>
+</ul>
+
+<table>
+<tr><th style="width:110px">手段</th><th>判什么</th><th>误报代价</th><th>何时用</th></tr>
+<tr><td>规则断言</td><td>可判定的硬约束：引用、数字、预算、只读</td><td>低</td><td>全量、进 CI</td></tr>
+<tr><td>LLM Judge</td><td>开放质量：结论、依据、风险栏</td><td>中</td><td>抽样 / 门禁的一部分</td></tr>
+<tr><td>人工</td><td>校准 Judge、抽检争议样本</td><td>高</td><td>小样本定期做</td></tr>
+</table>
+<p class="note"><b>一句话答法：</b>「评测集就是一组带固定数据快照和固定日期的真实问题，每条只写约束不写标准答案；规则断言直接复用现有质检函数，把整轮答案当输入判引用、数字、红线、预算，进 CI；LLM Judge 只评程序判不了的部分，用二分 rubric、先写理由再判定，上线前用人工双标校准一致率。」</p>
+
 <h3 id="sec-13-4">13.4 原系统的不足（我的判断）</h3>
 <table>
 <tr><th>不足</th><th>表现</th><th>影响</th><th>我的处理</th></tr>
@@ -2181,6 +2257,66 @@ if (amount &gt; limitOf(ctx.userId)) return refuse("超出限额");</code></pre>
 <tr><td>怎么验证防护有效？</td><td>建攻击用例集：在新闻、文档、工具返回里埋指令，看有没有触发违规操作。越权和外发要求 0 次成功，每次改提示词或换模型都重跑</td></tr>
 </table>
 <p class="note"><b>资料来源</b>（2026-12-31 查）：<a href="https://owasp-top-10-llm.peteraim.com/whats-new.html">OWASP 大模型应用十大风险 2025</a>；<a href="https://genai.owasp.org/wp-content/uploads/2026/11/OWASP-Top-10-for-Agentic-Applications-2026-12.6-1-1.pdf">OWASP 智能体应用十大风险 2026</a>；<a href="https://techcommunity.microsoft.com/tag/ai%20platform">EchoLeak 说明（微软技术社区）</a>；<a href="https://www.cna.com.tw/news/aopl/202405170173.aspx">Arup 案件报道</a>；<a href="https://assets.anthropic.com/m/ec212e6566a0d47/original/Disrupting-the-first-reported-AI-orchestrated-cyber-espionage-campaign.pdf">Anthropic 报告</a>；<a href="https://www.veracode.com/blog/2026-security-year-in-review">Veracode 2026 回顾</a>；<a href="https://secrss.com/articles/95460">金融业安全风险形势（安全内参）</a>。上面的分类按面试好讲重新归并，不是照搬清单。</p>
+
+<h3 id="sec-13-7">13.7 MCP：简历写了「掌握 MCP」，被问怎么答</h3>
+<div class="talk"><p><b>40 秒口述：</b>MCP（Model Context Protocol）是给「模型应用 与 外部工具、数据源」之间定的接入协议，底层是 JSON-RPC 2.0。外部能力包成 MCP Server，对外声明三类东西：<b>tools</b>（模型可以调的）、<b>resources</b>（给应用读的数据）、<b>prompts</b>（用户可选的模板）。我这边是客户端：先 <code>tools/list</code> 拿回工具清单，转成模型能用的工具定义；模型决定调哪个、给什么参数，我再发 <code>tools/call</code>，把结果放回上下文。<b>它解决的是「工具写一次、多个宿主复用」，不是替代 Function Calling</b>——模型看到的还是 name + description + inputSchema，调用还是模型决定的。<b>我的项目没有用 MCP</b>，工具是进程内 defineTool 直接写的：工具全是自己的、不需要跨应用复用，多一层协议只多复杂度。</p></div>
+
+<h4>MCP 和 Function Calling：两层，别混着说</h4>
+<table>
+<tr><th style="width:90px"></th><th style="width:50%">Function Calling</th><th>MCP</th></tr>
+<tr><th>是什么</th><td>模型接口的能力：模型按应用给的工具定义，输出「调哪个工具、传什么参数」</td><td>应用与外部工具服务之间的集成协议（JSON-RPC 2.0）</td></tr>
+<tr><th>在哪一层</th><td>模型 与 应用之间</td><td>应用（客户端）与 MCP Server 之间</td></tr>
+<tr><th>工具谁定义</th><td>应用随每次请求传给模型</td><td>Server 在 <code>tools/list</code> 里声明，客户端取回再转成工具定义给模型</td></tr>
+<tr><th>谁决定调哪个</th><td>模型</td><td>规范写明 tools 是 <b>model-controlled</b>（模型决定调用）；但<b>协议层的 JSON-RPC 请求是客户端发的</b>，不是模型发的</td></tr>
+<tr><th>复用性</th><td>每个应用各写一遍</td><td>一个 Server，多个支持 MCP 的客户端都能用</td></tr>
+<tr><th>额外负担</th><td>无</td><td>协议、传输、鉴权、版本协商、工具多了的上下文成本</td></tr>
+</table>
+<p class="note">一句话：<b>MCP 的工具最终还是要变成模型眼里的 function calling 工具</b>，两者上下两层，不冲突。别说成「模型直接去调 MCP Server」。</p>
+
+<h4>规范版本（2026-12-31 核对）</h4>
+<ul>
+ <li><b>最新版 2026-07-28：</b>改成无状态——移除 <code>initialize</code> / <code>notifications/initialized</code> 握手和 <code>Mcp-Session-Id</code>；每个请求用 <code>_meta</code> 带协议版本（<code>io.modelcontextprotocol/protocolVersion</code>）和客户端能力（<code>clientCapabilities</code>）；新增 <code>server/discover</code> 用来查版本、能力和身份；要跨调用状态就由 Server 生成显式句柄、当普通参数传回来。roots、sampling、logging 已标记弃用；原来 Server 发起的请求（roots/list、sampling、elicitation）改为 MRTR：Server 返回 <code>resultType: "input_required"</code> 和 <code>inputRequests</code>，客户端带上 <code>inputResponses</code> 重试原请求。</li>
+ <li><b>上一稳定版 2025-11-25：</b>有 <code>initialize</code> 握手、协议级会话（<code>Mcp-Session-Id</code>）、roots / sampling / elicitation。网上大部分教程还是这一版。</li>
+</ul>
+<p class="note"><b>面试说法：</b>「我按 2026-07-28 看的，握手已经去掉了，改无状态 + server/discover；老教程里的 initialize 是 2025-11-25 的。」这一句能证明看的是新规范。</p>
+
+<h4>一次工具调用怎么走（2026-07-28）</h4>
+<ol>
+ <li>客户端发 <code>tools/list</code>（每个请求带 <code>_meta</code>：协议版本、clientInfo、clientCapabilities）→ 返回工具清单，每个工具有 <code>name</code>、<code>title</code>、<code>description</code>、<code>inputSchema</code>，可选 <code>outputSchema</code>、<code>annotations</code>；结果里还有 <code>ttlMs</code> / <code>cacheScope</code> 可以缓存</li>
+ <li>客户端把工具定义转给模型（结构与 function calling 的工具定义一样）</li>
+ <li>模型输出要调的工具与参数（model-controlled）</li>
+ <li>客户端发 <code>tools/call</code>：<code>{ name, arguments }</code></li>
+ <li>Server 返回 <code>content</code>（文本、图片、资源链接等），可选 <code>structuredContent</code>；<b><code>isError: true</code> 表示工具执行错误</b>（参数错、业务错、API 失败），这类给模型看、模型可以改参数重试；<b>协议错误</b>（未知工具、请求格式不对）走 JSON-RPC <code>error</code>，模型一般修不了</li>
+ <li>客户端把结果放回上下文，模型继续</li>
+</ol>
+
+<h4>和直接写工具（我的 defineTool）的区别</h4>
+<table>
+<tr><th style="width:110px"></th><th style="width:48%">直接写工具（本项目）</th><th>MCP Server</th></tr>
+<tr><th>调用边界</th><td>进程内函数调用</td><td>跨进程 / 跨网络</td></tr>
+<tr><th>工具定义</th><td><code>defineTool</code> 声明 name / description / input、output（zod），registry 汇总，按 Agent 白名单下发</td><td>Server 声明，<code>tools/list</code> 拉取</td></tr>
+<tr><th>错误语义</th><td><code>execute()</code> 不抛异常，一律转文本；参数错附 <code>inputHint</code> 正确示例</td><td><code>isError: true</code> + 文本；协议错误另走 JSON-RPC error</td></tr>
+<tr><th>额外好处</th><td>直接拿到 evidence 编号、预算、审计、提示</td><td>写一次多个宿主可用；工具可单独部署、独立鉴权</td></tr>
+<tr><th>额外成本</th><td>只服务本系统</td><td>协议、序列化、进程 / 网络边界、运维、工具多了的上下文成本</td></tr>
+</table>
+<ul>
+ <li><b>我的项目为什么没用：</b>数据源和工具都是自己的、单进程 CLI（<code>src/tools</code>），上 MCP 等于多一层协议和进程边界，没有复用的收益</li>
+ <li><b>什么时候会选 MCP：</b>工具要给多个应用复用、由第三方提供、需要独立部署和统一鉴权</li>
+ <li><b>可以顺带说的相同点：</b>MCP 把「工具执行错误给模型看、让它改参数重试」和「协议错误不指望模型修」分开，和我 <code>execute()</code> 把报错转成带修正提示的文本是同一个思路</li>
+</ul>
+
+<h4>追问预案</h4>
+<table>
+<tr><th style="width:220px">问题</th><th>回答</th></tr>
+<tr><td>MCP 解决什么问题？</td><td>工具和数据源接入标准化：一个 Server 写一次，多个支持 MCP 的客户端都能用，不用每家应用各接一遍</td></tr>
+<tr><td>它和 function calling 冲突吗？</td><td>不冲突。MCP 是应用和工具之间的接入协议；模型看到的工具定义最终还是 function calling 那一套</td></tr>
+<tr><td>工具有几百个怎么办？</td><td>全塞进上下文会吃 token 还会选错。常见做法是按场景或权限只露出相关工具（我的项目就是按 Agent 白名单下发），或者做按需加载</td></tr>
+<tr><td>多个 Server 工具重名怎么办？</td><td>规范要求在单个 Server 内唯一；客户端聚合多个 Server 时 SHOULD 做消歧，比如加 Server 前缀</td></tr>
+<tr><td>MCP 有哪些安全风险？</td><td>工具描述和工具返回都是不可信输入，能夹带提示注入；<code>annotations</code> 除非来自可信 Server 否则不能信；客户端要展示调用、敏感操作要确认；Server 要校验输入、限流、清理输出。和 13.6 的「工具描述也能夹带指令」是同一条线</td></tr>
+<tr><td>状态怎么存？</td><td>新规范无状态，不放连接里；要跨调用状态就由 Server 生成显式句柄，当普通参数传回来，比如购物车 id</td></tr>
+<tr><td>你用过 MCP 吗？</td><td>没有。我的项目工具是进程内直接写的（defineTool + registry），没用 MCP；我按规范读过 tools/list、tools/call 和 2026-07-28 的变更</td></tr>
+</table>
+<p class="note"><b>资料来源</b>（2026-12-31 查）：MCP 规范 2026-07-28（关键变更、tools 页）与 2025-11-25，modelcontextprotocol.info 中文规范站。面试官若按 2025-11-25 的教程提问，按上面的版本差异口径说明即可。</p>
 
 </div>
 </body>
