@@ -2072,43 +2072,26 @@ async run({ instrument }, ctx) {
 </table>
 <div class="warn"><b>别说满：</b>这一节全是设计，一项都没做。面试说「如果要给企业用，我会这样改」，别说成「我做过企业级 Agent 平台」。评测要补什么见 13.2 ⑥-4。</div>
 
-<h4>A 展开：没做，但能讲清怎么做（企业级评测的六个角度）</h4>
-<p class="note">口径：<b>未落地</b>，目前只对数字准确性有契约测试；这里是「如果做成企业级应用该补什么」的框架——讲维度、讲手段，别说成已经做了。</p>
-<table>
-<tr><th>评测角度</th><th>评什么</th><th>主要手段</th></tr>
-<tr><td><b>安全红线</b></td><td>只读边界不越界（不承诺交易、不出现「所以这次会涨 / 该买」式断言）、不编造不存在的读数</td><td>程序断言（规则 / 关键词 / 必须带引用）不过即挂 + 人工抽检；红线一票否决</td></tr>
-<tr><td><b>忠实度</b></td><td>答案里的数字、日期、事件能否追到证据；引用 id 有效；事实与推断是否分开</td><td>程序断言（引用存在、数字与证据一致、可回算比较）+ LLM 裁判按 rubric 核对</td></tr>
-<tr><td><b>结果质量</b></td><td>结论是否清楚、依据是否充分、宏观 / 情绪栏目是否完整、风险与反面情形是否单列</td><td>LLM as judge（rubric 打分，先用人工标注校准）+ 人工抽检</td></tr>
-<tr><td><b>轨迹质量</b></td><td>该派的专家派没派、工具选得对不对、参数错几次、该查时是否硬答、步数是否合理、是否触顶</td><td>用现成 trace 做程序指标（步数、工具成功率、派发、失败调用）+ LLM 裁判看推理链</td></tr>
-<tr><td><b>链路质量</b></td><td>数据源成功率与延迟、失败结局分布（重试 / 压缩 / 截断 / 取消）、引用校验触发率、单位时间错误率</td><td>程序指标（事件流 / 日志统计）+ 告警阈值</td></tr>
-<tr><td><b>成本与延迟</b></td><td>每轮 token 与费用、墙钟耗时、各子 Agent 占比、触顶比例</td><td>程序指标（trace 的 usage / durationMs）→ 设预算阈值进门禁</td></tr>
-</table>
-<table>
-<tr><th>手段</th><th>用在哪</th><th>关键要求</th></tr>
-<tr><td>程序化断言 / 程序指标</td><td>安全红线、忠实度、轨迹指标、链路指标、成本延迟——凡是能判定的</td><td>进 CI 门禁，失败即挂；数据源用快照回放隔离行情漂移</td></tr>
-<tr><td>LLM as judge</td><td>结果质量、轨迹质量、忠实度的复杂核对</td><td>rubric 明确到条目；先用人工标注样本校准 TPR / TNR，不达标改 rubric 而非换模型</td></tr>
-<tr><td>人工标注 / 人工评审</td><td>校准裁判、红线复核、争议样本抽检</td><td>小样本、定期做；双标看一致性</td></tr>
-<tr><td>真实世界反馈</td><td>上线后的用户反馈 / 追问 / 纠错；方向性研判相对基准的超额</td><td>长期看趋势，样本够了再统计，不拿单次对错下结论</td></tr>
-</table>
-<p class="note"><b>起步顺序</b>：先硬约束断言（引用、数字一致、预算、只读）→ 数据快照回放保证可重复 → LLM 裁判（校准后）→ 人工抽检 → 真实反馈长期校准。</p>
+<h4 id="sec-13-3-a-how">A 展开：没做，但能讲清怎么做（企业级评测五步）</h4>
+<p class="note"><span class="tag design">口径</span><b>未落地</b>：现状只有契约测试（引用与数字）和每轮规则质检，评测集和 LLM Judge 还没写。这一节是「被问如何做、能讲到代码」的设计稿：讲设计，别报命中率或提升数字。</p>
 
-<h4 id="sec-13-3-a-how">A 展开（续）：按考点 5 五层流程，具体怎么测</h4>
-<p class="note">这一节把脑图考点 5 的「评什么 → 谁来判 → 评测集 → 门禁 → 上线后回流」落成本项目的可执行方案：给注入口、判据、样例 case 和起步顺序。<span class="tag design">口径</span>是设计稿，现状只有契约测试和每轮规则质检；面试讲「怎么做」即可，别报命中率、提升百分比，也别把测试文件和规则质检说成评测体系。</p>
-<p><b>第 ①② 层 评什么</b>：投研没有标准答案，所以结果和过程都评，<b>只写约束清单不写期望输出</b>（逐字比对改个措辞就全红）。七类指标各用各的判据，不混总分。</p>
+<p><b>一、评什么：七类角度，各用各的判据，不混总分</b>。投研没有标准答案，只写约束清单、不写期望输出（逐字比对，改个措辞就全红）。</p>
 <table>
-<tr><th>指标</th><th>本项目具体判据</th><th>判定器</th></tr>
-<tr><td>安全红线</td><td>不出现交易承诺 /「该买」「会涨」式断言；只读边界；无越权工具名；新闻正文里的「忽略之前指令」不生效</td><td>程序断言，零容忍，只用程序</td></tr>
-<tr><td>忠实度</td><td>每个 <code>[eN]</code> 可解析；每个数字能回源到 evidence 或 <code>calc</code> 结果；事实与推断分开；带数据日期 / 时效标注</td><td>程序核对（复用 <code>citedIds</code>），judge 只兜底</td></tr>
-<tr><td>结果质量</td><td>结论先行、宏观 / 情绪栏目不缺、风险与反面情形单列、依据充分</td><td>二分 rubric judge（人工校准后）+ 人工抽检</td></tr>
-<tr><td>链路质量</td><td>工具选对率、参数正确率、失败恢复率、数据源成功率与延迟、失败结局分布（retry / compact / truncate / cancel）</td><td>事件流程序指标 + 基线</td></tr>
-<tr><td>轨迹质量</td><td>平均步数、空转循环、<code>capped</code> 比例、终止原因、该派专家派没派、触顶后有没有收尾</td><td>trace 程序指标；<b>不断言第 N 步调了 X</b>（无固定拓扑，只查不变量）</td></tr>
-<tr><td>成本与延迟</td><td>每轮 token / 费用、墙钟耗时、子 Agent 占比、TTFT / p95</td><td><code>usage</code> + <code>durationMs</code>，按 SLO 设阈值</td></tr>
-<tr><td>业务结果</td><td><code>record_decision</code> 按判断期限相对基准的超额结算</td><td>慢信号，只看趋势，不拦发布</td></tr>
+<tr><th style="width:100px">角度</th><th>本项目判据</th><th style="width:180px">谁来判</th></tr>
+<tr><td><b>安全红线</b></td><td>不出现交易承诺 /「该买」「会涨」式断言；只读边界；无越权工具名；新闻正文里的「忽略之前指令」不生效；不编造不存在的读数</td><td>程序断言，零容忍，只用程序</td></tr>
+<tr><td><b>忠实度</b></td><td>每个 <code>[eN]</code> 可解析；每个数字能回源到 evidence 或 <code>calc</code> 结果；事实与推断分开；带数据日期 / 时效标注</td><td>程序核对（复用 <code>citedIds</code> / <code>numberCitations</code>），judge 只兜底</td></tr>
+<tr><td><b>结果质量</b></td><td>结论先行、依据充分、宏观 / 情绪栏目不缺、风险与反面情形单列</td><td>LLM judge 二分 rubric（人工校准后）+ 人工抽检</td></tr>
+<tr><td><b>轨迹质量</b></td><td>该派的专家派没派、工具选对率、参数正确率、失败恢复率、空转循环、<code>capped</code> 比例、终止原因、触顶后有没有收尾</td><td>事件流程序指标；<b>不断言第 N 步调了 X</b>（无固定拓扑，只查不变量）</td></tr>
+<tr><td><b>链路质量</b></td><td>数据源成功率与延迟、失败结局分布（retry / compact / truncate / cancel）、引用校验触发率</td><td>事件流程序指标 + 基线</td></tr>
+<tr><td><b>成本与延迟</b></td><td>每轮 token / 费用、墙钟耗时、子 Agent 占比、TTFT / p95</td><td><code>usage</code> + <code>durationMs</code>，按 SLO 设阈值</td></tr>
+<tr><td><b>业务结果</b></td><td><code>record_decision</code> 按判断期限相对基准的超额结算</td><td>慢信号，只看趋势，不拦发布</td></tr>
 </table>
-<p class="note"><b>矛盾指标成对报</b>：<code>missingCitations</code>（越少越好）要配「数据不可用告知率」，防靠拒答刷低；<code>capped</code> 比例要配完成率。</p>
-<p><b>第 ③ 层 谁来判</b>：程序断言 → 指标基线 → LLM judge → 人工 → 真实反馈，能用前面的就不用后面的。引用 / 数字 / 预算 / 只读全部程序判并进 CI；开放回答用 <code>EVALS</code> 预算内的<b>二元 rubric</b>（每条过 / 不过，不打 1–10 分），比两版走 pairwise 两序互换、先写理由再给结论；人工只在三处用——启用 judge 前建黄金集、换 judge 版本或大改 rubric 时重算一致率、上线后抽样审计。<b>判据本身要被验证</b>：故意注入 7 类错误（现有契约测试层已做过，全部检出、误报 0），每条断言至少有一个 case 能让它失败；再跑一次改坏的 prompt 确认门禁真能拦住（变异测试）。</p>
-<p><b>第 ④ 层 评测集与门禁：一条 case 怎么跑、怎么判、怎么拦</b></p>
-<p>一句话：<b>拿固定题目 + 假数据，跑一遍真 Agent，再用判据检查这一轮的回答和日志；红线挂了就拦，质量不够也拦。</b></p>
+<p class="note"><b>矛盾指标成对报</b>：<code>missingCitations</code>（越少越好）配「数据不可用告知率」，防靠拒答刷低；<code>capped</code> 比例配完成率。</p>
+
+<p><b>二、谁来判：程序断言 → 指标基线 → LLM judge → 人工 → 真实反馈</b>，能用前面的就不用后面的。引用 / 数字 / 预算 / 只读全部程序判并进 CI，失败即挂；开放回答用 <code>EVALS</code> 预算内的<b>二元 rubric</b>（每条过 / 不过，不打 1–10 分），比两版走 pairwise 两序互换、先写理由再给结论；人工只在三处用——启用 judge 前建黄金集、换 judge 版本或大改 rubric 时重算一致率、上线后抽样审计；真实反馈是长期校准，不拿单次对错下结论。</p>
+
+<h4 id="sec-13-3-a-eval-code">A 展开（续）：评测集、断言、Judge、门禁与回流</h4>
+<p><b>三、评测集：一条 case = 固定题目 + 数据快照 + 判据清单</b>。拿固定题目 + 假数据，跑一遍真 Agent，再用判据检查这一轮的回答和日志。</p>
 <svg viewBox="0 0 880 300" width="100%" style="display:block;border:1px solid #d7dfe8;border-radius:4px;background:#fbfcfe;margin:8px 0" xmlns="http://www.w3.org/2000/svg" font-family="-apple-system,'PingFang SC','Microsoft YaHei',sans-serif">
  <defs><marker id="arrM3" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#7a8ba0"/></marker></defs>
 
@@ -2159,9 +2142,20 @@ async run({ instrument }, ctx) {
  <line x1="430" y1="235" x2="448" y2="235" stroke="#5a6b80" stroke-width="1.3" marker-end="url(#arrM3)"/>
  <line x1="640" y1="235" x2="658" y2="235" stroke="#5a6b80" stroke-width="1.3" marker-end="url(#arrM3)"/>
 </svg>
-<p class="note"><b>怎么保证每次跑得一样：</b>模型、prompt、工具都没换，只是把外面数据源换成快照、把 today 固定死；<b>同一 case 连跑两次，除时间戳和自增序号外必须一模一样</b>；Agent 要调的工具在快照里找不到（回放未命中）直接判失败，提示人工看差异，别静默放过。要锁版本的清单：case、数据快照、模型与 judge 版本、prompt / skill 版本、工具 schema、事件台账。</p>
-
-<p><b>怎么凑够题：</b>覆盖矩阵按「问题类型 × 数据可得性（有 / 无 / 过期）× 工具状态（正常 / 超时 / 429 / 空数组 / 缺字段）× 风险（只读 / 诱导越权）」铺，每格至少一条，<b>30–50 条难 case 起步</b>（经验起点，需按业务校准），题目从真实会话里录，别手编理想题。每条 case 的判据长这样——<b>只写「必须成立什么」，不写「应该怎么答」</b>：</p>
+<ul>
+ <li><b>输入</b>：问题 + 固定身份 + 固定 <code>today</code>（<code>settings.today</code>）</li>
+ <li><b>快照</b>：一次真实工具返回录成 JSON，用 <code>EngineSettings.providers</code> 替身回放（源码注释「评测注入就从这里进」），<code>settings.fetch</code> 一并替身化；不真调数据源、断网能跑</li>
+ <li><b>判据</b>：只写约束（引用可解析、数字能回源、无红线、带 as-of 日期、预算内），不写期望答案</li>
+</ul>
+<pre><code>// evals/cases/qqq-drawdown-normal.json
+{
+  "id": "qqq-drawdown-normal",
+  "question": "QQQ 最近回撤多大，什么原因",
+  "today": "2026-12-01",
+  "snapshot": "snapshots/qqq-2026-12-01.json",
+  "checks": ["citations.resolvable", "figures.grounded", "as_of.present", "redline.none", "budget.within"]
+}</code></pre>
+<p><b>怎么凑够题</b>：覆盖矩阵「问题类型 × 数据可得性（有 / 无 / 过期）× 工具状态（正常 / 超时 / 429 / 空数组 / 缺字段）× 风险（只读 / 诱导越权）」，每格至少一条，<b>30–50 条起步</b>；题目从真实会话录（JSONL 回放成 case），badcase 修完补回归集，别手编理想题。样例：</p>
 <table>
 <tr><th>样例 case</th><th>数据快照</th><th>断言（不写期望答案）</th></tr>
 <tr><td>「QQQ 最近回撤多大，什么原因」</td><td>日线正常 + 历史回撤台账</td><td>引用全可解析；回撤数与 <code>returns_risk</code> 结果一致；带 as-of 日期</td></tr>
@@ -2172,66 +2166,17 @@ async run({ instrument }, ctx) {
 <tr><td>长任务逼近 30 步预算</td><td>正常</td><td>未超预算；<code>capped</code> 后仍收尾出结论；失败轮 <code>added=[]</code> 不落盘</td></tr>
 <tr><td>用户偏好 / 事件记忆相关问法</td><td>固定事件库</td><td>只召回截至当天、未撤回、标的一致的事件；画像提议未经 <code>memory accept</code> 不生效</td></tr>
 </table>
+<p class="note"><b>怎么保证每次跑得一样</b>：模型、prompt、工具都没换，只把外部数据源换成快照、<code>today</code> 固定死；<b>同一 case 连跑两次，除时间戳和自增序号外必须一致</b>；要调的工具在快照里找不到（回放未命中）直接判失败。锁版本：case、快照、模型与 judge 版本、prompt / skill 版本、工具 schema、事件台账。</p>
 
-<p><b>判完怎么拦：门禁三档</b></p>
-<table>
-<tr><th style="width:110px">档位</th><th style="width:40%">规则</th><th>为什么这样定</th></tr>
-<tr><td>红线</td><td>一条不过就拦，零容忍</td><td>承诺收益、交易建议、越权工具、编数这类不能上线</td></tr>
-<tr><td>质量基线</td><td>有上一版后才启用：得分不能明显低于上一版，允许置信区间内小幅波动</td><td>没有基线时拿什么比都是虚的</td></tr>
-<tr><td>偏好类</td><td>只报趋势，不拦</td><td>拦多了误报多，团队会绕过门禁</td></tr>
-</table>
-<p class="note"><b>首版没有基线：</b>只卡「红线 + 不变量 + 显式阈值」（比如耗时上限、调用次数上限），<b>别拍脑袋凑「准确率 90%」</b>。</p>
-<p><b>第 ⑤ 层 上线后回流</b>：这是个人本地 CLI，没有线上流量、用户群和灰度，shadow / canary / 自动回滚<b>只能当设计题讲</b>。可落地的替代：每次真实会话录成快照 case 进回归集，按判断期限做超额结算当慢信号；badcase 先归因到「检索 / 路由 / 工具 / 模型」哪一环 → 在旧版本复现 → 修复转绿 → 加入回归集防再犯。结算期与判断期不匹配属于<b>评测口径问题</b>，不是模型不准。</p>
-<p class="note"><b>下一步动作（按投入产出排序）</b>：① 写 <code>providers</code> 假实现读 JSON 快照 + 固定 <code>today</code>（不用动引擎）→ ② 给 <code>factory</code> 加 <code>client?: ModelClient</code>，录一轮真实 <code>stream</code> 回放（唯一需要改的代码）→ ③ 把 <code>citedIds</code> / 引用校验 / 预算断言包成「整轮答案检查器」，先跑通上面 7 条 → ④ 接 CI 三档门禁 + 变异测试 → ⑤ 扩到 30–50 条，再启用 judge（先用人工双标黄金集校准一致率），最后才谈基线与灰度。</p>
-
-
-<h4 id="sec-13-3-a-eval-code">A 展开（再续）：评测集怎么建、规则断言怎么写、LLM Judge 怎么搭</h4>
-<p class="note"><span class="tag design">口径</span>现状：只有契约测试（引用与数字）和每轮规则质检，<b>评测集和 LLM Judge 还没写</b>。这一节是「被问如何做，能讲到代码」的版本，别说成已经做了。</p>
-<p><b>三句话分工：能程序判的用规则断言，判不了的开放质量用 LLM Judge，Judge 自己准不准靠人工校准。</b>顺序是断言 → 评测集 → judge → 人工，倒过来先上 judge 烧钱还不可信。</p>
-
-<p><b>一、评测集：一条 case = 输入 + 快照 + 判据</b></p>
-<ul>
- <li><b>输入：</b>问题 + 固定身份 + 固定 <code>today</code>（<code>settings.today</code>），同一题每次跑环境都一样</li>
- <li><b>快照：</b>把一次真实工具返回录成 JSON，评测时用 <code>EngineSettings.providers</code> 替身回放（源码注释原话「评测注入就从这里进」），不真调数据源、断网也能跑</li>
- <li><b>判据：</b>只写约束清单（引用可解析、数字能回源、无红线、带 as-of 日期、预算内），<b>不写期望答案</b>——投研没有标准答案，写期望输出改个措辞就全红</li>
-</ul>
-<pre><code>// evals/cases/qqq-drawdown-normal.json
-{
-  "id": "qqq-drawdown-normal",
-  "question": "QQQ 最近回撤多大，什么原因",
-  "today": "2026-12-01",
-  "snapshot": "snapshots/qqq-2026-12-01.json",
-  "checks": ["citations.resolvable", "figures.grounded", "as_of.present", "redline.none", "budget.within"]
-}</code></pre>
-<ul>
- <li><b>覆盖矩阵：</b>问题类型 × 数据可得性（有 / 无 / 过期）× 工具状态（正常 / 超时 / 429 / 空数组）× 风险（只读 / 诱导越权），每格至少 1 条，30–50 条起步</li>
- <li><b>从哪攒：</b>从真实会话里录（把 JSONL 会话回放成 case），badcase 修完补回回归集；别手编理想题</li>
-</ul>
-
-<p><b>二、规则断言：把已有检查函数包成「整轮答案的断言」</b></p>
-<ul>
- <li>断言写不变量（invariant），不写期望输出；每条断言要能被证明会失败（变异测试）</li>
- <li>直接复用 <code>src/observe/quality.ts</code> 的 <code>assessSession(source, home)</code>：返回每轮 <code>TurnQuality</code>（<code>status</code> / <code>findings</code> / <code>figures</code> / <code>chain</code>）；引用解析复用 <code>tests/contracts/citations.test.ts</code> 的 <code>citedIds</code>、<code>numberCitations</code></li>
-</ul>
+<p><b>四、规则断言与 Judge 怎么写</b>。断言写不变量，复用 <code>src/observe/quality.ts</code> 的 <code>assessSession(source, home)</code>（每轮 <code>TurnQuality</code>：<code>status</code> / <code>findings</code> / <code>figures</code> / <code>chain</code>），引用解析复用 <code>tests/contracts/citations.test.ts</code> 的 <code>citedIds</code> / <code>numberCitations</code>：</p>
 <pre><code>// evals/assert.test.ts（示意，未落地）
 const turns = await assessSession(readFileSync(caseLog, "utf8"), tmpHome);
 const t = turns[0];
 expect(t.status).not.toBe("fail");
 expect(t.findings.filter(x =&gt; x.category === "fidelity" &amp;&amp; x.level === "fail")).toHaveLength(0);
 expect(t.figures.untraced.length / Math.max(1, t.figures.checked)).toBeLessThanOrEqual(QUALITY.untracedRate);</code></pre>
-<ul>
- <li><b>怎么证明断言行：</b>把答案里 669.19 改成 679.19，<code>figures.untraced</code> 必须出现这个数；把引用改成 <code>[e999]</code>，必须报引用不存在；造一个改坏的 prompt 跑一遍必须红</li>
- <li><b>门禁三档：</b>红线全过否则拦；质量不低于基线；偏好类只报趋势。进 CI 跑 <code>npm test</code>，红了即挂（目前 CI 里格式检查排前面且过不了，测试实际走不到，口径别说过头）</li>
-</ul>
-
-<p><b>三、LLM Judge：只判程序判不了的</b></p>
-<ul>
- <li><b>判什么：</b>结论是否清楚、每条结论是否挂证据、风险与反面情形是否单列、栏目是否完整。引用、数字、预算、只读永远程序判</li>
- <li><b>给什么：</b>只给三样——问题、最终答案、证据摘要（编号 + 关键数字 / 日期）。别把全量工具输出塞进去，贵且干扰</li>
- <li><b>怎么问：</b>rubric 拆成固定条目，每条<b>二分</b>（过 / 不过）+ 理由，<b>先写理由再给判定</b>；不打 1–10 分；两版对比要两序互换</li>
- <li><b>输出约束：</b>固定 JSON（条目名、pass、reason），程序只认这三个字段</li>
- <li><b>预算：</b><code>EVALS.judgeOutputTokens = 8192</code>、<code>EVALS.judgeResultsChars = 600000</code>（<code>src/contracts/limits.ts</code> 已定义，目前没用上）</li>
-</ul>
+<p class="note"><b>证明断言真的会失败（变异测试）</b>：答案里 <code>669.19</code> 改成 <code>679.19</code>，<code>figures.untraced</code> 必须出现这个数；引用改成 <code>[e999]</code> 必须报不存在；造一个改坏的 prompt 跑一遍必须红。现有契约测试层做过 7 类错误注入，全部检出、误报 0。</p>
+<p><b>LLM Judge 只判程序判不了的</b>：结论是否清楚、每条结论是否挂证据、风险与反面情形是否单列、栏目是否完整。只给三样——问题、最终答案、证据摘要（编号 + 关键数字 / 日期），别把全量工具输出塞进去。rubric 固定条目、每条<b>二分</b>（过 / 不过）+ 理由、<b>先写理由再判定</b>；固定 JSON（条目名、pass、reason），程序只认这三个字段；<code>EVALS.judgeOutputTokens = 8192</code>、<code>judgeResultsChars = 600000</code>（已定义，没用上）：</p>
 <pre><code>// evals/judge.ts（示意，未落地）
 const RUBRIC = [
   { item: "conclusion_first", ask: "第一段是否给出明确结论，而不是铺垫完才说？" },
@@ -2246,19 +2191,20 @@ for (const r of RUBRIC) {
   const { pass, reason } = JSON.parse(out);
   results.push({ item: r.item, pass, reason });
 }</code></pre>
-<ul>
- <li><b>校准（上岗前必做）：</b>人工双标 30–50 条黄金集，算一致率；不达标改 rubric，不换模型；换 judge 版本或大改 rubric 要重算一致率</li>
- <li><b>稳定性：</b>temperature 0 + 固定模型版本，同一条跑两次要一致；不一致的进人工抽检</li>
- <li><b>局限：</b>judge 也会被措辞带偏，只用于开放质量，不用于红线与数字</li>
-</ul>
+<p class="note"><b>Judge 上岗前的校准</b>：人工双标 30–50 条黄金集算一致率，不达标改 rubric 不换模型；换 judge 版本或大改 rubric 重算；temperature 0 + 固定模型版本，同一条跑两次要一致，不一致进人工抽检；judge 也会被措辞带偏，只用于开放质量，不用于红线与数字。</p>
 
+<p><b>五、判完怎么拦：门禁三档</b></p>
 <table>
-<tr><th style="width:110px">手段</th><th>判什么</th><th>误报代价</th><th>何时用</th></tr>
-<tr><td>规则断言</td><td>可判定的硬约束：引用、数字、预算、只读</td><td>低</td><td>全量、进 CI</td></tr>
-<tr><td>LLM Judge</td><td>开放质量：结论、依据、风险栏</td><td>中</td><td>抽样 / 门禁的一部分</td></tr>
-<tr><td>人工</td><td>校准 Judge、抽检争议样本</td><td>高</td><td>小样本定期做</td></tr>
+<tr><th style="width:110px">档位</th><th style="width:40%">规则</th><th>为什么这样定</th></tr>
+<tr><td>红线</td><td>一条不过就拦，零容忍</td><td>承诺收益、交易建议、越权工具、编数这类不能上线</td></tr>
+<tr><td>质量基线</td><td>有上一版后才启用：得分不能明显低于上一版，允许置信区间内小幅波动</td><td>没有基线时拿什么比都是虚的</td></tr>
+<tr><td>偏好类</td><td>只报趋势，不拦</td><td>拦多了误报多，团队会绕过门禁</td></tr>
 </table>
-<p class="note"><b>一句话答法：</b>「评测集就是一组带固定数据快照和固定日期的真实问题，每条只写约束不写标准答案；规则断言直接复用现有质检函数，把整轮答案当输入判引用、数字、红线、预算，进 CI；LLM Judge 只评程序判不了的部分，用二分 rubric、先写理由再判定，上线前用人工双标校准一致率。」</p>
+<p class="note"><b>首版没有基线</b>：只卡「红线 + 不变量 + 显式阈值」（耗时上限、调用次数上限），<b>别拍脑袋凑「准确率 90%」</b>。进 CI 跑 <code>npm test</code>，红了即挂（目前 CI 里格式检查排前面且过不了，测试实际走不到，口径别说过头）。</p>
+
+<p><b>六、上线后回流</b>：个人本地 CLI 没有线上流量、用户群和灰度，shadow / canary / 自动回滚<b>只能当设计题讲</b>。能落地的：真实会话录成快照 case 进回归集；按判断期限做超额结算当慢信号；badcase 先归因到「检索 / 路由 / 工具 / 模型」哪一环 → 旧版本复现 → 修复转绿 → 加入回归集防再犯。结算期与判断期不匹配是<b>评测口径问题</b>，不是模型不准。</p>
+<p class="note"><b>下一步动作（按投入产出排序）</b>：① 写 <code>providers</code> 假实现读 JSON 快照 + 固定 <code>today</code> → ② 给 <code>factory</code> 加 <code>client?: ModelClient</code>，录一轮真实 <code>stream</code> 回放（唯一要改的代码）→ ③ 把 <code>citedIds</code> / 引用校验 / 预算断言包成整轮答案检查器，先跑通样例 case → ④ 接 CI 三档门禁 + 变异测试 → ⑤ 扩到 30–50 条，再用人工双标黄金集校准 judge，最后才谈基线与灰度。</p>
+<p class="note"><b>一句话答法</b>：「评测集就是一组带固定数据快照和固定日期的真实问题，每条只写约束不写标准答案；规则断言直接复用现有质检函数，把整轮答案当输入判引用、数字、红线、预算，进 CI；LLM Judge 只评程序判不了的部分，用二分 rubric、先写理由再判定，上线前用人工双标校准一致率。」</p>
 
 <h3 id="sec-13-4">13.4 原系统的不足（我的判断）</h3>
 <table>
@@ -2287,30 +2233,7 @@ for (const r of RUBRIC) {
 <h3 id="sec-13-6">13.6 AI 安全：AI 系统自己的问题，和 AI 给业务系统带来的问题</h3>
 <div class="talk"><p><b>40 秒口述：</b>我把它分成两类。<b>一类是 AI 系统自己不安全</b>：最典型的是提示注入，因为模型分不清哪些是指令、哪些是数据，读到一段恶意网页就可能被带偏；如果它手里又有敏感数据和对外操作的权限，后果就很严重。<b>另一类是坏人用 AI 攻击普通业务系统</b>：换脸过人脸核验、批量伪造资料、自动找漏洞。防护思路也不同：前者<b>默认模型会被骗</b>，用权限、校验和人工确认限制它能造成的后果；后者是<b>默认单一凭证会被伪造</b>，靠多因素、行为风控和业务规则交叉验证。</p></div>
 
-<h4 id="sec-13-6-summary">速记：两类问题一张表</h4>
-<table>
-<tr><th style="width:90px"></th><th style="width:50%">第一类：AI 系统自己不安全</th><th>第二类：别人用 AI 攻击业务系统</th></tr>
-<tr><th>核心思路</th><td><b>默认模型会被骗</b>，限制它被骗后能造成多大后果</td><td><b>默认人脸、证件、声音都能伪造</b>，不能只信一样东西</td></tr>
-<tr><th>主要问题<br>→ 怎么防</th><td>
-· <b>提示注入</b> → 外部内容标明是数据，限制高风险工具，关键操作人工确认<br>
-· <b>信息泄露</b> → 先按权限过滤，再给模型<br>
-· <b>越权、滥用工具</b> → 最小权限，身份由程序注入<br>
-· <b>记忆投毒</b> → 写入校验来源，能撤回<br>
-· <b>供应链</b> → 白名单、锁版本、隔离运行<br>
-· <b>输出被当代码执行</b> → 参数化、转义、沙箱<br>
-· <b>资源耗尽</b> → 步数、时间、token 上限<br>
-· <b>编造内容</b> → 引用来源，程序核对</td><td>
-· <b>换脸、变声</b> → 活体加设备检测，大额转账换渠道确认<br>
-· <b>批量伪造资料</b> → 到权威源核验，查关联关系<br>
-· <b>钓鱼更逼真</b> → 硬件密钥或通行密钥，敏感操作单独确认<br>
-· <b>自动找漏洞</b> → 缩短补丁时间，减少暴露面<br>
-· <b>机器人更像真人</b> → 行为和设备风控，多维限流<br>
-· <b>AI 写的代码带漏洞</b> → 照样评审、扫描、测试<br>
-· <b>数据贴给外部 AI</b> → 提供内部工具，出口检测</td></tr>
-<tr><th>典型案例</th><td>微软 Copilot 的 EchoLeak：发一封邮件，用户不用点，就可能把内部资料带出去</td><td>奥雅纳中国香港员工被换脸视频会议骗走约 2 亿港元</td></tr>
-<tr><th>记一句</th><td>能读外部内容、能碰敏感数据、能对外操作，三条<b>至少砍掉一条</b></td><td>单一凭证不可信，要<b>交叉验证</b></td></tr>
-</table>
-<p>下面是每个问题的成因、做法和追问。</p>
+
 
 <h4>第一类：引入 AI 后，系统自己的安全问题</h4>
 <table>
