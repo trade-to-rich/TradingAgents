@@ -2094,17 +2094,6 @@ async run({ instrument }, ctx) {
 
 <h4 id="sec-13-3-a-how">A 展开（续）：按考点 5 五层流程，具体怎么测</h4>
 <p class="note">这一节把脑图考点 5 的「评什么 → 谁来判 → 评测集 → 门禁 → 上线后回流」落成本项目的可执行方案：给注入口、判据、样例 case 和起步顺序。<span class="tag design">口径</span>是设计稿，现状只有契约测试和每轮规则质检；面试讲「怎么做」即可，别报命中率、提升百分比，也别把测试文件和规则质检说成评测体系。</p>
-<p><b>先盘家底：三个注入口和 trace 都现成，评测不用另起炉灶。</b></p>
-<table>
-<tr><th>已有的抓手</th><th>位置</th><th>评测里怎么用</th></tr>
-<tr><td>数据源注入</td><td><code>EngineSettings.providers</code>（注释原话「评测注入就从这里进」）</td><td>写假 provider 读 JSON 快照，不用改 <code>route</code> / <code>provider</code>；断网也能跑</td></tr>
-<tr><td>固定「今天」</td><td><code>settings.today</code></td><td>隔离日期漂移，时效标注可断言</td></tr>
-<tr><td>fetch 注入</td><td><code>settings.fetch</code></td><td>宏观 CSV 等外部请求一并替身化</td></tr>
-<tr><td>全量事件流</td><td><code>tool.called / completed / failed</code>、<code>agent.completed</code>、<code>usage.updated</code>、<code>turn.completed</code>，append-only JSONL</td><td>轨迹 / 链路 / 成本指标直接算，不用另埋点</td></tr>
-<tr><td>引用判据</td><td><code>tests/contracts/citations.test.ts</code> 的 <code>citedIds</code> / <code>numberCitations</code></td><td>忠实度断言的现成实现，从「测纯函数」扩成「检查整轮答案」</td></tr>
-<tr><td>judge 预算</td><td><code>EVALS</code>（<code>judgeOutputTokens 8192</code>、<code>judgeResultsChars 600k</code>）</td><td>常量已定义未被使用，正好给二分 rubric 裁判用</td></tr>
-<tr><td><b>唯一缺口</b></td><td><code>factory</code> 里 <code>providerOf(model).client(...)</code> 写死</td><td>模型响应回放要加一个 <code>client?: ModelClient</code> 注入；否则每次真调模型、花钱且不可复现</td></tr>
-</table>
 <p><b>第 ①② 层 评什么</b>：投研没有标准答案，所以结果和过程都评，<b>只写约束清单不写期望输出</b>（逐字比对改个措辞就全红）。七类指标各用各的判据，不混总分。</p>
 <table>
 <tr><th>指标</th><th>本项目具体判据</th><th>判定器</th></tr>
