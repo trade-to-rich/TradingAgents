@@ -2365,7 +2365,58 @@ if (amount &gt; limitOf(ctx.userId)) return refuse("超出限额");</code></pre>
 </svg>
 <p class="note">一句话：<b>模型看到的还是 function calling 的工具定义；MCP 管的是应用和外部工具之间怎么发现、描述、调用。</b>容易说错的一点：tools 是「模型决定调不调」，但协议层的 JSON-RPC 请求是<b>客户端</b>发的，不是模型直接去连 Server。</p>
 
-<h4>二、一次工具调用，谁在什么时候做什么</h4>
+<h4>二、MCP 的结构：一个宿主、多个客户端、每个客户端连一个 Server</h4>
+<svg viewBox="0 0 880 360" width="100%" style="display:block;border:1px solid #d7dfe8;border-radius:4px;background:#fbfcfe;margin:8px 0" xmlns="http://www.w3.org/2000/svg" font-family="-apple-system,'PingFang SC','Microsoft YaHei',sans-serif">
+ <defs><marker id="arrM4" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#7a8ba0"/></marker></defs>
+
+ <rect x="20" y="20" width="400" height="180" rx="6" fill="#f3f6fa" stroke="#8a9bb0" stroke-dasharray="5 3"/>
+ <text x="32" y="44" font-size="12.5" font-weight="600" fill="#1f3a5f">宿主应用（Host）：我的 CLI</text>
+ <text x="32" y="62" font-size="11" fill="#5a6b80">跑模型、管会话、决定把哪些工具给模型</text>
+
+ <rect x="36" y="76" width="120" height="46" rx="4" fill="#fff" stroke="#c9d3df"/>
+ <text x="96" y="96" font-size="12" font-weight="600" fill="#1f3a5f" text-anchor="middle">模型（LLM）</text>
+ <text x="96" y="113" font-size="10.5" fill="#5a6b80" text-anchor="middle">决定调哪个工具</text>
+
+ <line x1="158" y1="99" x2="206" y2="97" stroke="#5a6b80" stroke-width="1.2" marker-end="url(#arrM4)"/>
+ <text x="182" y="90" font-size="10.5" fill="#5a6b80" text-anchor="middle">工具定义</text>
+
+ <rect x="210" y="76" width="170" height="42" rx="4" fill="#fff" stroke="#c9d3df"/>
+ <text x="222" y="94" font-size="12" font-weight="600" fill="#1f3a5f">客户端 A</text>
+ <text x="222" y="110" font-size="10.5" fill="#5a6b80">只连一个 Server</text>
+
+ <rect x="210" y="128" width="170" height="42" rx="4" fill="#fff" stroke="#c9d3df"/>
+ <text x="222" y="146" font-size="12" font-weight="600" fill="#1f3a5f">客户端 B</text>
+ <text x="222" y="162" font-size="10.5" fill="#5a6b80">只连一个 Server</text>
+
+ <text x="210" y="188" font-size="10.5" fill="#5a6b80">一个宿主可有多个客户端，各连一个 Server</text>
+
+ <path d="M380,97 L500,97 L500,82 L616,82" fill="none" stroke="#5a6b80" stroke-width="1.3" marker-end="url(#arrM4)"/>
+ <text x="500" y="90" font-size="11" font-weight="600" fill="#1f3a5f" text-anchor="middle">MCP · stdio</text>
+ <path d="M380,149 L480,149 L480,202 L616,202" fill="none" stroke="#5a6b80" stroke-width="1.3" marker-end="url(#arrM4)"/>
+ <text x="500" y="170" font-size="11" font-weight="600" fill="#1f3a5f" text-anchor="middle">MCP · Streamable HTTP</text>
+
+ <rect x="620" y="30" width="240" height="104" rx="4" fill="#fff" stroke="#c9d3df"/>
+ <rect x="620" y="30" width="240" height="24" rx="4" fill="#5a6b80"/>
+ <text x="630" y="47" font-size="12" font-weight="600" fill="#fff">MCP Server A · 行情</text>
+ <text x="630" y="72" font-size="11" fill="#222">tools：quote、price_history</text>
+ <text x="630" y="90" font-size="11" fill="#222">resources：行情快照</text>
+ <text x="630" y="108" font-size="11" fill="#222">prompts：财报解读模板</text>
+
+ <rect x="620" y="150" width="240" height="104" rx="4" fill="#fff" stroke="#c9d3df"/>
+ <rect x="620" y="150" width="240" height="24" rx="4" fill="#5a6b80"/>
+ <text x="630" y="167" font-size="12" font-weight="600" fill="#fff">MCP Server B · 新闻 / 搜索</text>
+ <text x="630" y="192" font-size="11" fill="#222">tools：news、web_search</text>
+ <text x="630" y="210" font-size="11" fill="#222">resources：新闻原文</text>
+ <text x="630" y="228" font-size="11" fill="#222">prompts：事件复盘模板</text>
+
+ <line x1="740" y1="254" x2="740" y2="288" stroke="#5a6b80" stroke-width="1.3" marker-end="url(#arrM4)"/>
+ <rect x="20" y="290" width="840" height="54" rx="6" fill="#fff" stroke="#c9d3df"/>
+ <text x="32" y="314" font-size="12" fill="#1f3a5f">Server 背后是真正的外部系统：数据库 / 行情 API / 文件 / 内部服务</text>
+ <text x="32" y="332" font-size="11" fill="#5a6b80">Server 负责鉴权、限流、校验输入、清理输出；一个 Server 可以同时被多个宿主连接</text>
+</svg>
+<p class="note">读图要点：<b>宿主是跑模型的那个应用；客户端是宿主里的连接器，一个客户端只连一个 Server</b>，所以多个 Server 就是多个客户端。Server 对外露出三类东西——<code>tools</code>（模型可以调）、<code>resources</code>（给应用读的数据）、<code>prompts</code>（用户可选的模板）。传输只有两种：本地进程 <code>stdio</code>、远程 <code>Streamable HTTP</code>；底下走 JSON-RPC 2.0。旧版规范里还有客户端能力 <code>sampling</code> / <code>roots</code> / <code>elicitation</code>（Server 反过来请求客户端），2026-07-28 已标弃用，改成 MRTR。</p>
+
+<h4>三、一次工具调用，谁在什么时候做什么</h4>
 <svg viewBox="0 0 880 400" width="100%" style="display:block;border:1px solid #d7dfe8;border-radius:4px;background:#fbfcfe;margin:8px 0" xmlns="http://www.w3.org/2000/svg" font-family="-apple-system,'PingFang SC','Microsoft YaHei',sans-serif">
  <defs><marker id="arrM2" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#7a8ba0"/></marker></defs>
  <rect x="50" y="16" width="120" height="28" rx="4" fill="#1f3a5f"/>
@@ -2397,7 +2448,7 @@ if (amount &gt; limitOf(ctx.userId)) return refuse("超出限额");</code></pre>
 </svg>
 <p class="note">只有第 ④ 步是模型做的决定，其余是客户端和 Server 之间的动作。两种错误分开：<b>工具执行错误</b>（参数错、业务错、API 失败）用 <code>isError: true</code> 放在结果里给模型看，模型可以改参数重试；<b>协议错误</b>（未知工具、请求格式不对）走 JSON-RPC <code>error</code>，模型一般修不了。另外 <code>tools/list</code> 的结果带 <code>ttlMs</code> / <code>cacheScope</code> 可以缓存，工具顺序应保持稳定（利于提示缓存）。</p>
 
-<h4>三、两个规范版本：别背旧教程</h4>
+<h4>四、两个规范版本：别背旧教程</h4>
 <table>
 <tr><th style="width:120px">事项</th><th style="width:44%">2025-11-25（旧稳定版，网上教程多是这版）</th><th>2026-07-28（最新）</th></tr>
 <tr><td>建立连接</td><td><code>initialize</code> / <code>notifications/initialized</code> 握手</td><td>无握手；每个请求的 <code>_meta</code> 带 <code>protocolVersion</code>、<code>clientCapabilities</code></td></tr>
@@ -2409,7 +2460,7 @@ if (amount &gt; limitOf(ctx.userId)) return refuse("超出限额");</code></pre>
 </table>
 <p class="note"><b>面试说法：</b>「我按 2026-07-28 看的，握手已经去掉了，改无状态 + server/discover；老教程里的 initialize 是 2025-11-25 的。」</p>
 
-<h4>四、和直接写工具（我的 defineTool）比</h4>
+<h4>五、和直接写工具（我的 defineTool）比</h4>
 <table>
 <tr><th style="width:100px"></th><th style="width:48%">直接写工具（本项目）</th><th>MCP Server</th></tr>
 <tr><td>调用边界</td><td>进程内函数调用</td><td>跨进程 / 跨网络</td></tr>
@@ -2424,7 +2475,7 @@ if (amount &gt; limitOf(ctx.userId)) return refuse("超出限额");</code></pre>
  <li><b>可以顺带说的相同点：</b>MCP 把「工具执行错误给模型看、让它改参数重试」和「协议错误不指望模型修」分开，和我 <code>execute()</code> 把报错转成带修正提示的文本是同一个思路</li>
 </ul>
 
-<h4>五、追问预案</h4>
+<h4>六、追问预案</h4>
 <table>
 <tr><th style="width:220px">问题</th><th>回答</th></tr>
 <tr><td>MCP 解决什么问题？</td><td>工具和数据源接入标准化：一个 Server 写一次，多个支持 MCP 的客户端都能用，不用每家应用各接一遍</td></tr>
