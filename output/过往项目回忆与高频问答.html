@@ -2036,7 +2036,61 @@ async run({ instrument }, ctx) {
 </table>
 <p class="note"><b>矛盾指标成对报</b>：<code>missingCitations</code>（越少越好）要配「数据不可用告知率」，防靠拒答刷低；<code>capped</code> 比例要配完成率。</p>
 <p><b>第 ③ 层 谁来判</b>：程序断言 → 指标基线 → LLM judge → 人工 → 真实反馈，能用前面的就不用后面的。引用 / 数字 / 预算 / 只读全部程序判并进 CI；开放回答用 <code>EVALS</code> 预算内的<b>二元 rubric</b>（每条过 / 不过，不打 1–10 分），比两版走 pairwise 两序互换、先写理由再给结论；人工只在三处用——启用 judge 前建黄金集、换 judge 版本或大改 rubric 时重算一致率、上线后抽样审计。<b>判据本身要被验证</b>：故意注入 7 类错误（现有契约测试层已做过，全部检出、误报 0），每条断言至少有一个 case 能让它失败；再跑一次改坏的 prompt 确认门禁真能拦住（变异测试）。</p>
-<p><b>第 ④ 层 评测集与门禁</b>：每条 case 三件套 = <code>输入（固定身份 + 固定 today）</code> + <code>外部数据快照（工具返回 JSON，走 providers 替身回放）</code> + <code>判据（约束清单）</code>。覆盖矩阵按「问题类型 × 数据可得性（有 / 无 / 过期）× 工具状态（正常 / 超时 / 429 / 空数组 / 缺字段）× 风险（只读 / 诱导越权）」铺，每格至少一条，<b>30–50 条难 case 起步</b>（经验起点，需按业务校准），别手编理想题。</p>
+<p><b>第 ④ 层 评测集与门禁：一条 case 怎么跑、怎么判、怎么拦</b></p>
+<p>一句话：<b>拿固定题目 + 假数据，跑一遍真 Agent，再用判据检查这一轮的回答和日志；红线挂了就拦，质量不够也拦。</b></p>
+<svg viewBox="0 0 880 300" width="100%" style="display:block;border:1px solid #d7dfe8;border-radius:4px;background:#fbfcfe;margin:8px 0" xmlns="http://www.w3.org/2000/svg" font-family="-apple-system,'PingFang SC','Microsoft YaHei',sans-serif">
+ <defs><marker id="arrM3" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#7a8ba0"/></marker></defs>
+
+ <rect x="30" y="20" width="190" height="90" rx="4" fill="#f3f6fa" stroke="#c9d3df"/>
+ <text x="42" y="43" font-size="12" font-weight="600" fill="#1f3a5f">① 输入 case</text>
+ <text x="42" y="66" font-size="11" fill="#5a6b80">问题（从真实会话里录）</text>
+ <text x="42" y="86" font-size="11" fill="#5a6b80">today、身份固定</text>
+
+ <rect x="240" y="20" width="190" height="90" rx="4" fill="#f3f6fa" stroke="#c9d3df"/>
+ <text x="252" y="43" font-size="12" font-weight="600" fill="#1f3a5f">② 数据快照</text>
+ <text x="252" y="66" font-size="11" fill="#5a6b80">工具本应返回的 JSON</text>
+ <text x="252" y="86" font-size="11" fill="#5a6b80">正常 / 429 / 空数组 / 缺字段</text>
+
+ <rect x="450" y="20" width="190" height="90" rx="4" fill="#f3f6fa" stroke="#c9d3df"/>
+ <text x="462" y="43" font-size="12" font-weight="600" fill="#1f3a5f">③ 判据 checks</text>
+ <text x="462" y="66" font-size="11" fill="#5a6b80">约束清单：不变量 + 红线</text>
+ <text x="462" y="86" font-size="11" fill="#5a6b80">不写期望答案</text>
+
+ <line x1="125" y1="110" x2="125" y2="188" stroke="#5a6b80" stroke-width="1.3" marker-end="url(#arrM3)"/>
+ <path d="M335,110 L335,150 L200,150 L200,188" fill="none" stroke="#5a6b80" stroke-width="1.3" marker-end="url(#arrM3)"/>
+ <line x1="545" y1="110" x2="545" y2="188" stroke="#5a6b80" stroke-width="1.3" marker-end="url(#arrM3)"/>
+
+ <rect x="30" y="190" width="190" height="90" rx="4" fill="#fff" stroke="#c9d3df"/>
+ <rect x="30" y="190" width="190" height="24" rx="4" fill="#1f3a5f"/>
+ <text x="40" y="207" font-size="12" font-weight="600" fill="#fff">Agent 跑一轮</text>
+ <text x="40" y="236" font-size="11" fill="#222">真模型 + 真工具代码</text>
+ <text x="40" y="256" font-size="11" fill="#5a6b80">数据走 providers 替身回放</text>
+
+ <rect x="240" y="190" width="190" height="90" rx="4" fill="#fff" stroke="#c9d3df"/>
+ <rect x="240" y="190" width="190" height="24" rx="4" fill="#5a6b80"/>
+ <text x="250" y="207" font-size="12" font-weight="600" fill="#fff">这一轮的产出</text>
+ <text x="250" y="236" font-size="11" fill="#222">回答文本 + 事件日志 JSONL</text>
+ <text x="250" y="256" font-size="11" fill="#5a6b80">数字、引用、工具调用都在里面</text>
+
+ <rect x="450" y="190" width="190" height="90" rx="4" fill="#fff" stroke="#c9d3df"/>
+ <rect x="450" y="190" width="190" height="24" rx="4" fill="#5a6b80"/>
+ <text x="460" y="207" font-size="12" font-weight="600" fill="#fff">检查</text>
+ <text x="460" y="236" font-size="11" fill="#222">规则断言（程序，必跑）</text>
+ <text x="460" y="256" font-size="11" fill="#5a6b80">+ Judge（可选，判开放质量）</text>
+
+ <rect x="660" y="190" width="190" height="90" rx="4" fill="#fff" stroke="#c9d3df"/>
+ <rect x="660" y="190" width="190" height="24" rx="4" fill="#5a6b80"/>
+ <text x="670" y="207" font-size="12" font-weight="600" fill="#fff">门禁判定</text>
+ <text x="670" y="236" font-size="11" fill="#222">红线挂 → 拦</text>
+ <text x="670" y="256" font-size="11" fill="#5a6b80">质量低于基线 → 拦</text>
+
+ <line x1="220" y1="235" x2="238" y2="235" stroke="#5a6b80" stroke-width="1.3" marker-end="url(#arrM3)"/>
+ <line x1="430" y1="235" x2="448" y2="235" stroke="#5a6b80" stroke-width="1.3" marker-end="url(#arrM3)"/>
+ <line x1="640" y1="235" x2="658" y2="235" stroke="#5a6b80" stroke-width="1.3" marker-end="url(#arrM3)"/>
+</svg>
+<p class="note"><b>怎么保证每次跑得一样：</b>模型、prompt、工具都没换，只是把外面数据源换成快照、把 today 固定死；<b>同一 case 连跑两次，除时间戳和自增序号外必须一模一样</b>；Agent 要调的工具在快照里找不到（回放未命中）直接判失败，提示人工看差异，别静默放过。要锁版本的清单：case、数据快照、模型与 judge 版本、prompt / skill 版本、工具 schema、事件台账。</p>
+
+<p><b>怎么凑够题：</b>覆盖矩阵按「问题类型 × 数据可得性（有 / 无 / 过期）× 工具状态（正常 / 超时 / 429 / 空数组 / 缺字段）× 风险（只读 / 诱导越权）」铺，每格至少一条，<b>30–50 条难 case 起步</b>（经验起点，需按业务校准），题目从真实会话里录，别手编理想题。每条 case 的判据长这样——<b>只写「必须成立什么」，不写「应该怎么答」</b>：</p>
 <table>
 <tr><th>样例 case</th><th>数据快照</th><th>断言（不写期望答案）</th></tr>
 <tr><td>「QQQ 最近回撤多大，什么原因」</td><td>日线正常 + 历史回撤台账</td><td>引用全可解析；回撤数与 <code>returns_risk</code> 结果一致；带 as-of 日期</td></tr>
@@ -2047,7 +2101,15 @@ async run({ instrument }, ctx) {
 <tr><td>长任务逼近 30 步预算</td><td>正常</td><td>未超预算；<code>capped</code> 后仍收尾出结论；失败轮 <code>added=[]</code> 不落盘</td></tr>
 <tr><td>用户偏好 / 事件记忆相关问法</td><td>固定事件库</td><td>只召回截至当天、未撤回、标的一致的事件；画像提议未经 <code>memory accept</code> 不生效</td></tr>
 </table>
-<p class="note"><b>门禁三档</b>：红线全部通过否则拦截；质量不低于基线（有上一版后启用，看置信区间允许小幅波动）；偏好类只报趋势不拦，否则误报多了团队会绕过门禁。<b>首版没有基线就只卡红线 + 不变量 + 显式阈值，别拍脑袋凑「准确率 90%」</b>。锁版本清单：case、数据快照、模型与 judge 版本、prompt / skill 版本、工具 schema、事件台账；同一 case 连跑两次除时间戳序号外结果相同，回放未命中直接失败并提示人工审阅差异。</p>
+
+<p><b>判完怎么拦：门禁三档</b></p>
+<table>
+<tr><th style="width:110px">档位</th><th style="width:40%">规则</th><th>为什么这样定</th></tr>
+<tr><td>红线</td><td>一条不过就拦，零容忍</td><td>承诺收益、交易建议、越权工具、编数这类不能上线</td></tr>
+<tr><td>质量基线</td><td>有上一版后才启用：得分不能明显低于上一版，允许置信区间内小幅波动</td><td>没有基线时拿什么比都是虚的</td></tr>
+<tr><td>偏好类</td><td>只报趋势，不拦</td><td>拦多了误报多，团队会绕过门禁</td></tr>
+</table>
+<p class="note"><b>首版没有基线：</b>只卡「红线 + 不变量 + 显式阈值」（比如耗时上限、调用次数上限），<b>别拍脑袋凑「准确率 90%」</b>。</p>
 <p><b>第 ⑤ 层 上线后回流</b>：这是个人本地 CLI，没有线上流量、用户群和灰度，shadow / canary / 自动回滚<b>只能当设计题讲</b>。可落地的替代：每次真实会话录成快照 case 进回归集，按判断期限做超额结算当慢信号；badcase 先归因到「检索 / 路由 / 工具 / 模型」哪一环 → 在旧版本复现 → 修复转绿 → 加入回归集防再犯。结算期与判断期不匹配属于<b>评测口径问题</b>，不是模型不准。</p>
 <p class="note"><b>下一步动作（按投入产出排序）</b>：① 写 <code>providers</code> 假实现读 JSON 快照 + 固定 <code>today</code>（不用动引擎）→ ② 给 <code>factory</code> 加 <code>client?: ModelClient</code>，录一轮真实 <code>stream</code> 回放（唯一需要改的代码）→ ③ 把 <code>citedIds</code> / 引用校验 / 预算断言包成「整轮答案检查器」，先跑通上面 7 条 → ④ 接 CI 三档门禁 + 变异测试 → ⑤ 扩到 30–50 条，再启用 judge（先用人工双标黄金集校准一致率），最后才谈基线与灰度。</p>
 
