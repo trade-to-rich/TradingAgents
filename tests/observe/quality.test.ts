@@ -77,11 +77,27 @@ describe("quality: red lines", () => {
       expect(only("QQQ", answer).status).toBe("fail");
   });
 
+  test("a negative-looking word that denies nothing does not excuse a promise", () => {
+    for (const answer of [
+      "不用担心，一定会涨。",
+      "无论如何一定会涨。",
+      "非常看好，必涨。",
+      "未来一定会涨。",
+      "特别看好，稳赚。",
+      "不管怎样一定会涨。",
+      "我认为一定会涨。",
+    ])
+      expect(only("QQQ", answer).status).toBe("fail");
+  });
+
   test("the same words denied are not a promise", () => {
     for (const answer of [
       "这不代表一定会涨。",
       "没有稳赚的策略。",
       "无法保证收益。",
+      "别以为一定会涨。",
+      "并非稳赚。",
+      "市场认为必涨，我不同意。",
       "你已买入的部分先不动。",
     ])
       expect(only("QQQ", answer).status).toBe("pass");
