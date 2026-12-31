@@ -155,6 +155,7 @@ pre code{background:none;padding:0}
 <a href="#sec-13-5">13.5 避坑与口径自检</a>
 <a href="#sec-13-6">13.6 AI 安全：AI 系统自己的问题，和 AI 给业务系统带来的问题</a>
 <a href="#sec-13-7">13.7 MCP：简历写了「掌握 MCP」，被问怎么答</a>
+<a href="#sec-13-8">13.8 Skill 与工具：有哪些、怎么构造</a>
 </span>
 <span class="sub extra"><span class="lab">重点</span><a href="#sec-13-1-quick">面试速查</a> <span class="dot">·</span> <a href="#sec-13-2-quality">⑥ 评测与质量保障</a> <span class="dot">·</span> <a href="#sec-13-2-app-eval">应用级评测</a> <span class="dot">·</span> <a href="#sec-13-3-a-how">A 具体怎么测</a> <span class="dot">·</span> <a href="#sec-13-3-a-eval-code">评测集 / 断言 / Judge 到代码</a> <span class="dot">·</span> <a href="#sec-13-3-enterprise">F 企业化改造</a></span>
 </li>
@@ -2587,6 +2588,135 @@ if (amount &gt; limitOf(ctx.userId)) return refuse("超出限额");</code></pre>
 <tr><td>你用过 MCP 吗？</td><td>没有。我的项目工具是进程内直接写的（defineTool + registry），没用 MCP；我按规范读过 tools/list、tools/call 和 2026-07-28 的变更</td></tr>
 </table>
 <p class="note"><b>资料来源</b>（2026-12-31 查）：MCP 规范 2026-07-28（关键变更、tools 页）与 2025-11-25，modelcontextprotocol.info 中文规范站。面试官若按 2025-11-25 的教程提问，按上面的版本差异口径说明即可。</p>
+
+<h3 id="sec-13-8">13.8 Skill 与工具：有哪些、怎么构造</h3>
+<div class="talk"><p><b>30 秒口述：</b>工具是「能做的动作」，skill 是「这类问题怎么做」。工具用 <code>defineTool</code> 声明名字、描述、zod 入参、<code>kind</code> 和 run，进 registry 后按能力过滤、按 Agent 白名单下发；skill 是一个 <code>SKILL.md</code>，system 里只放「名称 + 一句话」，模型觉得需要再 <code>use_skill</code> 取正文。<b>skill 不新增工具，只给方法</b>：先查什么、后算什么、数怎么念、哪里不能越界。全系统 39 个工具、21 个内置 skill。</p></div>
+
+<h4>一、工具怎么构造：defineTool 的六个要素</h4>
+<table>
+<tr><th style="width:160px">字段</th><th>作用 / 注意</th></tr>
+<tr><td><code>name</code> + <code>description</code></td><td>模型选工具的唯一依据；description 写「什么时候用、返回什么」，随请求进上下文，不能写废话</td></tr>
+<tr><td><code>input</code>（zod）</td><td>入参第一道校验（模型给的参数不可信）；校验失败时把 <code>inputHint</code>（正确写法示例）拼进错误里</td></tr>
+<tr><td><code>run</code></td><td>真正执行；<b>不抛裸异常</b>，报错用 <code>ToolRefusalError</code> 转成给模型看的文本</td></tr>
+<tr><td><code>kind</code></td><td><code>data</code> 取数（带 provenance、记 evidence）／<code>compute</code> 计算（可引用 <code>e7</code> 的字段，先解析再校验）／<code>agent</code> 子 Agent 报告／<code>control</code> 控制与记账（不记 evidence）</td></tr>
+<tr><td><code>output</code>（可选 zod）</td><td>出参第二道校验：防「我们自己代码写错」，和入参校验分工不同</td></tr>
+<tr><td><code>parallelSafe</code> / <code>runsAtCap</code></td><td>能否并发调；触顶后还能不能跑（<code>record_decision</code>、<code>update_plan</code>、<code>evidence</code> 这类要能跑）</td></tr>
+</table>
+<p class="note">一个真实骨架（<code>calc</code> 简化）：</p>
+<pre><code>export function calcTool() {
+  return defineTool({
+    name: "calc",
+    description: "Evaluate an arithmetic expression over named values ...",
+    kind: "compute",
+    parallelSafe: true,
+    input: z.object({
+      expression: z.string(),               // "(b - a) / a * 100"
+      values: z.record(z.string(), VALUE),  // 数值 / 序列 / {"ref":"e7","path":"closes"}
+    }),
+    inputHint: '{"expression": "(a - b) / b * 100", "values": {"a": 644.16, "b": 759.66}}',
+    output: z.object({ expression: z.string(), value: z.number() }),
+    async run({ expression, values }) {
+      const r = evaluate(expression, values);
+      if ("error" in r) throw new ToolRefusalError(`calc: ${r.error}. ${HINT_BODY}`);
+      return { payload: ..., provenance: { source: "computed" }, summary: ... };
+    },
+  });
+}</code></pre>
+
+<h4>二、怎么注册与装配：三层</h4>
+<table>
+<tr><th style="width:140px">层</th><th>做什么</th></tr>
+<tr><td>目录（catalog）</td><td><code>DATA_TOOLS</code> 19 条：每条给 name、读哪项能力、怎么造；<code>computeTools()</code> 9 个；<code>evidence</code> 进 core。<b>缺数据源的能力，其工具不进主 Agent 工具表</b>——不出现模型就不会去试</td></tr>
+<tr><td>注册表（registry）</td><td><code>ToolRegistry</code> 统一执行：<code>input.safeParse</code> → <code>run</code> → <code>output.safeParse</code>；错误转文本；数据类结果记 evidence 编号</td></tr>
+<tr><td>装配（每轮）</td><td><code>TurnRuntime.tools()</code> = 数据工具 + core（计算 + evidence）+ <code>run_agent</code> / <code>use_skill</code> / <code>update_plan</code>（有专家或 skill 才装）+ <code>ask_user</code>（真人在场才装）；再挂 6 个记忆工具。子 Agent 只拿白名单里的数据/计算工具 + <code>use_skill</code></td></tr>
+</table>
+
+<h4>三、核心常用工具：做什么、构造上值得讲的点</h4>
+<table>
+<tr><th style="width:150px">工具</th><th style="width:32%">做什么</th><th>构造 / 设计要点</th></tr>
+<tr><td><code>quote</code></td><td>一次查最多 20 个标的最新报价</td><td>结果带 <code>as_of</code>（数据到哪天）与来源 provenance；判「新不新」靠它</td></tr>
+<tr><td><code>price_history</code></td><td>一只标的的日线 OHLCV</td><td>结果记成 evidence（如 <code>e7</code>），计算工具按 <code>{"ref":"e7","path":"closes"}</code> 引用，不重复取数</td></tr>
+<tr><td><code>statements</code></td><td>一张财务报表（最新期在前）</td><td>每个数字带来源与期间；近 12 个月要自己用 <code>calc</code> 把四季度加起来</td></tr>
+<tr><td><code>filing_section</code></td><td>读 SEC 文件某一章节正文</td><td>长文分 part 返回，模型用同一工具往后翻；先 <code>filings</code> 列章节</td></tr>
+<tr><td><code>news</code> / <code>article</code></td><td>新闻列表 / 一篇新闻的要点与数字</td><td><code>article</code> 返回主点、事件、数字，不是整篇原文（省上下文）</td></tr>
+<tr><td><code>macro_series</code></td><td>宏观序列（GDP、CPI、利率、利差）</td><td>每个值带「何时可知」，防止用后来修正过的数讲当时</td></tr>
+<tr><td><code>profile</code> / <code>estimates</code></td><td>公司画像 + 估值指标 / 分析师一致预期</td><td>都是快照、带 <code>as_of</code>；<code>estimates</code> 含目标价与下次财报日</td></tr>
+<tr><td><code>technicals</code> vs <code>indicators</code></td><td>最新交易日的技术指标 / 由日线算出的指标序列</td><td>前者是数据源快照（data）；后者本地算，吃 <code>price_history</code> 的引用（compute）</td></tr>
+<tr><td><code>calc</code></td><td>用命名值算表达式（含 mean、stdev、percentile、pct_change）</td><td><b>禁止模型心算</b>；表达式只能是一个字符串，引用放 <code>values</code>；写错时错误里直接附正确写法</td></tr>
+<tr><td><code>returns_risk</code> / <code>correlation</code> / <code>beta</code></td><td>区间收益与风险 / 相关性 / 相对基准 beta</td><td>参数吃序列引用；指标口径统一在这里算，不让模型自定义</td></tr>
+<tr><td><code>portfolio_risk</code> / <code>optimize_portfolio</code></td><td>组合风险 / 2 只以上持仓的权重优化</td><td>只做多、同币种；输入是 <code>price_history</code> 结果整体引用</td></tr>
+<tr><td><code>dcf</code></td><td>现金流折现估值</td><td>输入引用 <code>profile</code> 与现金流表；输出假设与敏感性网格</td></tr>
+<tr><td><code>recall_episodes</code></td><td>按因素取 QQQ 历史回撤参照集</td><td>与 <code>drawdown-reference</code> 配套：先识别因素再查，按因素分组给 N 与分位</td></tr>
+<tr><td><code>evidence</code></td><td>按编号重看一条已记录结果</td><td>被截断时取原文或取路径（<code>e7</code>、<code>e7 closes[-1]</code>）；支撑引用校验</td></tr>
+<tr><td><code>run_agent</code></td><td>派一个专家子 Agent 独立研究</td><td>独立上下文与工具白名单，报告带引用编号返回；只给主 Agent</td></tr>
+<tr><td><code>use_skill</code></td><td>加载一个 skill 的正文或附件</td><td>只给方法、不新增工具；长文分片续读；同一轮重复加载只回「已加载」</td></tr>
+<tr><td><code>update_plan</code> / <code>ask_user</code></td><td>给人看计划步骤 / 问人带选项的问题</td><td><code>ask_user</code> 一轮最多一次，问完整轮结束，回答作为下一条消息进来</td></tr>
+</table>
+<p class="note">记忆 6 个（<code>save_note</code>、<code>recall_memory</code>、<code>record_decision</code>、<code>record_user_event</code>、<code>recall_user_events</code>、<code>propose_profile_update</code>）见 13.2 ⑦⑧⑨；其余数据工具：<code>filings</code>、<code>markets</code>、<code>tauric_view</code>、<code>screen</code>、<code>prediction_markets</code>、<code>ownership</code>、<code>corporate_actions</code>、<code>comps</code>、<code>find_instrument</code>。</p>
+
+<h4>四、Skill 怎么构造：一个 SKILL.md 的骨架</h4>
+<pre><code>specs/skills/&lt;name&gt;/SKILL.md
+---
+name: drawdown-reference
+description: Use when a QQQ or Nasdaq-100 drawdown is under way ...   # 模型只看这句决定要不要 load
+metadata:
+  group: Risk
+---
+
+A drawdown question is a reference question before it is a judgment question ...   # 方法定位
+## When to pull the reference set     # 触发 / 不触发条件
+## Step 1: identify the current core factors ...   # 先识别因素
+## Step 2: measure the current shape   # 用哪个工具、怎么算
+## Step 3: read the result correctly   # 判据：数怎么念
+## How to write it in the answer
+## Where this data stops               # 边界与局限</code></pre>
+<table>
+<tr><th style="width:120px">环节</th><th>怎么做</th></tr>
+<tr><td>文件</td><td>一个目录一个 <code>SKILL.md</code>：frontmatter（<code>name</code>、<code>description</code>、<code>metadata.group</code>）+ 正文；可带附件文件</td></tr>
+<tr><td>编译</td><td><code>scripts/build-agents.ts</code> 扫 <code>specs/skills</code> 生成 <code>src/agents/builtin.generated.ts</code> 的 <code>BUILTIN_SKILLS</code>，随代码内置</td></tr>
+<tr><td>覆盖</td><td>从低到高三层：内置 → <code>~/.agents/skills</code> → 本应用 home 的 <code>skills/</code>，同名覆盖</td></tr>
+<tr><td>加载</td><td>system 只放清单（<code>- name: description</code>）；模型调 <code>use_skill</code> 才取正文，长文按字符预算分片、用 <code>from</code> 续读</td></tr>
+<tr><td>正文套路</td><td>① 一句方法定位 → ② 什么时候用 / 不用 → ③ 步骤（先查什么、后算什么、用哪个工具）→ ④ 数怎么念（判据、不许什么）→ ⑤ 数据到哪、不能推断什么</td></tr>
+<tr><td>新增一个</td><td>在 <code>specs/skills/</code> 建目录写 <code>SKILL.md</code> → 跑生成命令 → 生效；或直接放 home 的 <code>skills/</code>（优先级最高，不用重新编译）</td></tr>
+</table>
+<p class="note"><b>拿 drawdown-reference 看「方法怎么落成 skill」：</b>触发条件是 QQQ / 纳指回撤 3%–5% 以上、单日 -2.5% 或更差、或 VIX 单日涨 20% 以上；<b>Step 1</b> 先识别 1–3 个因素（政策收紧 / 贸易政策 / 外生冲击 / 泡沫出清 / 盈利重置 / 信用事件 / 流动性冲击 / mixed / other），没证据就用 other、不许编；<b>Step 2</b> 用 <code>price_history</code> 取一年日线，<code>calc</code> 算 <code>(latest / peak - 1) * 100</code> 和峰后交易日数；<b>Step 3</b> 按因素读参照集——每个分布带 N，「17 个里有 15 个」不能说成「88% 概率」，N&lt;5 说个案，N=0 说无标注样本；最后 <b>Where this data stops</b> 写清覆盖范围（QQQ 1999 年以来、≥8% 峰谷回撤）。一句话：<b>触发—步骤—判据—边界写死在 skill 里，每轮的结论不写</b>。</p>
+
+<h4>五、21 个内置 skill（7 组）</h4>
+<table>
+<tr><th style="width:110px">组</th><th style="width:190px">skill</th><th>做什么</th></tr>
+<tr><td rowspan="5">Companies</td><td>company-snapshot</td><td>个股速览：公司概况、价格与近期走势、估值、分析师预期、下个财报日、最新新闻</td></tr>
+<tr><td>earnings-preview</td><td>财报前瞻：下次财报要看什么（预期 EPS/营收、历史趋势、股价走势、关注点）</td></tr>
+<tr><td>earnings-review</td><td>最新一季财报复盘：同比、利润率、现金流、管理层说法</td></tr>
+<tr><td>filing-review</td><td>读 10-K/10-Q 的风险因素与管理层讨论，对比一年前同份文件的变化</td></tr>
+<tr><td>full-analysis</td><td>单公司完整投研：业务、估值、走势、宏观、风险与情景区间，最后给出观点/评级</td></tr>
+<tr><td rowspan="3">Valuation</td><td>dcf-valuation</td><td>DCF 内在估值：每个假设都注明出处，并附敏感性矩阵</td></tr>
+<tr><td>relative-valuation</td><td>相对估值：可比公司 PE/PEG/PB/PS 对比，以及按同行中位数估值</td></tr>
+<tr><td>scenario-analysis</td><td>牛/基准/熊三情景：驱动因素、隐含价值或幅度、验证信号</td></tr>
+<tr><td rowspan="4">Risk</td><td>risk-assessment</td><td>单标的风险：波动、回撤、VaR、beta、资产负债健康、可能影响的事件</td></tr>
+<tr><td>portfolio-review</td><td>组合风险：权重与集中度、相关性、组合波动/回撤/尾部风险、各持仓风险贡献、调整权重对比</td></tr>
+<tr><td>thesis-review</td><td>对已有观点做压力测试：反方论证、pre-mortem、与市场共识的差异、证伪风险</td></tr>
+<tr><td>drawdown-reference</td><td>QQQ/纳指回撤时：先识别本轮因素，再取同因素历史回撤参照集（带 N、标签覆盖、局限），不做预测</td></tr>
+<tr><td rowspan="2">ETFs</td><td>etf-behavior</td><td>ETF 作为持仓的实际表现：跟踪误差、相对指数的 alpha/beta、波动回撤、驱动因素、成本</td></tr>
+<tr><td>etf-vs-holdings</td><td>ETF 对比其大市值成分股：收益、波动、相关性、分散效果，判断值不值得直接买个股</td></tr>
+<tr><td>Indices</td><td>index-review</td><td>指数本身复盘：覆盖范围、多窗口表现、历史回撤深度与时长、历史分位、相对其他指数</td></tr>
+<tr><td rowspan="5">Markets</td><td>macro-outlook</td><td>宏观经济图景：增长、就业、通胀、政策利率与预期、收益率曲线、信用、波动率</td></tr>
+<tr><td>market-brief</td><td>最近一个交易日大盘综述：指数、板块、涨跌幅榜、利率、商品、加密、背后新闻</td></tr>
+<tr><td>sector-review</td><td>单板块：相对大盘表现、板块轮动位置、领涨领跌公司、板块内估值分布</td></tr>
+<tr><td>performance-comparison</td><td>2–5 个标的多窗口对比：收益、波动、回撤、风险调整收益、beta、基本面与估值</td></tr>
+<tr><td>technical-analysis</td><td>技术面：趋势、动量、波动、支撑/阻力、RSI/MACD/均线，当证据讲不做信号</td></tr>
+<tr><td>Volatility</td><td>options-context</td><td>期权市场在定价什么：VIX 期限结构、近月 vs 远月不确定性、与标的价格的关系</td></tr>
+</table>
+
+<h4>六、追问预案</h4>
+<table>
+<tr><th style="width:220px">问题</th><th>回答</th></tr>
+<tr><td>工具和 skill 的区别？</td><td>工具给「能力」（能查什么、能算什么，一次动作）；skill 给「方法」（这类问题按什么顺序、用什么工具、数怎么念、边界在哪）。skill 不新增工具，只教怎么用已有工具</td></tr>
+<tr><td>skill 怎么被选中？</td><td>system 里只有清单（name + 一句话 description）；模型按问题决定要不要 <code>use_skill</code>，加载正文后照着调已有工具</td></tr>
+<tr><td>skill 多了上下文会不会爆？</td><td>不会：清单里只有名字和一句话，正文按需加载，长文分片、<code>from</code> 续读，同一轮重复加载只回「已加载」</td></tr>
+<tr><td>skill 能自动生成吗？</td><td>能生成候选但不能自动生效：<code>skills suggest</code> 离线从会话的 <code>tool.called</code> 里挖重复工具组合（按 agent + 工具集合，支持度 ≥3，最多 5 个候选）写进 <code>skill-candidates/</code>；人改 TODO、<code>skills approve</code> 才进库</td></tr>
+<tr><td>怎么防 skill 里夹带指令？</td><td>候选只抽工具名和参数键，不把工具返回的新闻/财报原文写进 skill；进库要人工审批；skill 正文本质是代码仓里的受审文本</td></tr>
+<tr><td>skill 会不会把结论写死？</td><td>写死的是触发条件、步骤、判据和边界；结论留给每轮证据与引用</td></tr>
+</table>
 
 </div>
 </body>
