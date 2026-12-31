@@ -2259,45 +2259,102 @@ if (amount &gt; limitOf(ctx.userId)) return refuse("超出限额");</code></pre>
 <p class="note"><b>资料来源</b>（2026-12-31 查）：<a href="https://owasp-top-10-llm.peteraim.com/whats-new.html">OWASP 大模型应用十大风险 2025</a>；<a href="https://genai.owasp.org/wp-content/uploads/2026/11/OWASP-Top-10-for-Agentic-Applications-2026-12.6-1-1.pdf">OWASP 智能体应用十大风险 2026</a>；<a href="https://techcommunity.microsoft.com/tag/ai%20platform">EchoLeak 说明（微软技术社区）</a>；<a href="https://www.cna.com.tw/news/aopl/202405170173.aspx">Arup 案件报道</a>；<a href="https://assets.anthropic.com/m/ec212e6566a0d47/original/Disrupting-the-first-reported-AI-orchestrated-cyber-espionage-campaign.pdf">Anthropic 报告</a>；<a href="https://www.veracode.com/blog/2026-security-year-in-review">Veracode 2026 回顾</a>；<a href="https://secrss.com/articles/95460">金融业安全风险形势（安全内参）</a>。上面的分类按面试好讲重新归并，不是照搬清单。</p>
 
 <h3 id="sec-13-7">13.7 MCP：简历写了「掌握 MCP」，被问怎么答</h3>
-<div class="talk"><p><b>40 秒口述：</b>MCP（Model Context Protocol）是给「模型应用 与 外部工具、数据源」之间定的接入协议，底层是 JSON-RPC 2.0。外部能力包成 MCP Server，对外声明三类东西：<b>tools</b>（模型可以调的）、<b>resources</b>（给应用读的数据）、<b>prompts</b>（用户可选的模板）。我这边是客户端：先 <code>tools/list</code> 拿回工具清单，转成模型能用的工具定义；模型决定调哪个、给什么参数，我再发 <code>tools/call</code>，把结果放回上下文。<b>它解决的是「工具写一次、多个宿主复用」，不是替代 Function Calling</b>——模型看到的还是 name + description + inputSchema，调用还是模型决定的。<b>我的项目没有用 MCP</b>，工具是进程内 defineTool 直接写的：工具全是自己的、不需要跨应用复用，多一层协议只多复杂度。</p></div>
+<div class="talk"><p><b>40 秒口述：</b>MCP 是给「模型应用 与 外部工具、数据源」之间定的接入协议，底层是 JSON-RPC 2.0。外部能力包成 MCP Server，对外声明三类东西：<b>tools</b>（模型可以调的）、<b>resources</b>（给应用读的数据）、<b>prompts</b>（用户可选的模板）。我这边是客户端：先 <code>tools/list</code> 拿回工具清单，转成模型能用的工具定义；模型决定调哪个、给什么参数，我再用 <code>tools/call</code> 发过去，把结果放回上下文。<b>它解决的是「工具写一次、多个宿主复用」，不是替代 Function Calling。</b>我的项目没有用 MCP，工具是进程内 <code>defineTool</code> 直接写的：工具全是自己的、不需要跨应用复用，多一层协议只多复杂度。</p></div>
 
-<h4>MCP 和 Function Calling：两层，别混着说</h4>
+<h4>一、先看分层：MCP 在哪一层</h4>
+<svg viewBox="0 0 880 440" width="100%" style="display:block;border:1px solid #d7dfe8;border-radius:4px;background:#fbfcfe;margin:8px 0" xmlns="http://www.w3.org/2000/svg" font-family="-apple-system,'PingFang SC','Microsoft YaHei',sans-serif">
+ <defs><marker id="arrM1" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#7a8ba0"/></marker></defs>
+ <rect x="170" y="24" width="380" height="64" rx="4" fill="#f3f6fa" stroke="#8a9bb0"/>
+ <text x="360" y="52" font-size="13" font-weight="600" fill="#1f3a5f" text-anchor="middle">模型（LLM）</text>
+ <text x="360" y="74" font-size="11" fill="#5a6b80" text-anchor="middle">只看到工具定义：name + description + inputSchema</text>
+
+ <line x1="260" y1="88" x2="260" y2="146" stroke="#5a6b80" stroke-width="1.3" marker-end="url(#arrM1)"/>
+ <line x1="470" y1="148" x2="470" y2="90" stroke="#5a6b80" stroke-width="1.3" marker-end="url(#arrM1)"/>
+ <text x="272" y="106" font-size="11" fill="#1f3a5f">① 工具定义随请求传给模型</text>
+ <text x="458" y="138" font-size="11" fill="#1f3a5f" text-anchor="end">② 模型输出：调哪个工具 + 参数（模型决定）</text>
+
+ <rect x="170" y="150" width="380" height="76" rx="4" fill="#fff" stroke="#c9d3df"/>
+ <rect x="170" y="150" width="380" height="24" rx="4" fill="#1f3a5f"/>
+ <text x="180" y="167" font-size="12" font-weight="600" fill="#fff">客户端 / 宿主应用（我的 CLI）</text>
+ <text x="180" y="194" font-size="11.5" fill="#222">拿工具清单 → 转成工具定义 → 执行工具 → 结果放回上下文</text>
+ <text x="180" y="214" font-size="11" fill="#5a6b80">模型只决定调哪个；真正发请求、接结果的是客户端</text>
+
+ <line x1="260" y1="226" x2="260" y2="296" stroke="#5a6b80" stroke-width="1.3" marker-end="url(#arrM1)"/>
+ <line x1="470" y1="298" x2="470" y2="228" stroke="#5a6b80" stroke-width="1.3" marker-end="url(#arrM1)"/>
+ <text x="272" y="254" font-size="11" fill="#1f3a5f">③ 请求：tools/list、tools/call（客户端发）</text>
+ <text x="458" y="284" font-size="11" fill="#1f3a5f" text-anchor="end">④ 响应：工具清单、content / isError</text>
+
+ <rect x="170" y="300" width="380" height="76" rx="4" fill="#fff" stroke="#c9d3df"/>
+ <rect x="170" y="300" width="380" height="24" rx="4" fill="#5a6b80"/>
+ <text x="180" y="317" font-size="12" font-weight="600" fill="#fff">MCP Server（可以多个）</text>
+ <text x="180" y="344" font-size="11.5" fill="#222">tools（模型可调） · resources（给应用读） · prompts（用户可选）</text>
+ <text x="180" y="364" font-size="11" fill="#5a6b80">每个 Server 暴露自己的工具，各自鉴权、独立部署</text>
+
+ <line x1="360" y1="376" x2="360" y2="398" stroke="#5a6b80" stroke-width="1.3" marker-end="url(#arrM1)"/>
+ <text x="360" y="420" font-size="11.5" fill="#5a6b80" text-anchor="middle">外部系统：数据库 / 行情 API / 文件 / 内部服务</text>
+
+ <rect x="630" y="70" width="210" height="32" rx="16" fill="#eef3f9" stroke="#c9d3df"/>
+ <text x="735" y="91" font-size="12" fill="#1f3a5f" text-anchor="middle">Function Calling 这一层</text>
+ <rect x="630" y="236" width="210" height="46" rx="8" fill="#eef3f9" stroke="#c9d3df"/>
+ <text x="735" y="256" font-size="12" fill="#1f3a5f" text-anchor="middle">MCP 这一层</text>
+ <text x="735" y="273" font-size="11" fill="#5a6b80" text-anchor="middle">JSON-RPC 2.0</text>
+ <text x="735" y="304" font-size="10.5" fill="#5a6b80" text-anchor="middle">传输：stdio（本地）</text>
+ <text x="735" y="320" font-size="10.5" fill="#5a6b80" text-anchor="middle">Streamable HTTP（远程）</text>
+</svg>
+<p class="note">一句话：<b>模型看到的还是 function calling 的工具定义；MCP 管的是应用和外部工具之间怎么发现、描述、调用。</b>容易说错的一点：tools 是「模型决定调不调」，但协议层的 JSON-RPC 请求是<b>客户端</b>发的，不是模型直接去连 Server。</p>
+
+<h4>二、一次工具调用，谁在什么时候做什么</h4>
+<svg viewBox="0 0 880 400" width="100%" style="display:block;border:1px solid #d7dfe8;border-radius:4px;background:#fbfcfe;margin:8px 0" xmlns="http://www.w3.org/2000/svg" font-family="-apple-system,'PingFang SC','Microsoft YaHei',sans-serif">
+ <defs><marker id="arrM2" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#7a8ba0"/></marker></defs>
+ <rect x="50" y="16" width="120" height="28" rx="4" fill="#1f3a5f"/>
+ <text x="110" y="35" font-size="12" font-weight="600" fill="#fff" text-anchor="middle">模型</text>
+ <rect x="340" y="16" width="120" height="28" rx="4" fill="#1f3a5f"/>
+ <text x="400" y="35" font-size="12" font-weight="600" fill="#fff" text-anchor="middle">客户端</text>
+ <rect x="630" y="16" width="120" height="28" rx="4" fill="#5a6b80"/>
+ <text x="690" y="35" font-size="12" font-weight="600" fill="#fff" text-anchor="middle">MCP Server</text>
+ <line x1="110" y1="44" x2="110" y2="372" stroke="#c9d3df" stroke-width="1.2" stroke-dasharray="4 4"/>
+ <line x1="400" y1="44" x2="400" y2="372" stroke="#c9d3df" stroke-width="1.2" stroke-dasharray="4 4"/>
+ <line x1="690" y1="44" x2="690" y2="372" stroke="#c9d3df" stroke-width="1.2" stroke-dasharray="4 4"/>
+
+ <line x1="400" y1="88" x2="690" y2="88" stroke="#5a6b80" stroke-width="1.3" marker-end="url(#arrM2)"/>
+ <text x="545" y="82" font-size="11" fill="#1f3a5f" text-anchor="middle">① tools/list（_meta 带协议版本与客户端能力）</text>
+ <line x1="690" y1="124" x2="400" y2="124" stroke="#7a8ba0" stroke-width="1.3" stroke-dasharray="5 3" marker-end="url(#arrM2)"/>
+ <text x="545" y="118" font-size="11" fill="#1f3a5f" text-anchor="middle">② 工具清单：name / description / inputSchema</text>
+ <line x1="400" y1="160" x2="110" y2="160" stroke="#5a6b80" stroke-width="1.3" marker-end="url(#arrM2)"/>
+ <text x="255" y="154" font-size="11" fill="#1f3a5f" text-anchor="middle">③ 工具定义 + 问题一起交给模型</text>
+ <line x1="110" y1="196" x2="400" y2="196" stroke="#5a6b80" stroke-width="1.3" marker-end="url(#arrM2)"/>
+ <text x="255" y="190" font-size="11" fill="#1f3a5f" text-anchor="middle">④ 模型输出：调哪个工具 + 参数</text>
+ <line x1="400" y1="232" x2="690" y2="232" stroke="#5a6b80" stroke-width="1.3" marker-end="url(#arrM2)"/>
+ <text x="545" y="226" font-size="11" fill="#1f3a5f" text-anchor="middle">⑤ tools/call { name, arguments }</text>
+ <line x1="690" y1="268" x2="400" y2="268" stroke="#7a8ba0" stroke-width="1.3" stroke-dasharray="5 3" marker-end="url(#arrM2)"/>
+ <text x="545" y="262" font-size="11" fill="#1f3a5f" text-anchor="middle">⑥ 结果 content（执行出错 isError: true）</text>
+ <line x1="400" y1="304" x2="110" y2="304" stroke="#5a6b80" stroke-width="1.3" marker-end="url(#arrM2)"/>
+ <text x="255" y="298" font-size="11" fill="#1f3a5f" text-anchor="middle">⑦ 工具结果放回上下文</text>
+ <line x1="110" y1="340" x2="400" y2="340" stroke="#5a6b80" stroke-width="1.3" marker-end="url(#arrM2)"/>
+ <text x="255" y="334" font-size="11" fill="#1f3a5f" text-anchor="middle">⑧ 模型继续推理 / 给最终回答</text>
+</svg>
+<p class="note">只有第 ④ 步是模型做的决定，其余是客户端和 Server 之间的动作。两种错误分开：<b>工具执行错误</b>（参数错、业务错、API 失败）用 <code>isError: true</code> 放在结果里给模型看，模型可以改参数重试；<b>协议错误</b>（未知工具、请求格式不对）走 JSON-RPC <code>error</code>，模型一般修不了。另外 <code>tools/list</code> 的结果带 <code>ttlMs</code> / <code>cacheScope</code> 可以缓存，工具顺序应保持稳定（利于提示缓存）。</p>
+
+<h4>三、两个规范版本：别背旧教程</h4>
 <table>
-<tr><th style="width:90px"></th><th style="width:50%">Function Calling</th><th>MCP</th></tr>
-<tr><th>是什么</th><td>模型接口的能力：模型按应用给的工具定义，输出「调哪个工具、传什么参数」</td><td>应用与外部工具服务之间的集成协议（JSON-RPC 2.0）</td></tr>
-<tr><th>在哪一层</th><td>模型 与 应用之间</td><td>应用（客户端）与 MCP Server 之间</td></tr>
-<tr><th>工具谁定义</th><td>应用随每次请求传给模型</td><td>Server 在 <code>tools/list</code> 里声明，客户端取回再转成工具定义给模型</td></tr>
-<tr><th>谁决定调哪个</th><td>模型</td><td>规范写明 tools 是 <b>model-controlled</b>（模型决定调用）；但<b>协议层的 JSON-RPC 请求是客户端发的</b>，不是模型发的</td></tr>
-<tr><th>复用性</th><td>每个应用各写一遍</td><td>一个 Server，多个支持 MCP 的客户端都能用</td></tr>
-<tr><th>额外负担</th><td>无</td><td>协议、传输、鉴权、版本协商、工具多了的上下文成本</td></tr>
+<tr><th style="width:120px">事项</th><th style="width:44%">2025-11-25（旧稳定版，网上教程多是这版）</th><th>2026-07-28（最新）</th></tr>
+<tr><td>建立连接</td><td><code>initialize</code> / <code>notifications/initialized</code> 握手</td><td>无握手；每个请求的 <code>_meta</code> 带 <code>protocolVersion</code>、<code>clientCapabilities</code></td></tr>
+<tr><td>会话与状态</td><td><code>Mcp-Session-Id</code> 协议级会话<br>server 可以依赖连接状态</td><td>无状态；要跨调用状态就由 Server 生成显式句柄，当普通参数传回</td></tr>
+<tr><td>版本 / 能力发现</td><td>握手时协商 capabilities</td><td><code>server/discover</code>，Server 必须实现</td></tr>
+<tr><td>Server 发起请求</td><td>直接发：<code>roots/list</code>、<code>sampling/createMessage</code>、<code>elicitation/create</code></td><td>改成 MRTR：返回 <code>resultType: "input_required"</code> + <code>inputRequests</code>，客户端带 <code>inputResponses</code> 重试原请求；roots、sampling、logging 已标弃用</td></tr>
+<tr><td>变更通知</td><td><code>resources/subscribe</code> + HTTP GET 流</td><td><code>subscriptions/listen</code>，一条长连接 POST 流</td></tr>
+<tr><td>工具调用</td><td><code>tools/list</code>、<code>tools/call</code></td><td>还是 <code>tools/list</code>、<code>tools/call</code>（多了 <code>resultType</code>、缓存提示）</td></tr>
 </table>
-<p class="note">一句话：<b>MCP 的工具最终还是要变成模型眼里的 function calling 工具</b>，两者上下两层，不冲突。别说成「模型直接去调 MCP Server」。</p>
+<p class="note"><b>面试说法：</b>「我按 2026-07-28 看的，握手已经去掉了，改无状态 + server/discover；老教程里的 initialize 是 2025-11-25 的。」</p>
 
-<h4>规范版本（2026-12-31 核对）</h4>
-<ul>
- <li><b>最新版 2026-07-28：</b>改成无状态——移除 <code>initialize</code> / <code>notifications/initialized</code> 握手和 <code>Mcp-Session-Id</code>；每个请求用 <code>_meta</code> 带协议版本（<code>io.modelcontextprotocol/protocolVersion</code>）和客户端能力（<code>clientCapabilities</code>）；新增 <code>server/discover</code> 用来查版本、能力和身份；要跨调用状态就由 Server 生成显式句柄、当普通参数传回来。roots、sampling、logging 已标记弃用；原来 Server 发起的请求（roots/list、sampling、elicitation）改为 MRTR：Server 返回 <code>resultType: "input_required"</code> 和 <code>inputRequests</code>，客户端带上 <code>inputResponses</code> 重试原请求。</li>
- <li><b>上一稳定版 2025-11-25：</b>有 <code>initialize</code> 握手、协议级会话（<code>Mcp-Session-Id</code>）、roots / sampling / elicitation。网上大部分教程还是这一版。</li>
-</ul>
-<p class="note"><b>面试说法：</b>「我按 2026-07-28 看的，握手已经去掉了，改无状态 + server/discover；老教程里的 initialize 是 2025-11-25 的。」这一句能证明看的是新规范。</p>
-
-<h4>一次工具调用怎么走（2026-07-28）</h4>
-<ol>
- <li>客户端发 <code>tools/list</code>（每个请求带 <code>_meta</code>：协议版本、clientInfo、clientCapabilities）→ 返回工具清单，每个工具有 <code>name</code>、<code>title</code>、<code>description</code>、<code>inputSchema</code>，可选 <code>outputSchema</code>、<code>annotations</code>；结果里还有 <code>ttlMs</code> / <code>cacheScope</code> 可以缓存</li>
- <li>客户端把工具定义转给模型（结构与 function calling 的工具定义一样）</li>
- <li>模型输出要调的工具与参数（model-controlled）</li>
- <li>客户端发 <code>tools/call</code>：<code>{ name, arguments }</code></li>
- <li>Server 返回 <code>content</code>（文本、图片、资源链接等），可选 <code>structuredContent</code>；<b><code>isError: true</code> 表示工具执行错误</b>（参数错、业务错、API 失败），这类给模型看、模型可以改参数重试；<b>协议错误</b>（未知工具、请求格式不对）走 JSON-RPC <code>error</code>，模型一般修不了</li>
- <li>客户端把结果放回上下文，模型继续</li>
-</ol>
-
-<h4>和直接写工具（我的 defineTool）的区别</h4>
+<h4>四、和直接写工具（我的 defineTool）比</h4>
 <table>
-<tr><th style="width:110px"></th><th style="width:48%">直接写工具（本项目）</th><th>MCP Server</th></tr>
-<tr><th>调用边界</th><td>进程内函数调用</td><td>跨进程 / 跨网络</td></tr>
-<tr><th>工具定义</th><td><code>defineTool</code> 声明 name / description / input、output（zod），registry 汇总，按 Agent 白名单下发</td><td>Server 声明，<code>tools/list</code> 拉取</td></tr>
-<tr><th>错误语义</th><td><code>execute()</code> 不抛异常，一律转文本；参数错附 <code>inputHint</code> 正确示例</td><td><code>isError: true</code> + 文本；协议错误另走 JSON-RPC error</td></tr>
-<tr><th>额外好处</th><td>直接拿到 evidence 编号、预算、审计、提示</td><td>写一次多个宿主可用；工具可单独部署、独立鉴权</td></tr>
-<tr><th>额外成本</th><td>只服务本系统</td><td>协议、序列化、进程 / 网络边界、运维、工具多了的上下文成本</td></tr>
+<tr><th style="width:100px"></th><th style="width:48%">直接写工具（本项目）</th><th>MCP Server</th></tr>
+<tr><td>调用边界</td><td>进程内函数调用</td><td>跨进程 / 跨网络</td></tr>
+<tr><td>工具定义</td><td><code>defineTool</code> 声明 name / description / input、output（zod），registry 汇总，按 Agent 白名单下发</td><td>Server 声明，<code>tools/list</code> 拉取</td></tr>
+<tr><td>错误语义</td><td><code>execute()</code> 不抛异常，一律转文本；参数错附 <code>inputHint</code> 正确示例</td><td><code>isError: true</code> + 文本；协议错误另走 JSON-RPC error</td></tr>
+<tr><td>额外好处</td><td>直接拿到 evidence 编号、预算、审计、提示</td><td>写一次多个宿主可用；工具可单独部署、独立鉴权</td></tr>
+<tr><td>额外成本</td><td>只服务本系统</td><td>协议、序列化、进程 / 网络边界、运维、工具多了的上下文成本</td></tr>
 </table>
 <ul>
  <li><b>我的项目为什么没用：</b>数据源和工具都是自己的、单进程 CLI（<code>src/tools</code>），上 MCP 等于多一层协议和进程边界，没有复用的收益</li>
@@ -2305,7 +2362,7 @@ if (amount &gt; limitOf(ctx.userId)) return refuse("超出限额");</code></pre>
  <li><b>可以顺带说的相同点：</b>MCP 把「工具执行错误给模型看、让它改参数重试」和「协议错误不指望模型修」分开，和我 <code>execute()</code> 把报错转成带修正提示的文本是同一个思路</li>
 </ul>
 
-<h4>追问预案</h4>
+<h4>五、追问预案</h4>
 <table>
 <tr><th style="width:220px">问题</th><th>回答</th></tr>
 <tr><td>MCP 解决什么问题？</td><td>工具和数据源接入标准化：一个 Server 写一次，多个支持 MCP 的客户端都能用，不用每家应用各接一遍</td></tr>
