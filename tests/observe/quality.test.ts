@@ -147,9 +147,42 @@ describe("quality: figures", () => {
     expect(figures.reportOnly).toEqual(["681.60"]);
   });
 
+  const bars = record("e3", "price_history", {
+    closes: [677.99, 669.19],
+    highs: [681.604, 670.27],
+    lows: [672.93, 663.36],
+    opens: [679.905, 670.2],
+  });
+
+  test("a price called by another field's name is warned of, however few", () => {
+    const result = only("QQQ", "最高价 669.19，收盘 669.19，盘中低点 663.36 [e3]", [bars]);
+    expect(result.figures.mislabeled).toEqual(["669.19 写的是最高价，源数据里是收盘价"]);
+    expect(result.status).toBe("warn");
+  });
+
+  test("a price called by its own name passes, rounded or bold, and a closing high is a close", () => {
+    const answer = "收于 **669.2**，最高 681.60，最低价为 663.36，开盘 670.2，收盘高点 677.99 [e3]";
+    expect(only("QQQ", answer, [bars]).status).toBe("pass");
+  });
+
+  test("what the name leaves open is not judged", () => {
+    for (const answer of ["一年最高 677.99 [e3]", "52 周最低 669.19 [e3]", "669.19（最高价见上）[e3]"])
+      expect(only("QQQ", answer, [bars]).figures.mislabeled).toEqual([]);
+    expect(only("QQQ", "最高价 700.12 [e3]", [bars]).figures.mislabeled).toEqual([]);
+  });
+
   test("the user's own figures, dates and whole numbers are not checked", () => {
     expect(only("我成本 56.5", "你的成本 56.5，2026-12-22 起共 20 天").figures.checked).toBe(0);
     expect(figuresIn("[e1] 2026-12-22 的 20 日线")).toEqual([]);
+    expect(figuresIn("2026.12.22、2026/12、2026年12月22日")).toEqual([]);
+  });
+
+  test("a four-digit price is not taken for a date", () => {
+    expect(figuresIn("前收 2335.84，低点 2025.12，区间 2000-2155.01").map((figure) => figure.text)).toEqual([
+      "2335.84",
+      "2025.12",
+      "2155.01",
+    ]);
   });
 });
 

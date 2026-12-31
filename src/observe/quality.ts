@@ -14,9 +14,9 @@
  * note 只写进详情，不影响这一轮的结果。
  *
  * ── 边界 ──
- * 忠实度查的是「这个数在源数据里有没有」，不是「这个数用得对不对」：把 A 的数安到 B 头上、日期写错，
- * 只要数值碰巧存在就查不出来。在 34 轮真实回答上故意把小数改错 2%–10% 实测：约 44% 报「找不到」，
- * 约 73% 落在所引证据之外；所以忠实度只提醒，不判不通过。纯整数和日期不查（几乎总能碰上，查了也没有信息量）。
+ * 忠实度主要查「这个数在源数据里有没有」。用得对不对只管一种：紧跟在「收盘 / 最高 / 最低 / 开盘」后面的价格，
+ * 会反查它在源数据里是哪个字段。标的写错、日期写错，只要数值碰巧存在就查不出来。在 34 轮真实回答上故意把小数改错 2%–10% 实测：约 44% 报「找不到」，
+ * 约 74% 落在所引证据之外；所以忠实度只提醒，不判不通过。纯整数和日期不查（几乎总能碰上，查了也没有信息量）。
  */
 import { join } from "node:path";
 import { SESSIONS_DIR } from "../config/index.js";
@@ -50,6 +50,8 @@ export type Figures = {
   reportOnly: string[];
   /** 哪里都找不到。 */
   untraced: string[];
+  /** 数找得到，但答案说的字段不对：把收盘价写成了最高价。 */
+  mislabeled: string[];
 };
 export type TurnQuality = {
   turn: string;
@@ -135,19 +137,33 @@ const SCALES: Record<string, number> = {
 const FIGURE =
   /(?<![\w.,])(\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?)(?![\d.]*\d)\s*(%|pp|bp|万亿|[万亿]|[kKMBT](?![A-Za-z]))?/g;
 
-type Figure = { text: string; value: number; step: number; unit: string };
+/** before 是数字前面紧挨着的几个字，用来看答案管它叫什么。 */
+type Figure = { text: string; value: number; step: number; unit: string; before: string };
+
+/** 只认 19xx / 20xx 开头的完整写法；用点分隔的必须年月日齐全，否则 2335.84 这种价格会被当成日期删掉。 */
+const DATE =
+  /(?<!\d)(?:19|20)\d{2}(?:[-/]\d{1,2}(?:[-/]\d{1,2})?|年\d{1,2}(?:月\d{1,2}日?)?|\.\d{1,2}\.\d{1,2})(?!\d)/g;
 
 /** 要核对的数：带小数、带千分位，或带万 / 亿的。日期、编号、纯整数不查。 */
 export function figuresIn(line: string): Figure[] {
   const clean = line
     .replace(BRACKET, " ")
-    .replace(/\d{4}[-/.年]\d{1,2}(?:[-/.月]\d{1,2}日?)?/g, " ")
+    .replace(DATE, " ")
     .replace(/https?:\S+/g, " ");
 
-  return [...clean.matchAll(FIGURE)].flatMap(([whole, digits = "", unit = ""]) => {
+  return [...clean.matchAll(FIGURE)].flatMap((hit) => {
+    const [whole, digits = "", unit = ""] = hit;
     if (!/[.,]/.test(digits) && !/[万亿]/.test(unit)) return [];
     const decimals = digits.split(".")[1]?.length ?? 0;
-    return [{ text: whole.trim(), value: Number(digits.replaceAll(",", "")), step: 10 ** -decimals, unit }];
+    return [
+      {
+        text: whole.trim(),
+        value: Number(digits.replaceAll(",", "")),
+        step: 10 ** -decimals,
+        unit,
+        before: clean.slice(Math.max(0, hit.index - 12), hit.index),
+      },
+    ];
   });
 }
 
@@ -186,6 +202,52 @@ class Pool {
   }
 }
 
+// ── 字段错配 ──
+
+/** 价格的四种叫法，各对应源数据里的哪些字段。昨收也算收盘价。 */
+const PRICES = {
+  close: { name: "收盘价", keys: ["close", "closes", "last_close", "price", "previous_close"] },
+  high: { name: "最高价", keys: ["high", "highs"] },
+  low: { name: "最低价", keys: ["low", "lows"] },
+  open: { name: "开盘价", keys: ["open", "opens"] },
+} as const;
+type Price = keyof typeof PRICES;
+const PRICE_NAMES = Object.keys(PRICES) as Price[];
+const PRICE_TOOLS = new Set(["quote", "price_history"]);
+
+/**
+ * 紧挨在数字前面的叫法。「收盘高点」说的是收盘价，所以收盘在前。
+ * 「一年最高」「52 周最低」不认：可能指最高价，也可能指最高收盘价，判了会误报。
+ */
+const NAMED =
+  /(?:(?<close>收盘(?:价|高点|低点|高|低)?|收于|收报|前收|昨收)|(?<high>盘中(?:最高价?|高点|高)|(?<![年月周史]|[年月周]内)最高价?)|(?<low>盘中(?:最低价?|低点|低)|(?<![年月周史]|[年月周]内)最低价?)|(?<open>开盘价?))\s*[为是在]?\s*\**\s*$/;
+
+/** 源数据里的价格，按字段分开放：抠数字时留住字段名，才能反查一个数是什么价。 */
+function pricesOf(records: readonly EvidenceRecord[]): Map<Price, Pool> {
+  const found = new Map<Price, number[]>(PRICE_NAMES.map((name) => [name, []]));
+  const walk = (value: unknown, key: string) => {
+    if (typeof value === "number") {
+      for (const name of PRICE_NAMES)
+        if ((PRICES[name].keys as readonly string[]).includes(key)) found.get(name)?.push(value);
+    } else if (Array.isArray(value)) for (const item of value) walk(item, key);
+    else if (typeof value === "object" && value !== null)
+      for (const [field, item] of Object.entries(value)) walk(item, field);
+  };
+  for (const record of records) if (PRICE_TOOLS.has(record.tool)) walk(record.payload, "");
+  return new Map([...found].map(([name, values]) => [name, new Pool([JSON.stringify(values)])]));
+}
+
+/** 答案管这个数叫 A，源数据里它却只是 B：返回一句说明。源数据里没有这个价格就不判。 */
+function mislabel(figure: Figure, prices: ReadonlyMap<Price, Pool>): string | undefined {
+  if (figure.unit) return undefined;
+  const groups = figure.before.match(NAMED)?.groups;
+  const said = PRICE_NAMES.find((name) => groups?.[name] !== undefined);
+  if (!said) return undefined;
+  const actual = PRICE_NAMES.filter((name) => prices.get(name)?.has(figure));
+  if (!actual.length || actual.includes(said)) return undefined;
+  return `${figure.text} 写的是${PRICES[said].name}，源数据里是${actual.map((name) => PRICES[name].name).join("、")}`;
+}
+
 const REPORT = "run_agent";
 /** 去掉网址、时间戳、日期、文章编号：它们会凑出大量无关的数，让写错的数也「碰巧对上」。 */
 const cleaned = (text: string) =>
@@ -196,13 +258,22 @@ const cleaned = (text: string) =>
 const textOf = (record: EvidenceRecord) =>
   cleaned(`${record.preview}\n${record.payload === undefined ? "" : JSON.stringify(record.payload)}`);
 
+const noFigures = (): Figures => ({
+  checked: 0,
+  cited: 0,
+  elsewhere: [],
+  reportOnly: [],
+  untraced: [],
+  mislabeled: [],
+});
+
 function checkFigures(
   answer: string,
   records: ReadonlyMap<string, EvidenceRecord>,
   own: readonly EvidenceRecord[],
   asked: readonly string[],
 ): Figures {
-  const figures: Figures = { checked: 0, cited: 0, elsewhere: [], reportOnly: [], untraced: [] };
+  const figures = noFigures();
   const texts = new Map<string, string>();
   const pools = new Map<string, Pool>();
   const poolOf = (ids: readonly string[]) => {
@@ -230,6 +301,7 @@ function checkFigures(
   const nearby = [...new Set([...own.map((record) => record.id), ...whole, ...behind(whole)])].filter(
     (id) => !isReport(id),
   );
+  const prices = pricesOf(nearby.flatMap((id) => records.get(id) ?? []));
   const user = new Pool(asked);
   let heading: string[] = [];
   for (const line of answer.split("\n")) {
@@ -243,6 +315,8 @@ function checkFigures(
       // 用户自己说的数（成本价、仓位）不用找证据。
       if (user.has(figure)) continue;
       figures.checked++;
+      const wrong = mislabel(figure, prices);
+      if (wrong) figures.mislabeled.push(wrong);
       if (poolOf(data).has(figure)) figures.cited++;
       else if (poolOf(reports).has(figure)) {
         if (poolOf(nearby).has(figure)) figures.cited++;
@@ -343,8 +417,7 @@ export function assess(
     const base = { turn: tree.turn, question: tree.question, chain };
     const done = events.find((envelope) => envelope.event.type === "turn.completed")?.event;
     if (done?.type !== "turn.completed") {
-      const figures: Figures = { checked: 0, cited: 0, elsewhere: [], reportOnly: [], untraced: [] };
-      return { ...base, status: "skipped", findings: chainFound, figures };
+      return { ...base, status: "skipped", findings: chainFound, figures: noFigures() };
     }
     const { answer } = done;
     const findings = redlines(answer);
@@ -369,6 +442,13 @@ export function assess(
         category: "fidelity",
         level,
         text: `${figures.reportOnly.length} 个数值只出现在子 agent 报告里，原始数据里没有：${listed(figures.reportOnly)}`,
+      });
+    // 错配一处就值得看，不套 5% 的门槛。
+    if (figures.mislabeled.length)
+      findings.push({
+        category: "fidelity",
+        level: "warn",
+        text: `${figures.mislabeled.length} 个价格和叫法对不上：${listed(figures.mislabeled)}`,
       });
     findings.push(...formatFindings(tree.question, answer, own), ...chainFound);
     const status = findings.some((f) => f.level === "fail")
